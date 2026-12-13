@@ -1,0 +1,75 @@
+# Alchemist's Codex
+
+> *Illuminated Engineering Grimoire & Mastery Guild* (formerly Concept Atelier)
+
+A local, filesystem-backed e-learning studio built around the **Concept Learner** pedagogy, **Modern Web Guidance** HTML/CSS standards, and the **Impeccable** (`pbakaus/impeccable`) design system.
+
+## Guild Hall Dashboard (`#/`)
+
+Opening the app lands in the **Guild Hall Dashboard**, which brings together:
+- **Continue Where You Left Off**: Resumes your last-opened or next unsealed scroll alongside your Guild Rank (`Apprentice` → `Grand Alchemist`), XP tally, and study streak.
+- **Study Telemetry & Mastery Analytics**: Custom SVG radial mastery ring, difficulty tier breakdown (`Foundational` / `Intermediate` / `Advanced`), and an interactive 14-day study cadence heatmap.
+- **Major Topics (Realms) & Courses**: Filter active courses synced from `topics/` or spin up curated starter blueprints across Security, System Design, Databases, Concurrency & OS, Algorithms, and Frontend Architecture.
+- **Interactive Quiz & Spaced Recall Arena**: Playable multiple-choice Knowledge Blitz with instant explanations + a Spaced Recall Flashcard Deck built dynamically from your scrolls and `notes.json`.
+- **Upcoming Scrolls & Recent Recall Notes**: Live unsealed queue paired with your recent inscribed Active Recall answers.
+- **Future Work & Codex Mission Roadmap**: Filterable upcoming milestones with persistent priority pinning.
+
+## Quick Start
+
+```bash
+cd concept-atelier
+npm start
+```
+
+Open **http://127.0.0.1:3232** in your browser.
+
+To run the automated test suite and Impeccable/Modern Web Guidance audit:
+
+```bash
+npm test
+npm run check:impeccable
+```
+
+## Organized Folder Structure for AI Outputs
+
+Every topic lives in its own organized folder under `concept-atelier/topics/<category-slug>/<topic-slug>/`:
+
+```text
+topics/
+  <category-slug>/                # e.g. system-design, cs-fundamentals, frontend-architecture
+    <topic-slug>/                 # e.g. consistent-hashing, idempotency
+      meta.json                   # { title, category, familiarity, scopeNote, updatedAt }
+      syllabus.md                 # Living Concept Learner table (# | Title | Covers | Level | Status)
+      lessons/
+        01-lesson-slug.md         # Single-sitting lesson (📍 Lesson N of M)
+      capstone/
+        cheatsheet.md             # Step 7 5-minute cheat-sheet
+        self-test.md              # Step 7 synthesis questions
+      references/                 # Step 8 durable reference files
+      notes.json                  # Saved Active Recall & self-test answers
+```
+
+## Filing AI Outputs into Folders
+
+1. **Direct Chat Output**: Ask your AI assistant to teach a concept with the Concept Learner skill and save outputs into `concept-atelier/topics/<category>/<topic>/`. The live `fs.watch` + SSE stream updates the UI automatically.
+2. **Paste & Auto-File in UI**: Click **Paste AI Output** in the top bar—Concept Atelier detects whether you pasted a Syllabus table, `📍 Lesson N of M`, `🎓 Curriculum Complete` Capstone, or Reference note and files it into the matching folder.
+3. **Optional Gemini Generation**: Copy `.env.example` to `.env` (or enter `GEMINI_API_KEY` in Settings) to generate calibrated syllabi, lessons, and capstones directly into folders.
+
+## Visual Policy (Hybrid Tier 2 + Tier 1 — $0 Forever)
+
+- **Tier 2 First (Wikimedia Commons):** Prefer peer-reviewed, Public-Domain / CC Wikimedia Commons diagrams stored locally in `topics/<category>/<topic>/assets/wikimedia/`, always paired with a concise **"How to read this diagram"** explanation right beneath the image.
+- **Tier 1 Fallback & Flows:** Use inline declarative blocks (`diagram-flow`, `diagram-sequence`, `diagram-compare`) or custom local `.svg` diagrams in `assets/` for simpler mental models, protocol handshakes, or whenever a strong Tier 2 visual isn't available.
+
+## Reusable In-Scroll Interactive Sandboxes
+
+Any lesson markdown file in any course can embed a live interactive lab using a fenced `sandbox` block hydrated by `public/js/sandboxes.mjs`:
+
+```markdown
+```sandbox
+type: crypto-ecb-vs-gcm
+title: Live Lab — AES-256-GCM Tamper Detection & Visual ECB Grid
+prompt: Encrypt a real payload with WebCrypto AES-256-GCM, then flip 1 ciphertext bit to watch the authentication tag reject it.
+```
+```
+
+All 10 Encryption scrolls ship with live WebCrypto & math sandboxes (`crypto-three-pillars` through `crypto-envelope-kms`), awarding `+15 XP` and updating the Guild Hall Dashboard's `Labs Verified` counter and 14-day heatmap when tested.
