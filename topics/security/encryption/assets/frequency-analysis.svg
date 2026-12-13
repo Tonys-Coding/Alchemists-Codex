@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 260" role="img" aria-label="English letter frequency chart showing E, T, A, O, I, N spikes that leak through substitution ciphers">
+  <rect width="720" height="260" rx="8" fill="#1d1814" stroke="#9e7a3b" stroke-width="2"/>
+  <text x="24" y="34" fill="#f5e9c9" font-family="monospace" font-size="14" font-weight="700">WHY SUBSTITUTION BREAKS: ENGLISH LETTER FREQUENCY FINGERPRINT</text>
+  <text x="24" y="54" fill="#c7b99b" font-family="sans-serif" font-size="12">Even if E becomes X and T becomes Q, the tallest ciphertext spikes still expose E, T, A, O, I, N.</text>
+
+  <!-- Axes -->
+  <line x1="48" y1="210" x2="684" y2="210" stroke="#7d6747" stroke-width="1.5"/>
+  <line x1="48" y1="78" x2="48" y2="210" stroke="#7d6747" stroke-width="1.5"/>
+
+  <!-- Bars: E(12.7%), T(9.1%), A(8.2%), O(7.5%), I(7.0%), N(6.7%), S(6.3%), R(6.0%), H(6.1%), ... Z(0.1%) -->
+  <g font-family="monospace" font-size="11" text-anchor="middle">
+    <rect x="68" y="84" width="44" height="126" fill="#d9a441" rx="2"/><text x="90" y="77" fill="#ffe399">12.7%</text><text x="90" y="228" fill="#f5e9c9">E → X</text>
+    <rect x="132" y="120" width="44" height="90" fill="#d9a441" rx="2"/><text x="154" y="113" fill="#ffe399">9.1%</text><text x="154" y="228" fill="#f5e9c9">T → Q</text>
+    <rect x="196" y="129" width="44" height="81" fill="#c48a34" rx="2"/><text x="218" y="122" fill="#ffe399">8.2%</text><text x="218" y="228" fill="#f5e9c9">A → M</text>
+    <rect x="260" y="136" width="44" height="74" fill="#c48a34" rx="2"/><text x="282" y="129" fill="#ffe399">7.5%</text><text x="282" y="228" fill="#f5e9c9">O → K</text>
+    <rect x="324" y="141" width="44" height="69" fill="#9c6e2c" rx="2"/><text x="346" y="134" fill="#e6cfa4">7.0%</text><text x="346" y="228" fill="#f5e9c9">I → P</text>
+    <rect x="388" y="144" width="44" height="66" fill="#9c6e2c" rx="2"/><text x="410" y="137" fill="#e6cfa4">6.7%</text><text x="410" y="228" fill="#f5e9c9">N → V</text>
+    <rect x="452" y="178" width="44" height="32" fill="#5e4934" rx="2"/><text x="474" y="171" fill="#c7b99b">2.8%</text><text x="474" y="228" fill="#c7b99b">U → B</text>
+    <rect x="516" y="192" width="44" height="18" fill="#5e4934" rx="2"/><text x="538" y="185" fill="#c7b99b">1.5%</text><text x="538" y="228" fill="#c7b99b">K → W</text>
+    <rect x="580" y="204" width="44" height="6" fill="#a63434" rx="2"/><text x="602" y="197" fill="#f29b9b">0.1%</text><text x="602" y="228" fill="#c7b99b">Z → J</text>
+  </g>
+</svg>

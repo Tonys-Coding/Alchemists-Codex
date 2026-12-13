@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 250" role="img" aria-label="Visual comparison of AES-ECB leaking identical pixel block patterns versus AES-GCM producing uniform random noise plus an authentication tag">
+  <rect width="760" height="250" rx="8" fill="#1d1814" stroke="#9e7a3b" stroke-width="2"/>
+  <text x="24" y="32" fill="#f5e9c9" font-family="monospace" font-size="14" font-weight="700">WHY ECB FAILS VISUALLY VS. AES-256-GCM (UNIQUE NONCE + AUTH TAG)</text>
+
+  <!-- Panel 1: Original Pattern -->
+  <g transform="translate(28, 54)">
+    <text x="80" y="14" text-anchor="middle" fill="#e6cfa4" font-family="monospace" font-size="12" font-weight="700">1. PLAINTEXT</text>
+    <rect x="0" y="24" width="160" height="120" fill="#2e241d" stroke="#8c6d46" stroke-width="1.5"/>
+    <rect x="40" y="44" width="80" height="80" fill="#f5e9c9"/>
+    <rect x="60" y="64" width="40" height="40" fill="#a63434"/>
+    <text x="80" y="166" text-anchor="middle" fill="#c7b99b" font-family="sans-serif" font-size="11.5">Repeated identical blocks</text>
+  </g>
+
+  <!-- Panel 2: ECB Mode (Leaks shape!) -->
+  <g transform="translate(288, 54)">
+    <text x="80" y="14" text-anchor="middle" fill="#f28b82" font-family="monospace" font-size="12" font-weight="700">2. AES-ECB (BROKEN)</text>
+    <rect x="0" y="24" width="160" height="120" fill="#3a4c66" stroke="#c94a4a" stroke-width="2"/>
+    <rect x="40" y="44" width="80" height="80" fill="#d9a441"/>
+    <rect x="60" y="64" width="40" height="40" fill="#4f8c60"/>
+    <text x="80" y="166" text-anchor="middle" fill="#f28b82" font-family="sans-serif" font-size="11.5">Same input → same color!</text>
+    <text x="80" y="182" text-anchor="middle" fill="#c7b99b" font-family="sans-serif" font-size="11">Shape still visible</text>
+  </g>
+
+  <!-- Panel 3: AES-GCM (Uniform Noise + Tag) -->
+  <g transform="translate(548, 54)">
+    <text x="88" y="14" text-anchor="middle" fill="#7ee3a5" font-family="monospace" font-size="12" font-weight="700">3. AES-256-GCM (SAFE)</text>
+    <rect x="0" y="24" width="176" height="120" fill="#21262e" stroke="#4fa866" stroke-width="2"/>
+    <!-- Pseudo-random noise tiles -->
+    <g>
+      <rect x="8" y="32" width="18" height="18" fill="#5e7c94"/><rect x="30" y="32" width="18" height="18" fill="#c98b3e"/><rect x="52" y="32" width="18" height="18" fill="#394957"/><rect x="74" y="32" width="18" height="18" fill="#9c4848"/><rect x="96" y="32" width="18" height="18" fill="#4f8c60"/><rect x="118" y="32" width="18" height="18" fill="#2b333d"/><rect x="140" y="32" width="18" height="18" fill="#d6b365"/>
+      <rect x="8" y="54" width="18" height="18" fill="#9c4848"/><rect x="30" y="54" width="18" height="18" fill="#2b333d"/><rect x="52" y="54" width="18" height="18" fill="#7ba37d"/><rect x="74" y="54" width="18" height="18" fill="#d6b365"/><rect x="96" y="54" width="18" height="18" fill="#394957"/><rect x="118" y="54" width="18" height="18" fill="#a86d3b"/><rect x="140" y="54" width="18" height="18" fill="#4c6478"/>
+      <rect x="8" y="76" width="18" height="18" fill="#4f8c60"/><rect x="30" y="76" width="18" height="18" fill="#d6b365"/><rect x="52" y="76" width="18" height="18" fill="#2b333d"/><rect x="74" y="76" width="18" height="18" fill="#5e7c94"/><rect x="96" y="76" width="18" height="18" fill="#c98b3e"/><rect x="118" y="76" width="18" height="18" fill="#9c4848"/><rect x="140" y="76" width="18" height="18" fill="#394957"/>
+      <rect x="8" y="98" width="18" height="18" fill="#c98b3e"/><rect x="30" y="98" width="18" height="18" fill="#394957"/><rect x="52" y="98" width="18" height="18" fill="#9c4848"/><rect x="74" y="98" width="18" height="18" fill="#4f8c60"/><rect x="96" y="98" width="18" height="18" fill="#2b333d"/><rect x="118" y="98" width="18" height="18" fill="#d6b365"/><rect x="140" y="98" width="18" height="18" fill="#5e7c94"/>
+      <rect x="8" y="120" width="150" height="16" fill="#2f5e3e"/><text x="83" y="132" text-anchor="middle" fill="#d8ffe4" font-family="monospace" font-size="10">+ 16-Byte Auth Tag (Tamper Proof)</text>
+    </g>
+    <text x="88" y="166" text-anchor="middle" fill="#7ee3a5" font-family="sans-serif" font-size="11.5">Zero pattern leakage</text>
+    <text x="88" y="182" text-anchor="middle" fill="#c7b99b" font-family="sans-serif" font-size="11">+ rejects 1-bit edits</text>
+  </g>
+</svg>
