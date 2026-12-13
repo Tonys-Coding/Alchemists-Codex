@@ -1,0 +1,1388 @@
+import { api } from './api.mjs';
+import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs';
+import { extractLessonOutline, renderMarkdown } from './markdown.mjs';
+import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
+import { mountSandboxes } from './sandboxes.mjs';
+import { initThemeControls } from './theme.mjs';
+
+const TOME_COLORS = [
+  'oklch(34% 0.1 26)',   // Crimson leather
+  'oklch(33% 0.08 150)', // Forest moss
+  'oklch(33% 0.085 250)',// Midnight cobalt
+  'oklch(38% 0.095 72)', // Burnished ochre
+];
+
+const state = {
+  workspace: { categories: [], stats: { categories: 0, topics: 0, lessons: 0, completedLessons: 0, totalNotes: 0, levelBreakdown: {} }, recentNotes: [] },
+  selectedCategoryFilter: 'all',
+  selectedCategory: null,
+  selectedTopic: null,
+  topicDetail: null,
+  activeView: 'dashboard', // 'dashboard' | 'syllabus' | 'lesson' | 'file'
+  activeLessonNumber: 1,
+  activeFilePath: null,
+  searchQuery: '',
+  shelfCollapsed: true,
+  sfxEnabled: true,
+  settings: { hasGeminiKey: false, model: 'gemini-2.5-flash', topicsPath: 'topics/' },
+};
+
+const els = {
+  bookshelfSection: document.getElementById('bookshelf-section'),
+  dashboardBtn: document.getElementById('btn-open-dashboard'),
+  toggleShelfBtn: document.getElementById('btn-toggle-shelf'),
+  dockGuild: document.getElementById('dock-guild'),
+  dockShelf: document.getElementById('dock-shelf'),
+  dockContinue: document.getElementById('dock-continue'),
+  dockCreate: document.getElementById('dock-create'),
+  lightboxImg: document.getElementById('lightbox-img'),
+  lightboxCaption: document.getElementById('lightbox-caption'),
+  shelfToggleLabel: document.getElementById('shelf-toggle-label'),
+  realmPills: document.getElementById('realm-pills'),
+  bookshelfRow: document.getElementById('bookshelf-row'),
+  folderSearch: document.getElementById('folder-search'),
+  main: document.getElementById('main-content'),
+  syncStatus: document.getElementById('sync-status'),
+  masteryLabel: document.getElementById('global-mastery-label'),
+  masteryFill: document.getElementById('global-mastery-fill'),
+  sfxBtn: document.getElementById('btn-sfx-toggle'),
+  sfxIconSlot: document.getElementById('sfx-icon-slot'),
+  sfxLabel: document.getElementById('sfx-label'),
+  toastRegion: document.getElementById('toast-region'),
+  ingestRaw: document.getElementById('ingest-raw'),
+  ingestDetect: document.getElementById('ingest-detect-banner'),
+  ingestCat: document.getElementById('ingest-category'),
+  ingestTopic: document.getElementById('ingest-topic'),
+  genKeyStatus: document.getElementById('gen-key-status'),
+  settingsKeyHint: document.getElementById('settings-key-hint'),
+  settingsModel: document.getElementById('settings-model'),
+  settingsTopicsPath: document.getElementById('settings-topics-path'),
+};
+
+const reducedMotionMedia = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+let audioCtx = null;
+function playSfx(type = 'select') {
+  if (!state.sfxEnabled) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    if (type === 'seal') {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.setValueAtTime(659.25, now + 0.06);
+      osc.frequency.setValueAtTime(783.99, now + 0.12);
+      osc.frequency.setValueAtTime(1046.5, now + 0.18);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+      osc.start(now);
+      osc.stop(now + 0.33);
+    } else if (type === 'scroll') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(520, now + 0.12);
+      gain.gain.setValueAtTime(0.035, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    } else if (type === 'confirm') {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.setValueAtTime(660, now + 0.05);
+      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.start(now);
+      osc.stop(now + 0.14);
+    } else {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.setValueAtTime(460, now + 0.03);
+      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.start(now);
+      osc.stop(now + 0.09);
+    }
+  } catch {
+    // Ignore audio errors
+  }
+}
+
+function escapeHtml(text) {
+  return String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function showToast(message) {
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.textContent = message;
+  els.toastRegion.replaceChildren(toast);
+  setTimeout(() => {
+    if (els.toastRegion.contains(toast)) toast.remove();
+  }, 3200);
+}
+
+function syncSfxUi() {
+  els.sfxBtn.setAttribute('aria-pressed', String(state.sfxEnabled));
+  els.sfxIconSlot.innerHTML = pxIcon(state.sfxEnabled ? 'sound-on' : 'sound-off');
+  els.sfxLabel.textContent = state.sfxEnabled ? 'SFX' : 'MUTE';
+}
+
+function syncShelfUi() {
+  els.bookshelfSection.classList.toggle('is-collapsed', state.shelfCollapsed);
+  els.toggleShelfBtn.setAttribute('aria-expanded', String(!state.shelfCollapsed));
+  els.toggleShelfBtn.setAttribute('aria-pressed', String(!state.shelfCollapsed));
+  els.shelfToggleLabel.textContent = 'Shelf';
+  const isDash = state.activeView === 'dashboard';
+  els.dashboardBtn?.setAttribute('aria-pressed', String(isDash));
+  els.dockGuild?.setAttribute('aria-current', isDash ? 'page' : 'false');
+  els.dockShelf?.setAttribute('aria-pressed', String(!state.shelfCollapsed));
+  els.dockContinue?.setAttribute('aria-current', !isDash ? 'page' : 'false');
+}
+
+function openDialog(id) {
+  const dialog = document.getElementById(id);
+  if (dialog && !dialog.open) dialog.showModal();
+}
+
+function closeDialog(id) {
+  const dialog = document.getElementById(id);
+  if (dialog && dialog.open) dialog.close();
+}
+
+function setupDialogFallbacks() {
+  for (const btn of document.querySelectorAll('[data-close-dialog]')) {
+    btn.addEventListener('click', () => closeDialog(btn.dataset.closeDialog));
+  }
+  for (const dialog of document.querySelectorAll('dialog.atelier-dialog')) {
+    dialog.addEventListener('close', () => {
+      dialog.returnValue = '';
+    });
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (e) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      dialog.addEventListener('pointerdown', (e) => {
+        pressedOutside = outside(e);
+      });
+      dialog.addEventListener('pointerup', (e) => {
+        if (pressedOutside && outside(e)) dialog.close();
+      });
+    }
+  }
+}
+
+function updateHash() {
+  if (!state.selectedCategory || !state.selectedTopic) {
+    history.replaceState(null, '', '#/');
+    return;
+  }
+  let hash = `#/${state.selectedCategory}/${state.selectedTopic}`;
+  if (state.activeView === 'lesson' && state.activeLessonNumber) {
+    hash += `/lesson/${state.activeLessonNumber}`;
+  } else if (state.activeView === 'file' && state.activeFilePath) {
+    hash += `/file/${encodeURIComponent(state.activeFilePath)}`;
+  }
+  history.replaceState(null, '', hash);
+}
+
+function parseHash() {
+  const raw = location.hash.replace(/^#\/?/, '');
+  if (!raw) return null;
+  const parts = raw.split('/');
+  if (parts.length < 2) return null;
+  const category = decodeURIComponent(parts[0]);
+  const topic = decodeURIComponent(parts[1]);
+  if (parts[2] === 'lesson' && parts[3]) {
+    return { category, topic, view: 'lesson', lessonNumber: Number.parseInt(parts[3], 10) };
+  }
+  if (parts[2] === 'file' && parts[3]) {
+    return { category, topic, view: 'file', filePath: decodeURIComponent(parts.slice(3).join('/')) };
+  }
+  return { category, topic, view: 'syllabus' };
+}
+
+function extractRecall(md) {
+  const m = String(md || '').match(
+    /(?:^|\n)(?:#{1,4}\s*|\*\*)?Active Recall Check(?:\*\*|:)?\s*([\s\S]*?)(?=\n#{1,3}\s|\n---\s*$|$)/i
+  );
+  return m ? m[1].trim() : '';
+}
+
+function renderGlobalMastery() {
+  const { lessons, completedLessons } = state.workspace.stats;
+  const pct = lessons ? Math.round((completedLessons / lessons) * 100) : 0;
+  els.masteryLabel.textContent = `${pct}% (${completedLessons}/${lessons})`;
+  els.masteryFill.style.width = `${pct}%`;
+  syncShelfUi();
+}
+
+function renderBookshelf() {
+  renderGlobalMastery();
+  const categories = state.workspace.categories || [];
+  const query = state.searchQuery.trim().toLowerCase();
+
+  const pillsHtml = [
+    `<button type="button" class="realm-pill" data-realm="all" aria-pressed="${state.selectedCategoryFilter === 'all'}">All Shelves (${state.workspace.stats.topics})</button>`,
+    ...categories.map(
+      (cat) =>
+        `<button type="button" class="realm-pill" data-realm="${escapeHtml(cat.slug)}" aria-pressed="${state.selectedCategoryFilter === cat.slug}">${escapeHtml(cat.label)} (${cat.topics.length})</button>`
+    ),
+  ].join('');
+  els.realmPills.innerHTML = pillsHtml;
+
+  for (const pill of els.realmPills.querySelectorAll('[data-realm]')) {
+    pill.addEventListener('click', () => {
+      playSfx('select');
+      state.selectedCategoryFilter = pill.dataset.realm;
+      renderBookshelf();
+    });
+  }
+
+  const visibleTopics = categories
+    .filter((cat) => state.selectedCategoryFilter === 'all' || cat.slug === state.selectedCategoryFilter)
+    .flatMap((cat) => cat.topics)
+    .filter((t) => {
+      if (!query) return true;
+      if (t.title.toLowerCase().includes(query) || t.categoryLabel.toLowerCase().includes(query)) return true;
+      return t.lessons.some((l) => l.title.toLowerCase().includes(query));
+    });
+
+  if (visibleTopics.length === 0) {
+    els.bookshelfRow.innerHTML = `<p style="color:var(--ink-timber-muted);margin:0;">No matching tomes on this shelf. Click <strong>+ Tome</strong> or <strong>Paste AI</strong> to add one.</p>`;
+    return;
+  }
+
+  els.bookshelfRow.innerHTML = visibleTopics
+    .map((t, idx) => {
+      const isSelected = state.selectedCategory === t.category && state.selectedTopic === t.slug;
+      return `
+        <button
+          type="button"
+          class="tome-btn"
+          style="--tome-color: ${TOME_COLORS[idx % TOME_COLORS.length]}"
+          data-open-tome="${escapeHtml(t.category)}/${escapeHtml(t.slug)}"
+          aria-current="${isSelected}"
+        >
+          <span class="tome-cat">${escapeHtml(t.categoryLabel)}</span>
+          <span class="tome-name">${escapeHtml(t.title)}</span>
+          <span class="tome-meta">${pxGemForLevel(t.familiarity.key)} ${t.progress.completed}/${t.progress.total} Scrolls</span>
+        </button>
+      `;
+    })
+    .join('');
+
+  for (const btn of els.bookshelfRow.querySelectorAll('[data-open-tome]')) {
+    btn.addEventListener('click', () => {
+      playSfx('select');
+      const [cat, slug] = btn.dataset.openTome.split('/');
+      selectTopicSmart(cat, slug);
+    });
+  }
+}
+
+function renderBreadcrumbHtml(detail, subLabel) {
+  return `
+    <nav class="breadcrumb" aria-label="Breadcrumbs">
+      <ol>
+        <li><a href="#/" data-crumb-home>Guild Hall</a></li>
+        <li><a href="#/${escapeHtml(detail.category)}/${escapeHtml(detail.slug)}" data-crumb-syllabus>${escapeHtml(detail.categoryLabel)}</a></li>
+        <li><a href="#/${escapeHtml(detail.category)}/${escapeHtml(detail.slug)}" data-crumb-syllabus>${escapeHtml(detail.title)}</a></li>
+        <li><a href="${escapeHtml(location.hash || '#/')}" aria-current="page">${escapeHtml(subLabel)}</a></li>
+      </ol>
+    </nav>
+  `;
+}
+
+function wireCommonStageControls(detail) {
+  // Wire copy code buttons
+  for (const copyBtn of els.main.querySelectorAll('[data-copy-target]')) {
+    copyBtn.addEventListener('click', async () => {
+      const codeEl = document.getElementById(copyBtn.dataset.copyTarget);
+      if (!codeEl) return;
+      try {
+        await navigator.clipboard.writeText(codeEl.textContent || '');
+        playSfx('confirm');
+        const labelSpan = copyBtn.querySelector('span');
+        if (labelSpan) labelSpan.textContent = 'COPIED';
+        showToast('Code snippet copied to clipboard');
+        setTimeout(() => {
+          if (labelSpan) labelSpan.textContent = 'COPY';
+        }, 1600);
+      } catch {
+        showToast('Clipboard copy failed');
+      }
+    });
+  }
+
+  // Wire in-scroll quick section jumps
+  for (const jumpBtn of els.main.querySelectorAll('[data-jump-sec]')) {
+    jumpBtn.addEventListener('click', () => {
+      playSfx('select');
+      const target = document.getElementById(jumpBtn.dataset.jumpSec);
+      target?.scrollIntoView({ behavior: reducedMotionMedia.matches ? 'auto' : 'smooth', block: 'start' });
+    });
+  }
+
+  // Wire "Answer Sage's Riddle" button
+  document.getElementById('btn-jump-riddle')?.addEventListener('click', () => {
+    playSfx('select');
+    const input = document.getElementById('recall-answer-input');
+    if (input) {
+      input.scrollIntoView({ behavior: reducedMotionMedia.matches ? 'auto' : 'smooth', block: 'center' });
+      input.focus();
+    }
+  });
+
+  // Wire Visual Compare toggles if present in custom markdown
+  for (const fig of els.main.querySelectorAll('[data-vtoggle]')) {
+    const panesWrap = fig.querySelector('.visual-toggle-panes');
+    const panes = Array.from(fig.querySelectorAll('[data-vtoggle-pane]'));
+    const btns = Array.from(fig.querySelectorAll('[data-vtoggle-btn]'));
+    for (const btn of btns) {
+      btn.addEventListener('click', () => {
+        playSfx('select');
+        const mode = btn.dataset.vtoggleBtn;
+        panesWrap.dataset.mode = mode;
+        for (const b of btns) b.setAttribute('aria-pressed', String(b === btn));
+        for (const pane of panes) {
+          pane.hidden = mode !== 'both' && pane.dataset.vtogglePane !== mode;
+        }
+      });
+    }
+  }
+
+  // Wire tap-to-inspect image lightbox for Wikimedia & custom lesson diagrams
+  for (const img of els.main.querySelectorAll('.lesson-visual-img')) {
+    img.tabIndex = 0;
+    img.setAttribute('role', 'button');
+    img.title = 'Tap to expand diagram';
+    const openLightbox = () => {
+      if (!els.lightboxImg) return;
+      playSfx('select');
+      els.lightboxImg.src = img.currentSrc || img.src;
+      els.lightboxImg.alt = img.alt || 'Expanded lesson diagram';
+      if (els.lightboxCaption) els.lightboxCaption.textContent = img.alt || 'Diagram Preview';
+      openDialog('modal-image-lightbox');
+    };
+    img.addEventListener('click', openLightbox);
+    img.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openLightbox();
+      }
+    });
+  }
+
+  // Hydrate any declarative ```sandbox interactive labs in the active scroll
+  mountSandboxes(els.main, {
+    playSfx,
+    showToast,
+    onLabCompleted: () => {
+      recordStudyActivity('sandbox');
+    },
+  });
+
+  // Wire direct Quest Log pixel checkboxes
+  for (const chk of els.main.querySelectorAll('[data-quest-check]')) {
+    chk.addEventListener('change', async () => {
+      const lessonNum = Number(chk.dataset.questCheck);
+      const nextDone = chk.checked;
+      await api.setLessonStatus(detail.category, detail.slug, lessonNum, nextDone);
+      if (nextDone) recordStudyActivity('seal');
+      playSfx(nextDone ? 'seal' : 'select');
+      showToast(`Chapter ${lessonNum} ${nextDone ? 'sealed (+50 XP)' : 'reopened'}`);
+      await reloadCurrentTopic();
+    });
+  }
+}
+
+function renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml = '', subLabel }) {
+  document.title = `${detail.title} | Alchemist's Codex`;
+  const nextUnread = detail.lessons.find((l) => !l.completed) || detail.lessons[0];
+
+  const questItems = detail.lessons
+    .map((l) => {
+      const isCurrent = state.activeView === 'lesson' && state.activeLessonNumber === l.number;
+      const chkId = `quest-chk-${l.number}`;
+      return `
+        <li class="quest-row">
+          <label class="quest-check-wrap" for="${chkId}" title="Toggle Chapter ${l.number} completion">
+            <input
+              id="${chkId}"
+              type="checkbox"
+              class="px-checkbox"
+              data-quest-check="${l.number}"
+              ${l.completed ? 'checked' : ''}
+              aria-label="Mark Chapter ${l.number} (${escapeHtml(l.title)}) complete"
+            >
+          </label>
+          <button
+            type="button"
+            class="quest-item-btn ${l.completed ? 'is-done-title' : ''}"
+            data-jump-lesson="${l.number}"
+            aria-current="${isCurrent ? 'step' : 'false'}"
+          >
+            <span>Ch.${l.number} — ${escapeHtml(l.title)}</span>
+            ${pxGemForLevel(l.level?.key)}
+          </button>
+        </li>
+      `;
+    })
+    .join('');
+
+  const isMobileViewport = window.matchMedia('(max-width: 900px)').matches;
+  const activeChapterBadge =
+    state.activeView === 'lesson' && state.activeLessonNumber
+      ? `Ch.${state.activeLessonNumber} of ${detail.progress.total}`
+      : `${detail.progress.completed}/${detail.progress.total} sealed`;
+
+  els.main.innerHTML = `
+    <div class="grimoire-spread ${marginPageHtml ? 'has-margin' : ''}">
+      <aside class="grimoire-left-page" aria-label="Quest log and topic folders">
+        <div class="left-header-block">
+          ${renderBreadcrumbHtml(detail, subLabel)}
+          <h1 class="page-heading">${escapeHtml(detail.title)}</h1>
+          <div class="left-meta-row">
+            <span class="badge">${pxGemForLevel(detail.familiarity.key)} ${escapeHtml(detail.familiarity.label)}</span>
+            <span>${detail.progress.completed}/${detail.progress.total} sealed (${detail.progress.percent}%)</span>
+          </div>
+        </div>
+
+        <div class="view-tabs" role="navigation" aria-label="Tome sections">
+          <button type="button" class="tab-btn" aria-selected="${state.activeView === 'syllabus'}" data-tab="syllabus">
+            Syllabus
+          </button>
+          ${
+            nextUnread
+              ? `<button type="button" class="tab-btn" aria-selected="${state.activeView === 'lesson'}" data-tab="lesson">
+                   ${pxIcon('scroll')} Scroll ${state.activeView === 'lesson' && state.activeLessonNumber ? state.activeLessonNumber : nextUnread.number}
+                 </button>`
+              : ''
+          }
+          <button type="button" class="tab-btn" aria-selected="${state.activeView === 'file' && state.activeFilePath?.startsWith('capstone/')}" data-tab="capstone">
+            ${pxIcon('capstone')} Capstone (${detail.capstone.length})
+          </button>
+          <button type="button" class="tab-btn" aria-selected="${state.activeView === 'file' && state.activeFilePath?.startsWith('references/')}" data-tab="references">
+            ${pxIcon('books')} Refs (${detail.references.length})
+          </button>
+        </div>
+
+        <details class="quest-drawer" ${isMobileViewport ? '' : 'open'}>
+          <summary class="quest-drawer-summary">
+            <span>${pxIcon('books')} Chapters (${escapeHtml(activeChapterBadge)})</span>
+            <span class="quest-drawer-caret" aria-hidden="true">▾</span>
+          </summary>
+          <div class="quest-drawer-body">
+            <ul class="quest-list" aria-label="Lesson chapters">
+              ${questItems || '<li class="field-hint">No chapters yet — paste or generate a syllabus.</li>'}
+            </ul>
+
+            <div class="folder-path-note">
+              <div>Folder: <code>topics/${escapeHtml(detail.category)}/${escapeHtml(detail.slug)}/</code></div>
+              <div style="margin-top:8px;">
+                <button type="button" class="btn btn-parchment" id="btn-paste-into-topic">${pxIcon('quill')} File AI Output Here</button>
+              </div>
+            </div>
+          </div>
+        </details>
+      </aside>
+
+      <section class="grimoire-right-page" aria-label="Active grimoire page">
+        ${rightPageHtml}
+      </section>
+
+      ${
+        marginPageHtml
+          ? `<aside class="grimoire-margin-page" aria-label="Active recall and tome notes">${marginPageHtml}</aside>`
+          : ''
+      }
+    </div>
+  `;
+
+  els.main.querySelector('[data-crumb-home]')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    playSfx('select');
+    showDashboard();
+  });
+
+  for (const link of els.main.querySelectorAll('[data-crumb-syllabus]')) {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      selectTopic(detail.category, detail.slug, 'syllabus');
+    });
+  }
+
+  for (const btn of els.main.querySelectorAll('[data-jump-lesson]')) {
+    btn.addEventListener('click', () => {
+      playSfx('select');
+      selectLesson(detail.category, detail.slug, Number(btn.dataset.jumpLesson));
+    });
+  }
+
+  for (const tab of els.main.querySelectorAll('[data-tab]')) {
+    tab.addEventListener('click', () => {
+      playSfx('select');
+      const target = tab.dataset.tab;
+      if (target === 'syllabus') selectTopic(detail.category, detail.slug, 'syllabus');
+      else if (target === 'lesson') selectLesson(detail.category, detail.slug, state.activeLessonNumber || nextUnread?.number || 1);
+      else if (target === 'capstone') {
+        if (detail.capstone[0]) selectTopicFile(detail.category, detail.slug, detail.capstone[0].filePath);
+        else renderCapstoneEmptyView(detail);
+      } else if (target === 'references') {
+        if (detail.references[0]) selectTopicFile(detail.category, detail.slug, detail.references[0].filePath);
+        else renderReferencesEmptyView(detail);
+      }
+    });
+  }
+
+  document.getElementById('btn-paste-into-topic')?.addEventListener('click', () => {
+    openIngestForTopic(detail.category, detail.slug);
+  });
+
+  wireCommonStageControls(detail);
+}
+
+function renderSyllabusView(detail) {
+  const rows = detail.lessons
+    .map(
+      (l) => `
+      <tr>
+        <td data-label="#">${l.number}</td>
+        <td data-label="Chapter">
+          <button type="button" class="syllabus-row-btn" data-open-lesson="${l.number}">
+            ${escapeHtml(l.title)}
+          </button>
+        </td>
+        <td data-label="Covers">${escapeHtml(l.covers)}</td>
+        <td data-label="Level"><span class="badge">${pxGemForLevel(l.level?.key)} ${escapeHtml(l.level.label)}</span></td>
+        <td data-label="Seal">
+          <button type="button" class="btn ${l.completed ? 'btn-moss' : 'btn-parchment'}" data-toggle-status="${l.number}" data-done="${l.completed}">
+            ${pxStatusIcon(l.completed)} ${l.completed ? 'Sealed' : 'Mark'}
+          </button>
+        </td>
+      </tr>
+    `
+    )
+    .join('');
+
+  const rightPageHtml = detail.lessons.length
+    ? `
+      <h2 class="page-heading">Living Syllabus</h2>
+      ${detail.scopeNote ? `<p class="dialog-lead" style="margin-bottom:12px;">${replaceNativeEmojis(escapeHtml(detail.scopeNote))}</p>` : ''}
+      <div class="table-scroll syllabus-table-wrap">
+        <table class="atelier-table syllabus-table">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Chapter</th>
+              <th scope="col">Covers</th>
+              <th scope="col">Level</th>
+              <th scope="col">Seal</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    `
+    : `
+      <div class="prose">
+        <h2>Unwritten Tome</h2>
+        <p>This folder is ready at <code>topics/${escapeHtml(detail.category)}/${escapeHtml(detail.slug)}/</code>. Paste a Concept Learner syllabus or conjure one with Gemini.</p>
+        <div class="riddle-actions" style="justify-content:flex-start;">
+          <button type="button" class="btn btn-crimson" id="btn-empty-paste">Paste Syllabus</button>
+          <button type="button" class="btn btn-brass" id="btn-empty-generate">Generate Syllabus</button>
+        </div>
+      </div>
+    `;
+
+  const nextUnread = detail.lessons.find((l) => !l.completed) || detail.lessons[0];
+  const marginPageHtml = `
+    <section class="sage-riddle" aria-labelledby="syllabus-next-heading">
+      <h2 id="syllabus-next-heading">Next Unsealed Scroll</h2>
+      <p style="margin:0 0 12px;">${nextUnread ? `<strong>Ch.${nextUnread.number} — ${escapeHtml(nextUnread.title)}</strong>: ${escapeHtml(nextUnread.covers)}` : 'All scrolls in this tome are sealed!'}</p>
+      ${
+        nextUnread
+          ? `<button type="button" class="btn btn-crimson" data-open-lesson="${nextUnread.number}">${pxIcon('scroll')} Open Scroll ${nextUnread.number}</button>`
+          : ''
+      }
+    </section>
+    <section class="margin-card">
+      <h3>Concept Learner Arc</h3>
+      <p style="margin:0;color:var(--ink-page-secondary);">Study one scroll per sitting, inscribe your Active Recall answer into <code>notes.json</code>, and stamp the wax seal to update <code>syllabus.md</code> live.</p>
+    </section>
+  `;
+
+  renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml, subLabel: 'Syllabus' });
+
+  for (const btn of els.main.querySelectorAll('[data-open-lesson]')) {
+    btn.addEventListener('click', () => {
+      playSfx('select');
+      selectLesson(detail.category, detail.slug, Number(btn.dataset.openLesson));
+    });
+  }
+
+  for (const btn of els.main.querySelectorAll('[data-toggle-status]')) {
+    btn.addEventListener('click', async () => {
+      const num = Number(btn.dataset.toggleStatus);
+      const nextDone = btn.dataset.done !== 'true';
+      await api.setLessonStatus(detail.category, detail.slug, num, nextDone);
+      if (nextDone) recordStudyActivity('seal');
+      playSfx(nextDone ? 'seal' : 'select');
+      showToast(`Chapter ${num} ${nextDone ? 'sealed (+50 XP)' : 'reopened'}`);
+      await reloadCurrentTopic();
+    });
+  }
+
+  document.getElementById('btn-empty-paste')?.addEventListener('click', () => openIngestForTopic(detail.category, detail.slug));
+  document.getElementById('btn-empty-generate')?.addEventListener('click', () => {
+    document.getElementById('gen-topic-title').value = detail.title;
+    document.getElementById('gen-category').value = detail.category;
+    openDialog('modal-generate');
+  });
+}
+
+async function animateScrollClose() {
+  if (reducedMotionMedia.matches) return;
+  const currentScroll = document.getElementById('active-scroll');
+  if (!currentScroll) return;
+  playSfx('scroll');
+  currentScroll.classList.add('is-rolled');
+  await new Promise((resolve) => setTimeout(resolve, 340));
+}
+
+function animateScrollOpen() {
+  const newScroll = document.getElementById('active-scroll');
+  if (!newScroll) return;
+  if (reducedMotionMedia.matches) {
+    newScroll.classList.remove('is-rolled');
+    return;
+  }
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      newScroll.classList.remove('is-rolled');
+    });
+  });
+}
+
+function wrapInParchmentScroll(innerHtml, badgeHtml = '', startRolled = false) {
+  return `
+    <div class="parchment-scroll ${startRolled ? 'is-rolled' : ''}" id="active-scroll">
+      <div class="scroll-roller scroll-roller-top" aria-hidden="true">
+        <span class="scroll-finial"></span>
+        <span class="scroll-collar"></span>
+        <span class="scroll-rod"></span>
+        <span class="scroll-collar"></span>
+        <span class="scroll-finial"></span>
+      </div>
+      <div class="scroll-unfurl-shell">
+        <div class="scroll-clip">
+          <div class="scroll-body">
+            <div class="scroll-content-inner">
+              ${
+                badgeHtml
+                  ? `<div class="scroll-header-ribbon">
+                       <span class="scroll-wax-seal">${badgeHtml}</span>
+                       <span class="scroll-ornament" aria-hidden="true">✦ ─── ✦</span>
+                     </div>`
+                  : ''
+              }
+              ${innerHtml}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="scroll-roller scroll-roller-bottom" aria-hidden="true">
+        <span class="scroll-finial"></span>
+        <span class="scroll-collar"></span>
+        <span class="scroll-rod"></span>
+        <span class="scroll-collar"></span>
+        <span class="scroll-finial"></span>
+      </div>
+    </div>
+  `;
+}
+
+function renderLessonView(detail, lesson, markdownContent, { startRolled = false } = {}) {
+  const total = detail.lessons.length || lesson.number;
+  const savedAnswer = detail.notes?.lessons?.[String(lesson.number)]?.answer || '';
+  const prevLesson = detail.lessons.find((l) => l.number === lesson.number - 1);
+  const nextLesson = detail.lessons.find((l) => l.number === lesson.number + 1);
+  const recallPrompt = extractRecall(markdownContent);
+  const outline = extractLessonOutline(markdownContent, { excludeActiveRecall: true });
+
+  const tocHtml = outline.sections.length
+    ? `
+      <nav class="scroll-toc-bar" aria-label="Scroll sections">
+        <div class="scroll-toc-links">
+          ${outline.sections
+            .map((s) => `<button type="button" class="scroll-toc-pill" data-jump-sec="${escapeHtml(s.id)}">${escapeHtml(s.label)}</button>`)
+            .join('')}
+        </div>
+        <span class="scroll-read-time">~${outline.minutes} min read</span>
+      </nav>
+    `
+    : '';
+
+  const innerScrollHtml = !lesson.hasContent
+    ? `
+      <article class="prose">
+        <h2 class="page-heading">Scroll ${lesson.number} of ${total}: ${escapeHtml(lesson.title)}</h2>
+        <p>${escapeHtml(lesson.covers || 'This scroll has not been inscribed into the folder yet.')}</p>
+        <div class="riddle-actions" style="justify-content:flex-start;">
+          <button type="button" class="btn btn-crimson" id="btn-gen-this-lesson">Generate Scroll ${lesson.number}</button>
+          <button type="button" class="btn btn-parchment" id="btn-paste-this-lesson">Paste Scroll ${lesson.number}</button>
+        </div>
+      </article>
+    `
+    : `
+      ${tocHtml}
+      <article class="prose">
+        <h2 class="page-heading">Scroll ${lesson.number} of ${total}: ${escapeHtml(lesson.title)}</h2>
+        ${renderMarkdown(markdownContent, {
+          skipFirstHeading: true,
+          stripActiveRecall: true,
+          assetBaseUrl: api.getAssetBaseUrl(detail.category, detail.slug),
+        })}
+      </article>
+
+      <nav class="lesson-nav-footer" aria-label="Scroll pagination">
+        ${prevLesson ? `<button type="button" class="btn btn-parchment" data-nav-lesson="${prevLesson.number}">&larr; Scroll ${prevLesson.number}</button>` : '<span></span>'}
+        <button type="button" class="btn btn-brass" id="btn-jump-riddle">${pxIcon('quill')} Answer Sage's Riddle</button>
+        ${nextLesson ? `<button type="button" class="btn btn-crimson" data-nav-lesson="${nextLesson.number}">Scroll ${nextLesson.number} &rarr;</button>` : `<button type="button" class="btn btn-moss" id="btn-go-capstone">${pxIcon('capstone')} Capstone &rarr;</button>`}
+      </nav>
+    `;
+
+  const badgeHtml = `${pxIcon('scroll')} SCROLL ${String(lesson.number).padStart(2, '0')} OF ${String(total).padStart(2, '0')} &middot; ${pxGemForLevel(lesson.level?.key)} ${escapeHtml((lesson.level?.label || 'Foundational').toUpperCase())}`;
+
+  const rightPageHtml = wrapInParchmentScroll(innerScrollHtml, badgeHtml, startRolled);
+
+  const marginPageHtml = `
+    <section class="sage-riddle" aria-labelledby="riddle-heading">
+      <h2 id="riddle-heading">${pxIcon('quill')} Sage's Active Recall Riddle</h2>
+      <div class="prose" style="font-size:0.9375rem;margin-bottom:12px;">
+        ${renderMarkdown(recallPrompt || 'Explain this scroll’s core mental model and one gotcha in your own words.')}
+      </div>
+      <label for="recall-answer-input" class="visually-hidden">Your Active Recall Answer</label>
+      <textarea id="recall-answer-input" rows="6" placeholder="Inscribe your answer onto the parchment (saved to notes.json)...">${escapeHtml(savedAnswer)}</textarea>
+      <div class="riddle-actions">
+        <button type="button" class="btn btn-crimson" id="btn-save-recall">${pxIcon('quill')} Inscribe Note</button>
+        <button type="button" class="btn ${lesson.completed ? 'btn-moss' : 'btn-brass'}" id="btn-toggle-lesson-done">
+          ${pxStatusIcon(lesson.completed)} ${lesson.completed ? 'Seal Stamped' : 'Stamp Seal'}
+        </button>
+      </div>
+    </section>
+
+    <section class="margin-card">
+      <h3>Scroll Status</h3>
+      <p style="margin:0;color:var(--ink-page-secondary);">
+        <strong>Scroll ${lesson.number} of ${total}</strong> &middot; ${pxGemForLevel(lesson.level?.key)} ${escapeHtml(lesson.level?.label || 'Foundational')}<br>
+        Notes save to <code>topics/${escapeHtml(detail.category)}/${escapeHtml(detail.slug)}/notes.json</code>.
+      </p>
+    </section>
+  `;
+
+  renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml, subLabel: `Scroll ${lesson.number}` });
+
+  document.getElementById('btn-save-recall')?.addEventListener('click', async () => {
+    const answer = document.getElementById('recall-answer-input').value;
+    await api.saveNote(detail.category, detail.slug, { lessonNumber: lesson.number, answer });
+    if (answer.trim()) recordStudyActivity('note');
+    playSfx('confirm');
+    showToast('Note inscribed to notes.json (+25 XP)');
+  });
+
+  document.getElementById('btn-toggle-lesson-done')?.addEventListener('click', async () => {
+    const nextDone = !lesson.completed;
+    await api.setLessonStatus(detail.category, detail.slug, lesson.number, nextDone);
+    if (nextDone) recordStudyActivity('seal');
+    playSfx(nextDone ? 'seal' : 'select');
+    showToast(nextDone ? `Scroll ${lesson.number} sealed (+50 XP)` : `Scroll ${lesson.number} reopened`);
+    await reloadCurrentTopic();
+  });
+
+  document.getElementById('btn-paste-this-lesson')?.addEventListener('click', () => {
+    openIngestForTopic(detail.category, detail.slug);
+  });
+
+  document.getElementById('btn-gen-this-lesson')?.addEventListener('click', async (event) => {
+    const btn = event.currentTarget;
+    btn.disabled = true;
+    btn.textContent = `Conjuring Scroll ${lesson.number}...`;
+    try {
+      await api.generate({
+        mode: 'lesson',
+        category: detail.category,
+        topic: detail.slug,
+        topicTitle: detail.title,
+        familiarity: `${detail.familiarity.badge} ${detail.familiarity.label}`,
+        lessonNumber: lesson.number,
+        totalLessons: total,
+        lessonTitle: lesson.title,
+        previousSummary: prevLesson ? `${prevLesson.title}: ${prevLesson.covers}` : '',
+      });
+      playSfx('seal');
+      showToast(`Saved Scroll ${lesson.number} to folder`);
+      await refreshWorkspaceAndSelect(detail.category, detail.slug, 'lesson', lesson.number);
+    } catch (err) {
+      showToast(err.message);
+      btn.disabled = false;
+      btn.textContent = `Generate Scroll ${lesson.number}`;
+    }
+  });
+
+  for (const navBtn of els.main.querySelectorAll('[data-nav-lesson]')) {
+    navBtn.addEventListener('click', () => {
+      playSfx('select');
+      selectLesson(detail.category, detail.slug, Number(navBtn.dataset.navLesson));
+    });
+  }
+
+  document.getElementById('btn-go-capstone')?.addEventListener('click', () => {
+    if (detail.capstone[0]) selectTopicFile(detail.category, detail.slug, detail.capstone[0].filePath);
+    else renderCapstoneEmptyView(detail);
+  });
+}
+
+function renderCapstoneEmptyView(detail) {
+  state.activeView = 'file';
+  state.activeFilePath = 'capstone/cheatsheet.md';
+  const rightPageHtml = `
+    <article class="prose">
+      <h2 class="page-heading">${pxIcon('capstone')} Capstone Close-Out</h2>
+      <p>No capstone scrolls saved in <code>capstone/</code> yet. Generate or paste the Step 7 Cheat-sheet &amp; Self-test here.</p>
+      <div class="riddle-actions" style="justify-content:flex-start;">
+        <button type="button" class="btn btn-crimson" id="btn-gen-capstone">Generate Capstone</button>
+        <button type="button" class="btn btn-parchment" id="btn-paste-capstone">Paste Capstone</button>
+      </div>
+    </article>
+  `;
+  renderGrimoireSpread(detail, { rightPageHtml, subLabel: 'Capstone' });
+  document.getElementById('btn-paste-capstone')?.addEventListener('click', () => openIngestForTopic(detail.category, detail.slug));
+  document.getElementById('btn-gen-capstone')?.addEventListener('click', async (event) => {
+    const btn = event.currentTarget;
+    btn.disabled = true;
+    btn.textContent = 'Generating Capstone...';
+    try {
+      await api.generate({
+        mode: 'capstone',
+        category: detail.category,
+        topic: detail.slug,
+        topicTitle: detail.title,
+        familiarity: `${detail.familiarity.badge} ${detail.familiarity.label}`,
+      });
+      playSfx('seal');
+      showToast('Capstone archived to capstone/');
+      await refreshWorkspaceAndSelect(detail.category, detail.slug, 'file', 'capstone/cheatsheet.md');
+    } catch (err) {
+      showToast(err.message);
+      btn.disabled = false;
+      btn.textContent = 'Generate Capstone';
+    }
+  });
+}
+
+function renderReferencesEmptyView(detail) {
+  state.activeView = 'file';
+  state.activeFilePath = 'references/';
+  const rightPageHtml = `
+    <article class="prose">
+      <h2 class="page-heading">${pxIcon('books')} Durable Reference Library</h2>
+      <p>Keep recurring mental models and architecture notes inside <code>topics/${escapeHtml(detail.category)}/${escapeHtml(detail.slug)}/references/</code>.</p>
+      <button type="button" class="btn btn-parchment" id="btn-paste-ref">Paste Reference Note</button>
+    </article>
+  `;
+  renderGrimoireSpread(detail, { rightPageHtml, subLabel: 'References' });
+  document.getElementById('btn-paste-ref')?.addEventListener('click', () => openIngestForTopic(detail.category, detail.slug));
+}
+
+function renderFileView(detail, filePath, content) {
+  const isCapstone = filePath.startsWith('capstone/');
+  const groupFiles = isCapstone ? detail.capstone : detail.references;
+  const switcherHtml =
+    groupFiles.length > 1
+      ? `<div class="view-tabs" style="margin-bottom:14px;">${groupFiles
+          .map(
+            (f) =>
+              `<button type="button" class="tab-btn" aria-selected="${f.filePath === filePath}" data-switch-file="${escapeHtml(f.filePath)}">${escapeHtml(f.title)}</button>`
+          )
+          .join('')}</div>`
+      : '';
+
+  const rightPageHtml = `
+    ${switcherHtml}
+    <article class="prose">
+      <p class="left-meta-row" style="margin-bottom:8px;">${escapeHtml(filePath)}</p>
+      ${renderMarkdown(content, {
+        assetBaseUrl: api.getAssetBaseUrl(detail.category, detail.slug),
+      })}
+    </article>
+  `;
+
+  const marginPageHtml =
+    filePath === 'capstone/self-test.md'
+      ? `
+      <section class="sage-riddle" aria-labelledby="selftest-heading">
+        <h2 id="selftest-heading">${pxIcon('capstone')} Capstone Self-Test</h2>
+        <label for="selftest-answer-input" class="visually-hidden">Self-test answers</label>
+        <textarea id="selftest-answer-input" rows="8" placeholder="Answer each synthesis question without peeking...">${escapeHtml(detail.notes?.selfTest || '')}</textarea>
+        <div class="riddle-actions">
+          <button type="button" class="btn btn-crimson" id="btn-save-selftest">${pxIcon('quill')} Save Self-Test</button>
+        </div>
+      </section>
+    `
+      : `
+      <section class="margin-card">
+        <h3>${isCapstone ? `${pxIcon('capstone')} Capstone Artifact` : `${pxIcon('books')} Reference Artifact`}</h3>
+        <p style="margin:0;color:var(--ink-page-secondary);">Stored inside <code>topics/${escapeHtml(detail.category)}/${escapeHtml(detail.slug)}/${escapeHtml(filePath)}</code>.</p>
+      </section>
+    `;
+
+  renderGrimoireSpread(detail, {
+    rightPageHtml,
+    marginPageHtml,
+    subLabel: isCapstone ? 'Capstone' : 'References',
+  });
+
+  for (const btn of els.main.querySelectorAll('[data-switch-file]')) {
+    btn.addEventListener('click', () => selectTopicFile(detail.category, detail.slug, btn.dataset.switchFile));
+  }
+
+  document.getElementById('btn-save-selftest')?.addEventListener('click', async () => {
+    const selfTestNote = document.getElementById('selftest-answer-input').value;
+    await api.saveNote(detail.category, detail.slug, { selfTestNote });
+    if (selfTestNote.trim()) recordStudyActivity('note');
+    playSfx('confirm');
+    showToast('Self-test saved to notes.json (+25 XP)');
+  });
+}
+
+function openNewTomeModal(category = 'system-design', { title = '', scopeNote = '', familiarity = 'new' } = {}) {
+  const nameInput = document.getElementById('new-topic-name');
+  const catInput = document.getElementById('new-topic-category');
+  const scopeInput = document.getElementById('new-topic-scope');
+  if (nameInput) nameInput.value = title;
+  if (catInput) catInput.value = category || 'system-design';
+  if (scopeInput) scopeInput.value = scopeNote;
+  const radio = document.querySelector(`#form-new-topic input[name="familiarity"][value="${familiarity}"]`);
+  if (radio) radio.checked = true;
+  openDialog('modal-new-topic');
+}
+
+function openGenerateModal(category = 'databases', { title = '', scopeHint = '' } = {}) {
+  const titleInput = document.getElementById('gen-topic-title');
+  const catInput = document.getElementById('gen-category');
+  const scopeInput = document.getElementById('gen-scope');
+  if (titleInput) titleInput.value = title;
+  if (catInput) catInput.value = category || 'databases';
+  if (scopeInput) scopeInput.value = scopeHint;
+  openDialog('modal-generate');
+}
+
+function showDashboard({ collapseShelf = true } = {}) {
+  state.activeView = 'dashboard';
+  state.selectedCategory = null;
+  state.selectedTopic = null;
+  state.topicDetail = null;
+  state.activeLessonNumber = null;
+  state.activeFilePath = null;
+  if (collapseShelf) state.shelfCollapsed = true;
+
+  document.title = "Guild Hall | Alchemist's Codex";
+  updateHash();
+  renderBookshelf();
+  renderDashboard({
+    container: els.main,
+    workspace: state.workspace,
+    handlers: {
+      playSfx,
+      showToast,
+      openLesson: (cat, slug, num) => selectLesson(cat, slug, num, { animate: false }),
+      openSyllabus: (cat, slug) => selectTopic(cat, slug, 'syllabus'),
+      openNewTome: (cat, opts) => openNewTomeModal(cat, opts),
+      openGenerate: (cat, opts) => openGenerateModal(cat, opts),
+      openIngest: () => openIngestForTopic(),
+    },
+  });
+}
+
+async function selectTopicSmart(category, topic) {
+  const detail = await api.getTopic(category, topic);
+  const firstLessonWithContent = detail.lessons.find((l) => l.hasContent && !l.completed) || detail.lessons.find((l) => l.hasContent);
+  if (firstLessonWithContent) {
+    await selectLesson(category, topic, firstLessonWithContent.number);
+  } else {
+    await selectTopic(category, topic, 'syllabus');
+  }
+}
+
+async function selectTopic(category, topic, view = 'syllabus') {
+  state.selectedCategory = category;
+  state.selectedTopic = topic;
+  state.activeView = view;
+  state.activeLessonNumber = null;
+  state.activeFilePath = null;
+
+  const detail = await api.getTopic(category, topic);
+  state.topicDetail = detail;
+  saveLastVisited(category, topic, null, 'syllabus');
+  updateHash();
+  renderBookshelf();
+  renderSyllabusView(detail);
+}
+
+async function selectLesson(category, topic, lessonNumber, { animate = true } = {}) {
+  const isSwitchingLesson =
+    animate &&
+    state.activeView === 'lesson' &&
+    (state.activeLessonNumber !== lessonNumber || state.selectedTopic !== topic || state.selectedCategory !== category);
+
+  if (isSwitchingLesson) {
+    await animateScrollClose();
+  }
+
+  state.selectedCategory = category;
+  state.selectedTopic = topic;
+  state.activeView = 'lesson';
+  state.activeLessonNumber = lessonNumber;
+  state.activeFilePath = null;
+
+  const detail = await api.getTopic(category, topic);
+  state.topicDetail = detail;
+  const lesson = detail.lessons.find((l) => l.number === lessonNumber) || {
+    number: lessonNumber,
+    title: `Lesson ${lessonNumber}`,
+    hasContent: false,
+  };
+
+  let markdown = '';
+  if (lesson.filePath && lesson.hasContent) {
+    const fileRes = await api.getTopicFile(category, topic, lesson.filePath);
+    markdown = fileRes.content;
+  }
+
+  saveLastVisited(category, topic, lessonNumber, 'lesson');
+  updateHash();
+  renderBookshelf();
+  renderLessonView(detail, lesson, markdown, { startRolled: isSwitchingLesson && !reducedMotionMedia.matches });
+
+  if (isSwitchingLesson) {
+    animateScrollOpen();
+    document.getElementById('active-scroll')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+}
+
+async function selectTopicFile(category, topic, filePath) {
+  state.selectedCategory = category;
+  state.selectedTopic = topic;
+  state.activeView = 'file';
+  state.activeLessonNumber = null;
+  state.activeFilePath = filePath;
+
+  const detail = await api.getTopic(category, topic);
+  state.topicDetail = detail;
+  const fileRes = await api.getTopicFile(category, topic, filePath);
+
+  updateHash();
+  renderBookshelf();
+  renderFileView(detail, filePath, fileRes.content);
+}
+
+async function reloadCurrentTopic() {
+  state.workspace = await api.getWorkspace();
+  if (state.activeView === 'dashboard' || !state.selectedCategory || !state.selectedTopic) {
+    showDashboard({ collapseShelf: false });
+    return;
+  }
+  if (state.activeView === 'lesson' && state.activeLessonNumber) {
+    await selectLesson(state.selectedCategory, state.selectedTopic, state.activeLessonNumber, { animate: false });
+  } else if (state.activeView === 'file' && state.activeFilePath) {
+    await selectTopicFile(state.selectedCategory, state.selectedTopic, state.activeFilePath);
+  } else {
+    await selectTopic(state.selectedCategory, state.selectedTopic, 'syllabus');
+  }
+}
+
+async function refreshWorkspaceAndSelect(category, topic, view = 'syllabus', subTarget = null) {
+  state.workspace = await api.getWorkspace();
+  if (view === 'lesson' && subTarget) {
+    await selectLesson(category, topic, subTarget);
+  } else if (view === 'file' && subTarget) {
+    await selectTopicFile(category, topic, subTarget);
+  } else {
+    await selectTopic(category, topic, 'syllabus');
+  }
+}
+
+function openIngestForTopic(category = '', topic = '') {
+  els.ingestCat.value = category;
+  els.ingestTopic.value = topic;
+  els.ingestRaw.value = '';
+  els.ingestDetect.textContent = 'Waiting for markdown content...';
+  openDialog('modal-ingest');
+}
+
+function connectSSE() {
+  if (api.isStaticMode()) {
+    els.syncStatus.classList.remove('is-offline');
+    const lbl = els.syncStatus.querySelector('.sync-label');
+    if (lbl) lbl.textContent = 'Offline Ready';
+    els.syncStatus.title = 'Static Web App mode (progress saved in browser storage)';
+    return;
+  }
+  const source = new EventSource('/api/events');
+  source.addEventListener('open', () => els.syncStatus.classList.remove('is-offline'));
+  source.addEventListener('error', () => els.syncStatus.classList.add('is-offline'));
+  source.addEventListener('workspace', async () => {
+    await reloadCurrentTopic();
+  });
+}
+
+async function loadSettings() {
+  state.settings = await api.getSettings();
+  els.settingsModel.value = state.settings.model || 'gemini-2.5-flash';
+  els.settingsTopicsPath.textContent = state.settings.topicsPath;
+  if (state.settings.hasGeminiKey) {
+    els.genKeyStatus.textContent = `Gemini API ready (${state.settings.model}).`;
+    els.settingsKeyHint.textContent = 'A Gemini API key is configured in .env. Leave blank to keep existing key.';
+  } else {
+    els.genKeyStatus.textContent = 'No GEMINI_API_KEY configured yet — add one in Settings or use Paste AI.';
+  }
+}
+
+function bindEvents() {
+  initThemeControls({
+    quickButton: document.getElementById('btn-theme-quick'),
+    radioGroupName: 'colorScheme',
+    systemLabelEl: document.getElementById('label-theme-system'),
+  });
+
+  setupDialogFallbacks();
+  syncSfxUi();
+
+  document.getElementById('brand-home').addEventListener('click', (e) => {
+    e.preventDefault();
+    playSfx('select');
+    showDashboard();
+  });
+
+  els.dashboardBtn?.addEventListener('click', () => {
+    playSfx('select');
+    showDashboard();
+  });
+
+  // Mobile Bottom App Dock Controls
+  els.dockGuild?.addEventListener('click', () => {
+    playSfx('select');
+    showDashboard();
+    window.scrollTo({ top: 0, behavior: reducedMotionMedia.matches ? 'auto' : 'smooth' });
+  });
+
+  els.dockShelf?.addEventListener('click', () => {
+    playSfx('select');
+    state.shelfCollapsed = !state.shelfCollapsed;
+    syncShelfUi();
+    if (!state.shelfCollapsed) {
+      els.bookshelfSection.scrollIntoView({ behavior: reducedMotionMedia.matches ? 'auto' : 'smooth', block: 'start' });
+    }
+  });
+
+  els.dockContinue?.addEventListener('click', () => {
+    playSfx('select');
+    const saved = getLastVisited();
+    const allTopics = (state.workspace.categories || []).flatMap((c) => c.topics || []);
+    const targetTopic =
+      (saved && allTopics.find((t) => t.category === saved.category && t.slug === saved.topic)) ||
+      allTopics[0];
+    if (!targetTopic) {
+      showToast('Create or paste a course first!');
+      return;
+    }
+    if (saved && saved.category === targetTopic.category && saved.topic === targetTopic.slug && saved.lessonNumber) {
+      selectLesson(targetTopic.category, targetTopic.slug, saved.lessonNumber, { animate: false });
+    } else {
+      selectTopicSmart(targetTopic.category, targetTopic.slug);
+    }
+    window.scrollTo({ top: 0, behavior: reducedMotionMedia.matches ? 'auto' : 'smooth' });
+  });
+
+  els.dockCreate?.addEventListener('click', () => {
+    playSfx('select');
+    openDialog('modal-mobile-create');
+  });
+
+  document.getElementById('btn-sheet-ingest')?.addEventListener('click', () => {
+    closeDialog('modal-mobile-create');
+    openIngestForTopic(state.selectedCategory || '', state.selectedTopic || '');
+  });
+  document.getElementById('btn-sheet-generate')?.addEventListener('click', () => {
+    closeDialog('modal-mobile-create');
+    openGenerateModal(state.selectedCategory || 'databases');
+  });
+  document.getElementById('btn-sheet-new-tome')?.addEventListener('click', () => {
+    closeDialog('modal-mobile-create');
+    openNewTomeModal(state.selectedCategory || 'system-design');
+  });
+
+  window.addEventListener('hashchange', async () => {
+    const route = parseHash();
+    if (!route) {
+      if (state.activeView !== 'dashboard') showDashboard();
+      return;
+    }
+    try {
+      await refreshWorkspaceAndSelect(route.category, route.topic, route.view, route.lessonNumber || route.filePath);
+    } catch {
+      showDashboard();
+    }
+  });
+
+  els.toggleShelfBtn.addEventListener('click', () => {
+    playSfx('select');
+    state.shelfCollapsed = !state.shelfCollapsed;
+    syncShelfUi();
+  });
+
+  els.sfxBtn.addEventListener('click', () => {
+    state.sfxEnabled = !state.sfxEnabled;
+    syncSfxUi();
+    if (state.sfxEnabled) playSfx('confirm');
+  });
+
+  els.folderSearch.addEventListener('input', (e) => {
+    state.searchQuery = e.target.value;
+    renderBookshelf();
+  });
+
+  document.getElementById('btn-open-new-topic').addEventListener('click', () => openDialog('modal-new-topic'));
+  document.getElementById('btn-open-ingest').addEventListener('click', () => openIngestForTopic());
+  document.getElementById('btn-open-generate').addEventListener('click', () => openDialog('modal-generate'));
+  document.getElementById('btn-open-settings').addEventListener('click', async () => {
+    await loadSettings();
+    openDialog('modal-settings');
+  });
+
+  let inspectTimer = null;
+  els.ingestRaw.addEventListener('input', () => {
+    clearTimeout(inspectTimer);
+    inspectTimer = setTimeout(async () => {
+      const info = await api.inspectOutput(els.ingestRaw.value);
+      els.ingestDetect.textContent = `Detected: ${info.summary}${info.suggestedCategory ? ` → folder: ${info.suggestedCategory}` : ''}`;
+      if (!els.ingestCat.value && info.suggestedCategory) els.ingestCat.placeholder = info.suggestedCategory;
+      if (!els.ingestTopic.value && info.topicTitle) els.ingestTopic.placeholder = info.topicTitle;
+    }, 180);
+  });
+
+  document.getElementById('form-new-topic').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const created = await api.createTopic({
+      title: form.get('title'),
+      category: form.get('category'),
+      familiarity: form.get('familiarity'),
+      scopeNote: form.get('scopeNote'),
+    });
+    closeDialog('modal-new-topic');
+    e.currentTarget.reset();
+    playSfx('confirm');
+    showToast(`Bound topics/${created.category}/${created.topic}/`);
+    await refreshWorkspaceAndSelect(created.category, created.topic, 'syllabus');
+  });
+
+  document.getElementById('form-ingest').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    try {
+      const result = await api.ingestOutput({
+        rawText: form.get('rawText'),
+        category: form.get('category'),
+        topic: form.get('topic'),
+      });
+      closeDialog('modal-ingest');
+      playSfx('seal');
+      showToast(`Filed ${result.savedFiles.join(', ')} into ${result.category}/${result.topic}`);
+      const firstFile = result.savedFiles[0];
+      if (result.kind === 'lesson' && firstFile) {
+        const num = Number.parseInt(firstFile.replace(/^lessons\/(\d+).*/, '$1'), 10);
+        await refreshWorkspaceAndSelect(result.category, result.topic, 'lesson', num);
+      } else if ((result.kind === 'capstone' || result.kind === 'reference') && firstFile) {
+        await refreshWorkspaceAndSelect(result.category, result.topic, 'file', firstFile);
+      } else {
+        await refreshWorkspaceAndSelect(result.category, result.topic, 'syllabus');
+      }
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  document.getElementById('form-generate').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const submitBtn = document.getElementById('btn-submit-generate');
+    const form = new FormData(e.currentTarget);
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Conjuring Syllabus...';
+    try {
+      const result = await api.generate({
+        mode: 'syllabus',
+        topicTitle: form.get('topicTitle'),
+        category: form.get('category'),
+        familiarity: form.get('familiarity'),
+        scopeHint: form.get('scopeHint'),
+      });
+      closeDialog('modal-generate');
+      e.currentTarget.reset();
+      playSfx('seal');
+      showToast(`Bound syllabus in topics/${result.category}/${result.topic}/`);
+      await refreshWorkspaceAndSelect(result.category, result.topic, 'syllabus');
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Build Syllabus Tome';
+    }
+  });
+
+  document.getElementById('form-settings').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    await api.saveSettings({
+      apiKey: form.get('apiKey') || undefined,
+      model: form.get('model'),
+    });
+    await loadSettings();
+    closeDialog('modal-settings');
+    playSfx('confirm');
+    showToast('Settings saved.');
+  });
+}
+
+async function init() {
+  bindEvents();
+  await loadSettings();
+  state.workspace = await api.getWorkspace();
+
+  const route = parseHash();
+  if (route) {
+    try {
+      await refreshWorkspaceAndSelect(route.category, route.topic, route.view, route.lessonNumber || route.filePath);
+    } catch {
+      showDashboard();
+    }
+  } else {
+    showDashboard();
+  }
+
+  connectSSE();
+}
+
+init();

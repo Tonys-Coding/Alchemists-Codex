@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Alchemist's Codex">
+  <meta name="theme-color" content="#322116" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1e1510" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <script>
+    try {
+      const savedScheme = localStorage.getItem('color-scheme');
+      if (savedScheme === 'light' || savedScheme === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  </script>
+  <title>Alchemist's Codex | Illuminated Engineering Grimoire</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=Pixelify+Sans:wght@500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles/tokens.css">
+  <link rel="stylesheet" href="./styles/layout.css">
+  <link rel="stylesheet" href="./styles/components.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to grimoire workspace</a>
+
+  <div class="tavern-app">
+    <header class="tavern-banner">
+      <div class="tavern-brand-group">
+        <a href="#/" class="tavern-home-link" id="brand-home">
+          <span class="tavern-crest" aria-hidden="true">§</span>
+          <span>
+            <span class="tavern-title">Alchemist's Codex</span>
+            <span class="tavern-subtitle">Illuminated Engineering Grimoire</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="tavern-toolbar">
+        <span class="sync-pill" id="sync-status" title="Live filesystem sync">
+          <span class="sync-dot" aria-hidden="true"></span>
+          <span class="sync-label">Live sync</span>
+        </span>
+
+        <div class="mana-bar-wrap" id="global-mastery-wrap" aria-label="Overall mastery progress">
+          <span class="mana-label" id="global-mastery-label">MASTERY 0%</span>
+          <div class="mana-track" aria-hidden="true">
+            <div class="mana-fill" id="global-mastery-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-wood" id="btn-open-dashboard" aria-pressed="true" title="Return to Guild Hall Dashboard">
+          <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="1" y="2" width="3" height="2" fill="currentColor"/>
+            <rect x="6" y="2" width="4" height="2" fill="currentColor"/>
+            <rect x="12" y="2" width="3" height="2" fill="currentColor"/>
+            <rect x="1" y="4" width="14" height="10" fill="currentColor"/>
+            <rect x="6" y="9" width="4" height="5" fill="var(--bg-timber)"/>
+            <rect x="3" y="6" width="2" height="2" fill="var(--bg-timber)"/>
+            <rect x="11" y="6" width="2" height="2" fill="var(--bg-timber)"/>
+          </svg>
+          <span>Guild Hall</span>
+        </button>
+
+        <button type="button" class="btn btn-wood" id="btn-toggle-shelf" aria-expanded="false" aria-controls="bookshelf-section" title="Show or hide topic bookshelf">
+          <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="1" y="2" width="14" height="2" fill="currentColor"/>
+            <rect x="2" y="4" width="3" height="4" fill="currentColor"/>
+            <rect x="6" y="5" width="3" height="3" fill="currentColor"/>
+            <rect x="10" y="4" width="4" height="4" fill="currentColor"/>
+            <rect x="1" y="8" width="14" height="2" fill="currentColor"/>
+            <rect x="2" y="10" width="4" height="3" fill="currentColor"/>
+            <rect x="8" y="10" width="6" height="3" fill="currentColor"/>
+            <rect x="1" y="13" width="14" height="2" fill="currentColor"/>
+          </svg>
+          <span id="shelf-toggle-label">Shelf</span>
+        </button>
+
+        <button type="button" class="btn btn-brass" id="btn-open-ingest">
+          <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="11" y="1" width="3" height="3" fill="currentColor"/>
+            <rect x="9" y="3" width="4" height="3" fill="currentColor"/>
+            <rect x="7" y="5" width="4" height="3" fill="currentColor"/>
+            <rect x="5" y="7" width="4" height="3" fill="currentColor"/>
+            <rect x="4" y="10" width="3" height="2" fill="currentColor"/>
+            <rect x="2" y="12" width="3" height="2" fill="currentColor"/>
+            <rect x="1" y="14" width="2" height="1" fill="currentColor"/>
+          </svg>
+          <span>Paste AI</span>
+        </button>
+
+        <button type="button" class="btn btn-crimson" id="btn-open-generate">
+          <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="7" y="1" width="2" height="14" fill="currentColor"/>
+            <rect x="1" y="7" width="14" height="2" fill="currentColor"/>
+            <rect x="5" y="5" width="6" height="6" fill="currentColor"/>
+          </svg>
+          <span>Generate</span>
+        </button>
+
+        <button type="button" class="btn btn-wood" id="btn-open-new-topic">
+          <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="7" y="2" width="2" height="12" fill="currentColor"/>
+            <rect x="2" y="7" width="12" height="2" fill="currentColor"/>
+          </svg>
+          <span>Tome</span>
+        </button>
+
+        <button type="button" class="btn btn-wood btn-compact" id="btn-sfx-toggle" aria-pressed="true" title="Toggle 8-bit chiptune SFX">
+          <span id="sfx-icon-slot" aria-hidden="true"></span>
+          <span id="sfx-label">SFX: ON</span>
+        </button>
+
+        <button type="button" class="btn btn-icon" id="btn-theme-quick" aria-label="Switch color theme" title="Switch Parchment / Midnight Tavern theme">
+          <svg class="px-icon icon-sun" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="7" y="1" width="2" height="2" fill="currentColor"/>
+            <rect x="7" y="13" width="2" height="2" fill="currentColor"/>
+            <rect x="1" y="7" width="2" height="2" fill="currentColor"/>
+            <rect x="13" y="7" width="2" height="2" fill="currentColor"/>
+            <rect x="3" y="3" width="2" height="2" fill="currentColor"/>
+            <rect x="11" y="3" width="2" height="2" fill="currentColor"/>
+            <rect x="3" y="11" width="2" height="2" fill="currentColor"/>
+            <rect x="11" y="11" width="2" height="2" fill="currentColor"/>
+            <rect x="5" y="5" width="6" height="6" fill="currentColor"/>
+          </svg>
+          <svg class="px-icon icon-moon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="6" y="2" width="4" height="2" fill="currentColor"/>
+            <rect x="4" y="4" width="4" height="2" fill="currentColor"/>
+            <rect x="3" y="6" width="4" height="4" fill="currentColor"/>
+            <rect x="4" y="10" width="4" height="2" fill="currentColor"/>
+            <rect x="6" y="12" width="6" height="2" fill="currentColor"/>
+            <rect x="10" y="10" width="3" height="2" fill="currentColor"/>
+          </svg>
+        </button>
+
+        <button type="button" class="btn btn-icon" id="btn-open-settings" aria-label="Open workspace settings" title="Settings">
+          <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="6" y="1" width="4" height="2" fill="currentColor"/>
+            <rect x="6" y="13" width="4" height="2" fill="currentColor"/>
+            <rect x="1" y="6" width="2" height="4" fill="currentColor"/>
+            <rect x="13" y="6" width="2" height="4" fill="currentColor"/>
+            <rect x="3" y="3" width="2" height="2" fill="currentColor"/>
+            <rect x="11" y="3" width="2" height="2" fill="currentColor"/>
+            <rect x="3" y="11" width="2" height="2" fill="currentColor"/>
+            <rect x="11" y="11" width="2" height="2" fill="currentColor"/>
+            <rect x="4" y="4" width="8" height="8" fill="currentColor"/>
+            <rect x="6" y="6" width="4" height="4" fill="var(--bg-timber)"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Collapsible Oak Bookshelf of Organized Topic Folders -->
+    <section class="bookshelf-section" id="bookshelf-section" aria-label="Organized topic bookshelf">
+      <div class="bookshelf-controls">
+        <div class="realm-pills" id="realm-pills" role="group" aria-label="Filter by category folder">
+          <!-- Category buttons rendered by app.mjs -->
+        </div>
+
+        <search class="shelf-search">
+          <label for="folder-search" class="visually-hidden">Filter tomes and lessons</label>
+          <span class="search-wrap">
+            <svg class="px-icon search-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="4" y="2" width="5" height="2" fill="currentColor"/>
+              <rect x="2" y="4" width="2" height="5" fill="currentColor"/>
+              <rect x="9" y="4" width="2" height="5" fill="currentColor"/>
+              <rect x="4" y="9" width="5" height="2" fill="currentColor"/>
+              <rect x="10" y="10" width="2" height="2" fill="currentColor"/>
+              <rect x="12" y="12" width="2" height="2" fill="currentColor"/>
+            </svg>
+            <input
+              id="folder-search"
+              type="search"
+              class="search-input"
+              placeholder="Search tomes or scrolls..."
+              autocomplete="off"
+            >
+          </span>
+        </search>
+      </div>
+
+      <nav class="bookshelf-row" id="bookshelf-row" aria-label="Topic spellbooks">
+        <!-- Spellbook tome cards rendered by app.mjs -->
+      </nav>
+    </section>
+
+    <!-- Open Grimoire Workspace -->
+    <main class="grimoire-main" id="main-content" tabindex="-1">
+      <!-- Rendered dynamically by app.mjs -->
+    </main>
+  </div>
+
+  <!-- Modal 1: Create Topic Folder (New Tome) -->
+  <dialog id="modal-new-topic" class="atelier-dialog" closedby="any" aria-labelledby="new-topic-title">
+    <form id="form-new-topic" class="dialog-form">
+      <header class="dialog-header">
+        <h2 id="new-topic-title">Bind New Topic Tome</h2>
+        <button type="button" class="btn btn-icon-dark" data-close-dialog="modal-new-topic" aria-label="Close dialog">
+          <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="3" y="3" width="2" height="2" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="currentColor"/><rect x="7" y="7" width="2" height="2" fill="currentColor"/><rect x="9" y="9" width="2" height="2" fill="currentColor"/><rect x="11" y="11" width="2" height="2" fill="currentColor"/><rect x="11" y="3" width="2" height="2" fill="currentColor"/><rect x="9" y="5" width="2" height="2" fill="currentColor"/><rect x="5" y="9" width="2" height="2" fill="currentColor"/><rect x="3" y="11" width="2" height="2" fill="currentColor"/>
+          </svg>
+        </button>
+      </header>
+      <p class="dialog-lead">Creates <code>topics/&lt;category&gt;/&lt;topic&gt;/</code> with folders for <code>lessons/</code>, <code>capstone/</code>, and <code>references/</code>.</p>
+
+      <div class="field">
+        <label for="new-topic-name">Concept or Topic Title</label>
+        <input id="new-topic-name" name="title" type="text" required placeholder="e.g. Raft Consensus Algorithm" autofocus>
+      </div>
+
+      <div class="field">
+        <label for="new-topic-category">Category Shelf (Folder)</label>
+        <input id="new-topic-category" name="category" type="text" list="category-suggestions" value="system-design" required>
+        <datalist id="category-suggestions">
+          <option value="security">
+          <option value="system-design">
+          <option value="cs-fundamentals">
+          <option value="databases">
+          <option value="concurrency">
+          <option value="algorithms">
+          <option value="frontend-architecture">
+        </datalist>
+      </div>
+
+      <fieldset class="theme-fieldset">
+        <legend>Starting Familiarity</legend>
+        <div class="theme-options" role="radiogroup" aria-label="Starting familiarity">
+          <label class="theme-option">
+            <input type="radio" class="px-radio" name="familiarity" value="new" checked>
+            <span class="gem-dot gem-dot-new" aria-hidden="true"></span>
+            <span>New (Floor-to-ceiling)</span>
+          </label>
+          <label class="theme-option">
+            <input type="radio" class="px-radio" name="familiarity" value="familiar">
+            <span class="gem-dot gem-dot-familiar" aria-hidden="true"></span>
+            <span>Familiar (Mental gaps)</span>
+          </label>
+          <label class="theme-option">
+            <input type="radio" class="px-radio" name="familiarity" value="advanced">
+            <span class="gem-dot gem-dot-advanced" aria-hidden="true"></span>
+            <span>Advanced (Internals)</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <label for="new-topic-scope">Scope Note (optional)</label>
+        <input id="new-topic-scope" name="scopeNote" type="text" placeholder="e.g. Focus on leader election, log replication, and split-brain">
+      </div>
+
+      <footer class="dialog-footer">
+        <button type="button" class="btn btn-parchment" data-close-dialog="modal-new-topic">Cancel</button>
+        <button type="submit" class="btn btn-crimson">Bind Tome Folder</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Modal 2: Paste & Auto-File AI Output -->
+  <dialog id="modal-ingest" class="atelier-dialog dialog-wide" closedby="any" aria-labelledby="ingest-title">
+    <form id="form-ingest" class="dialog-form">
+      <header class="dialog-header">
+        <h2 id="ingest-title">Inscribe &amp; File AI Output</h2>
+        <button type="button" class="btn btn-icon-dark" data-close-dialog="modal-ingest" aria-label="Close dialog">
+          <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="3" y="3" width="2" height="2" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="currentColor"/><rect x="7" y="7" width="2" height="2" fill="currentColor"/><rect x="9" y="9" width="2" height="2" fill="currentColor"/><rect x="11" y="11" width="2" height="2" fill="currentColor"/><rect x="11" y="3" width="2" height="2" fill="currentColor"/><rect x="9" y="5" width="2" height="2" fill="currentColor"/><rect x="5" y="9" width="2" height="2" fill="currentColor"/><rect x="3" y="11" width="2" height="2" fill="currentColor"/>
+          </svg>
+        </button>
+      </header>
+      <p class="dialog-lead">Paste any Concept Learner syllabus table, lesson scroll, capstone close-out, or reference note. It routes automatically into its organized folder.</p>
+
+      <div class="detect-banner" id="ingest-detect-banner" aria-live="polite">
+        Waiting for markdown content...
+      </div>
+
+      <div class="field">
+        <label for="ingest-raw">AI Markdown Output</label>
+        <textarea id="ingest-raw" name="rawText" rows="10" required placeholder="Paste a syllabus table, Lesson 3 of 10 — ..., or Curriculum Complete..." autofocus></textarea>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="ingest-category">Category Shelf (auto-detected if blank)</label>
+          <input id="ingest-category" name="category" type="text" list="category-suggestions" placeholder="e.g. security">
+        </div>
+
+        <div class="field">
+          <label for="ingest-topic">Topic Folder Slug or Title</label>
+          <input id="ingest-topic" name="topic" type="text" placeholder="e.g. encryption">
+        </div>
+      </div>
+
+      <footer class="dialog-footer">
+        <button type="button" class="btn btn-parchment" data-close-dialog="modal-ingest">Cancel</button>
+        <button type="submit" class="btn btn-crimson">Save to Tome Folder</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Modal 3: Generate Concept Learner Curriculum via Gemini -->
+  <dialog id="modal-generate" class="atelier-dialog" closedby="any" aria-labelledby="generate-title">
+    <form id="form-generate" class="dialog-form">
+      <header class="dialog-header">
+        <h2 id="generate-title">Conjure Concept Learner Syllabus</h2>
+        <button type="button" class="btn btn-icon-dark" data-close-dialog="modal-generate" aria-label="Close dialog">
+          <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="3" y="3" width="2" height="2" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="currentColor"/><rect x="7" y="7" width="2" height="2" fill="currentColor"/><rect x="9" y="9" width="2" height="2" fill="currentColor"/><rect x="11" y="11" width="2" height="2" fill="currentColor"/><rect x="11" y="3" width="2" height="2" fill="currentColor"/><rect x="9" y="5" width="2" height="2" fill="currentColor"/><rect x="5" y="9" width="2" height="2" fill="currentColor"/><rect x="3" y="11" width="2" height="2" fill="currentColor"/>
+          </svg>
+        </button>
+      </header>
+      <p class="dialog-lead">Calibrates lesson count to your familiarity and writes directly into an organized topic folder.</p>
+
+      <div class="field">
+        <label for="gen-topic-title">What do you want to learn?</label>
+        <input id="gen-topic-title" name="topicTitle" type="text" required placeholder="e.g. PostgreSQL MVCC &amp; Transaction Isolation" autofocus>
+      </div>
+
+      <div class="field">
+        <label for="gen-category">Category Shelf</label>
+        <input id="gen-category" name="category" type="text" list="category-suggestions" value="databases" required>
+      </div>
+
+      <fieldset class="theme-fieldset">
+        <legend>Your Familiarity</legend>
+        <div class="theme-options" role="radiogroup" aria-label="Generation familiarity">
+          <label class="theme-option">
+            <input type="radio" class="px-radio" name="familiarity" value="🟢 New">
+            <span class="gem-dot gem-dot-new" aria-hidden="true"></span>
+            <span>New (~10 lessons)</span>
+          </label>
+          <label class="theme-option">
+            <input type="radio" class="px-radio" name="familiarity" value="🟡 Familiar" checked>
+            <span class="gem-dot gem-dot-familiar" aria-hidden="true"></span>
+            <span>Familiar (Compressed)</span>
+          </label>
+          <label class="theme-option">
+            <input type="radio" class="px-radio" name="familiarity" value="🔴 Advanced">
+            <span class="gem-dot gem-dot-advanced" aria-hidden="true"></span>
+            <span>Advanced (Internals)</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <label for="gen-scope">Goal or Focus (optional)</label>
+        <input id="gen-scope" name="scopeHint" type="text" placeholder="e.g. Connect to Express + PostgreSQL real-world contention bugs">
+      </div>
+
+      <p class="field-hint" id="gen-key-status">Checking Gemini API configuration...</p>
+
+      <footer class="dialog-footer">
+        <button type="button" class="btn btn-parchment" data-close-dialog="modal-generate">Cancel</button>
+        <button type="submit" class="btn btn-crimson" id="btn-submit-generate">Build Syllabus Tome</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Modal 4: Settings & AI Folder Workflow -->
+  <dialog id="modal-settings" class="atelier-dialog" closedby="any" aria-labelledby="settings-title">
+    <form id="form-settings" class="dialog-form">
+      <header class="dialog-header">
+        <h2 id="settings-title">Tavern Settings &amp; AI Sync</h2>
+        <button type="button" class="btn btn-icon-dark" data-close-dialog="modal-settings" aria-label="Close dialog">
+          <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="3" y="3" width="2" height="2" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="currentColor"/><rect x="7" y="7" width="2" height="2" fill="currentColor"/><rect x="9" y="9" width="2" height="2" fill="currentColor"/><rect x="11" y="11" width="2" height="2" fill="currentColor"/><rect x="11" y="3" width="2" height="2" fill="currentColor"/><rect x="9" y="5" width="2" height="2" fill="currentColor"/><rect x="5" y="9" width="2" height="2" fill="currentColor"/><rect x="3" y="11" width="2" height="2" fill="currentColor"/>
+          </svg>
+        </button>
+      </header>
+
+      <fieldset class="theme-fieldset">
+        <legend>Parchment Lighting</legend>
+        <div class="theme-options" role="radiogroup" aria-label="Color theme">
+          <label class="theme-option">
+            <input type="radio" class="px-radio" name="colorScheme" value="system">
+            <span id="label-theme-system">System</span>
+          </label>
+          <label class="theme-option">
+            <input type="radio" class="px-radio" name="colorScheme" value="light">
+            <span>Candlelit Parchment (Light)</span>
+          </label>
+          <label class="theme-option">
+            <input type="radio" class="px-radio" name="colorScheme" value="dark">
+            <span>Midnight Tavern (Dark)</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <label for="settings-api-key">Optional Gemini API Key (stored locally in <code>.env</code>)</label>
+        <input id="settings-api-key" name="apiKey" type="password" autocomplete="off" placeholder="AIza...">
+        <span class="field-hint" id="settings-key-hint">Not required if you paste outputs or ask Antigravity in chat.</span>
+      </div>
+
+      <div class="field">
+        <label for="settings-model">Gemini Model</label>
+        <input id="settings-model" name="model" type="text" value="gemini-2.5-flash">
+      </div>
+
+      <div class="settings-tip">
+        <strong>Organized Library Path:</strong>
+        <code id="settings-topics-path">topics/</code>
+        <p>Files written into <code>concept-atelier/topics/&lt;category&gt;/&lt;topic&gt;/</code> sync live locally, and static GitHub Pages builds persist your progress in browser storage. Prototype gallery: <a href="./prototypes/">./prototypes/</a>.</p>
+      </div>
+
+      <footer class="dialog-footer">
+        <button type="button" class="btn btn-parchment" data-close-dialog="modal-settings">Close</button>
+        <button type="submit" class="btn btn-crimson">Save Settings</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Modal 5: Mobile Quick Create Sheet -->
+  <dialog id="modal-mobile-create" class="atelier-dialog" closedby="any" aria-labelledby="mobile-create-title">
+    <div class="dialog-form">
+      <header class="dialog-header">
+        <h2 id="mobile-create-title">Add to Your Codex</h2>
+        <button type="button" class="btn btn-icon-dark" data-close-dialog="modal-mobile-create" aria-label="Close dialog">
+          <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="3" y="3" width="2" height="2" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="currentColor"/><rect x="7" y="7" width="2" height="2" fill="currentColor"/><rect x="9" y="9" width="2" height="2" fill="currentColor"/><rect x="11" y="11" width="2" height="2" fill="currentColor"/><rect x="11" y="3" width="2" height="2" fill="currentColor"/><rect x="9" y="5" width="2" height="2" fill="currentColor"/><rect x="5" y="9" width="2" height="2" fill="currentColor"/><rect x="3" y="11" width="2" height="2" fill="currentColor"/>
+          </svg>
+        </button>
+      </header>
+      <p class="dialog-lead">Choose how you want to expand your engineering library.</p>
+      <div class="mobile-sheet-actions">
+        <button type="button" class="btn btn-crimson" id="btn-sheet-ingest">Paste &amp; Auto-File AI Output</button>
+        <button type="button" class="btn btn-brass" id="btn-sheet-generate">Conjure Syllabus with Gemini</button>
+        <button type="button" class="btn btn-parchment" id="btn-sheet-new-tome">Bind Empty Topic Folder</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modal 6: Full-Width Visual / Diagram Lightbox for Mobile Inspection -->
+  <dialog id="modal-image-lightbox" class="atelier-dialog lightbox-dialog" closedby="any" aria-labelledby="lightbox-caption">
+    <div class="lightbox-frame">
+      <header class="dialog-header">
+        <h2 id="lightbox-caption" class="lightbox-title">Diagram Preview</h2>
+        <button type="button" class="btn btn-icon-dark" data-close-dialog="modal-image-lightbox" aria-label="Close diagram preview">
+          <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="3" y="3" width="2" height="2" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="currentColor"/><rect x="7" y="7" width="2" height="2" fill="currentColor"/><rect x="9" y="9" width="2" height="2" fill="currentColor"/><rect x="11" y="11" width="2" height="2" fill="currentColor"/><rect x="11" y="3" width="2" height="2" fill="currentColor"/><rect x="9" y="5" width="2" height="2" fill="currentColor"/><rect x="5" y="9" width="2" height="2" fill="currentColor"/><rect x="3" y="11" width="2" height="2" fill="currentColor"/>
+          </svg>
+        </button>
+      </header>
+      <div class="lightbox-viewport">
+        <img id="lightbox-img" src="" alt="" class="lightbox-img">
+      </div>
+      <p class="field-hint">Pinch or scroll to inspect diagram details.</p>
+    </div>
+  </dialog>
+
+  <!-- Mobile Bottom App Dock (visible <= 768px for native iOS Safari Bookmark App feel) -->
+  <nav class="mobile-bottom-dock" id="mobile-bottom-dock" aria-label="Mobile navigation">
+    <button type="button" class="dock-btn" id="dock-guild" aria-current="page">
+      <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="1" y="2" width="3" height="2" fill="currentColor"/><rect x="6" y="2" width="4" height="2" fill="currentColor"/><rect x="12" y="2" width="3" height="2" fill="currentColor"/>
+        <rect x="1" y="4" width="14" height="10" fill="currentColor"/><rect x="6" y="9" width="4" height="5" fill="var(--bg-timber)"/><rect x="3" y="6" width="2" height="2" fill="var(--bg-timber)"/><rect x="11" y="6" width="2" height="2" fill="var(--bg-timber)"/>
+      </svg>
+      <span>Guild Hall</span>
+    </button>
+    <button type="button" class="dock-btn" id="dock-shelf" aria-pressed="false">
+      <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="1" y="2" width="14" height="2" fill="currentColor"/><rect x="2" y="4" width="3" height="4" fill="currentColor"/><rect x="6" y="5" width="3" height="3" fill="currentColor"/><rect x="10" y="4" width="4" height="4" fill="currentColor"/>
+        <rect x="1" y="8" width="14" height="2" fill="currentColor"/><rect x="2" y="10" width="4" height="3" fill="currentColor"/><rect x="8" y="10" width="6" height="3" fill="currentColor"/><rect x="1" y="13" width="14" height="2" fill="currentColor"/>
+      </svg>
+      <span>Courses</span>
+    </button>
+    <button type="button" class="dock-btn" id="dock-continue">
+      <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="2" y="2" width="12" height="2" fill="#b8842c"/><rect x="1" y="2" width="2" height="2" fill="#f0c869"/><rect x="13" y="2" width="2" height="2" fill="#f0c869"/>
+        <rect x="3" y="4" width="10" height="8" fill="#efe0b6"/><rect x="5" y="6" width="6" height="1" fill="#704a26"/><rect x="5" y="8" width="5" height="1" fill="#704a26"/><rect x="5" y="10" width="6" height="1" fill="#704a26"/>
+        <rect x="2" y="12" width="12" height="2" fill="#b8842c"/><rect x="1" y="12" width="2" height="2" fill="#f0c869"/><rect x="13" y="12" width="2" height="2" fill="#f0c869"/>
+      </svg>
+      <span>Scroll</span>
+    </button>
+    <button type="button" class="dock-btn" id="dock-create">
+      <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="7" y="2" width="2" height="12" fill="currentColor"/><rect x="2" y="7" width="12" height="2" fill="currentColor"/>
+      </svg>
+      <span>Add</span>
+    </button>
+  </nav>
+
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="./js/app.mjs"></script>
+</body>
+</html>
