@@ -1,0 +1,1399 @@
+import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
+import { getCompletedLabs } from './sandboxes.mjs';
+
+const STORAGE_KEYS = {
+  lastVisited: 'codex-last-visited',
+  activity: 'codex-activity',
+  quizStats: 'codex-quiz-stats',
+  roadmapPins: 'codex-roadmap-pins',
+};
+
+const TOME_ACCENTS = [
+  'oklch(44% 0.12 26)',   // Crimson leather
+  'oklch(40% 0.095 150)', // Forest moss
+  'oklch(40% 0.095 250)', // Midnight cobalt
+  'oklch(48% 0.105 72)',  // Burnished ochre
+];
+
+const CURATED_REALMS = [
+  {
+    slug: 'security',
+    label: 'Security & Cryptography',
+    tagline: 'Confidentiality, integrity, authentication, TLS, and production key management.',
+    blueprints: [
+      { title: 'OAuth 2.0, OIDC & Passkeys', familiarity: 'familiar', scope: 'PKCE, JWT pitfalls, WebAuthn ceremonies, and session hardening.' },
+      { title: 'Zero-Trust Network Architecture', familiarity: 'advanced', scope: 'mTLS, SPIFFE/SPIRE identities, and lateral movement defense.' },
+    ],
+  },
+  {
+    slug: 'system-design',
+    label: 'System Design',
+    tagline: 'Distributed consensus, resilient APIs, caching topologies, and failure recovery.',
+    blueprints: [
+      { title: 'Consistent Hashing & Partitioning', familiarity: 'new', scope: 'Virtual nodes, rebalancing hotspots, and ring topology.' },
+      { title: 'Raft Consensus & Replication', familiarity: 'familiar', scope: 'Leader election, log replication, split-brain safety.' },
+    ],
+  },
+  {
+    slug: 'databases',
+    label: 'Databases',
+    tagline: 'Storage engines, B-Trees vs LSM-Trees, MVCC snapshots, and query planning.',
+    blueprints: [
+      { title: 'PostgreSQL MVCC & Isolation Levels', familiarity: 'familiar', scope: 'Snapshots, phantom reads, VACUUM, and write skew.' },
+      { title: 'B-Trees vs LSM-Trees Internals', familiarity: 'new', scope: 'Write amplification, compaction, WAL durability.' },
+    ],
+  },
+  {
+    slug: 'concurrency',
+    label: 'Concurrency & OS',
+    tagline: 'Memory models, event loops, locks, scheduling, and virtual memory.',
+    blueprints: [
+      { title: 'Async Event Loops & Backpressure', familiarity: 'new', scope: 'Non-blocking I/O, task queues, and starvation traps.' },
+      { title: 'Mutexes, Atomics & Memory Ordering', familiarity: 'advanced', scope: 'CAS loops, ABA problem, acquire-release semantics.' },
+    ],
+  },
+  {
+    slug: 'algorithms',
+    label: 'Algorithms',
+    tagline: 'Graph traversal, dynamic programming, trees, and amortized analysis.',
+    blueprints: [
+      { title: 'Shortest Paths & Graph Flow', familiarity: 'new', scope: 'BFS, Dijkstra, A*, Bellman-Ford, and topological sort.' },
+      { title: 'Dynamic Programming Mental Models', familiarity: 'familiar', scope: 'State transitions, memoization vs tabulation, DAG view.' },
+    ],
+  },
+  {
+    slug: 'frontend-architecture',
+    label: 'Frontend Architecture',
+    tagline: 'Modern web platform APIs, OKLCH design tokens, accessibility, and CWV performance.',
+    blueprints: [
+      { title: 'Browser Rendering & Core Web Vitals', familiarity: 'familiar', scope: 'Layout thrashing, LCP, INP, compositing layers.' },
+      { title: 'Accessible UI Primitives & Dialogs', familiarity: 'new', scope: 'Top-layer modals, focus rings, ARIA contracts.' },
+    ],
+  },
+];
+
+const ENCRYPTION_QUIZ_BANK = [
+  {
+    id: 'enc-q1',
+    topicSlug: 'encryption',
+    lessonNumber: 1,
+    question: 'According to Kerckhoffs’s Principle, what should the security of a modern encryption system depend on?',
+    options: [
+      'Keeping the encryption algorithm secret so attackers cannot reverse-engineer it.',
+      'Keeping only the cryptographic key secret, while the algorithm itself is public and peer-reviewed.',
+      'Encoding the plaintext in Base64 before sending it over the network.',
+      'Using a custom homegrown cipher that no public library supports.',
+    ],
+    correctIndex: 1,
+    explanation: 'Security through obscurity fails the moment an algorithm leaks. Modern algorithms like AES-256 and ChaCha20 are fully public; all secrecy lives in the key.',
+  },
+  {
+    id: 'enc-q2',
+    topicSlug: 'encryption',
+    lessonNumber: 3,
+    question: 'Why does encrypting an image in AES-ECB mode famously still reveal the silhouette of the ECB Penguin?',
+    options: [
+      'ECB uses a key that is too short for modern CPUs.',
+      'ECB compresses the pixels before encrypting them.',
+      'ECB encrypts identical plaintext blocks into identical ciphertext blocks, preserving visual patterns.',
+      'ECB does not use a key; it only scrambles byte positions.',
+    ],
+    correctIndex: 2,
+    explanation: 'ECB (Electronic Codebook) is deterministic per 16-byte block with no IV/nonce chaining. Repeated pixel colors map to identical ciphertext patterns.',
+  },
+  {
+    id: 'enc-q3',
+    topicSlug: 'encryption',
+    lessonNumber: 4,
+    question: 'What happens if you accidentally reuse the exact same (Key, Nonce) pair with AES-GCM on two different messages?',
+    options: [
+      'Nothing serious — GCM automatically re-randomizes the keystream.',
+      'Attackers can XOR the two ciphertexts to cancel the keystream and even forge valid authentication tags.',
+      'Only the second message fails to decrypt; confidentiality remains intact.',
+      'AES-GCM slows down by 50% but stays cryptographically sound.',
+    ],
+    correctIndex: 1,
+    explanation: 'AES-GCM is built on CTR mode + GHASH. Nonce reuse exposes the XOR of both plaintexts and leaks the GHASH authentication key, breaking both confidentiality and integrity.',
+  },
+  {
+    id: 'enc-q4',
+    topicSlug: 'encryption',
+    lessonNumber: 5,
+    question: 'Why should you NEVER store user passwords with plain SHA-256, even with a salt?',
+    options: [
+      'SHA-256 is reversible when you know the salt.',
+      'SHA-256 is designed to be blazingly fast on GPUs, enabling billions of brute-force guesses per second.',
+      'SHA-256 only accepts passwords shorter than 16 characters.',
+      'SHA-256 outputs different hashes for the same input on different machines.',
+    ],
+    correctIndex: 1,
+    explanation: 'Fast hashes like SHA-256 are built for file integrity, not passwords. Password storage needs memory-hard, deliberately slow KDFs like Argon2id (or scrypt/bcrypt) with a unique per-user salt.',
+  },
+  {
+    id: 'enc-q5',
+    topicSlug: 'encryption',
+    lessonNumber: 6,
+    question: 'In a Diffie-Hellman key exchange, an eavesdropper sees all public parameters and exchanged values. Why can’t they compute the shared secret?',
+    options: [
+      'The public values are secretly encrypted with AES first.',
+      'Reversing the one-way math (Discrete Logarithm / Elliptic Curve DLP) to extract a private exponent is computationally infeasible.',
+      'Diffie-Hellman requires mailing a physical USB stick beforehand.',
+      'The shared secret changes every time the eavesdropper observes a packet.',
+    ],
+    correctIndex: 1,
+    explanation: 'Like mixing paint colors, computing g^a mod p (or scalar multiplication on Curve25519) is fast forward, but recovering private key `a` from the public value is infeasible.',
+  },
+  {
+    id: 'enc-q6',
+    topicSlug: 'encryption',
+    lessonNumber: 8,
+    question: 'When Alice creates a digital signature on a software release using Ed25519, which key signs and which key verifies?',
+    options: [
+      'Alice signs with her public key; everyone verifies with her private key.',
+      'Alice signs with her private key; anyone can verify authenticity and integrity with her public key.',
+      'Both Alice and every user share the same symmetric AES key.',
+      'Alice signs with the user’s public key and verifies with SHA-1.',
+    ],
+    correctIndex: 1,
+    explanation: 'Only the holder of the private key can produce a valid signature for a message hash, while anyone holding the corresponding public key can verify that the message came from Alice and was not altered.',
+  },
+  {
+    id: 'enc-q7',
+    topicSlug: 'encryption',
+    lessonNumber: 9,
+    question: 'What security property does TLS 1.3 enforce by mandating ephemeral Diffie-Hellman (ECDHE) for every handshake?',
+    options: [
+      'Zero-latency decryption without certificates.',
+      'Perfect Forward Secrecy (PFS): compromising the server’s long-term private key later cannot decrypt past recorded traffic.',
+      'Automatic password hashing inside HTTP headers.',
+      'Eliminating the need for symmetric encryption during bulk data transfer.',
+    ],
+    correctIndex: 1,
+    explanation: 'Because session keys derive from ephemeral keypairs destroyed after the session, stealing the server’s certificate private key years later still cannot unlock recorded traffic.',
+  },
+  {
+    id: 'enc-q8',
+    topicSlug: 'encryption',
+    lessonNumber: 10,
+    question: 'In Envelope Encryption with a KMS (e.g., AWS KMS / Cloud KMS), why do applications generate a per-record Data Encryption Key (DEK) instead of sending every file directly to the KMS?',
+    options: [
+      'KMS cannot encrypt data smaller than 1 GB.',
+      'Local AES-GCM encryption with a DEK is fast and scalable, while the KMS only wraps/unwraps the tiny 32-byte DEK so the master KEK never leaves hardware.',
+      'DEKs do not require nonces when encrypted by a KMS.',
+      'Envelope encryption avoids the need for key rotation.',
+    ],
+    correctIndex: 1,
+    explanation: 'Envelope encryption combines hardware-protected Key Encryption Keys (KEKs) inside KMS with fast local symmetric encryption using per-object DEKs, reducing KMS latency and blast radius.',
+  },
+];
+
+const FUTURE_ROADMAP = [
+  {
+    id: 'sm2-spaced-rep',
+    title: 'SM-2 Spaced-Repetition Scheduler',
+    status: 'next-up',
+    statusLabel: 'Next Up',
+    pillar: 'Retention Engine',
+    icon: 'flame',
+    summary: 'Automatically resurfaces sealed scrolls and active-recall riddles on adaptive forgetting-curve intervals (1d, 3d, 7d, 21d) driven by your flashcard confidence ratings.',
+    impact: 'Prevents post-course decay so concepts stay interview- and production-ready months later.',
+  },
+  {
+    id: 'interactive-labs',
+    title: 'In-Scroll Interactive Sandboxes',
+    status: 'live',
+    statusLabel: 'Live · Expanding',
+    pillar: 'Hands-On Mastery',
+    icon: 'bolt',
+    summary: 'Embedded WebCrypto, SQL, and state-machine playgrounds inside scrolls — now live across all 10 Encryption scrolls (AES-GCM tamper, ECDSA signing, TLS 1.3 stepper, E2EE ratchet, KMS envelope) and expanding to every new course!',
+    impact: 'Bridges reading theory and running live cryptographic experiments without leaving the scroll.',
+  },
+  {
+    id: 'knowledge-graph',
+    title: 'Prerequisite Concept Knowledge Graph',
+    status: 'planned',
+    statusLabel: 'Planned',
+    pillar: 'Cross-Topic Synthesis',
+    icon: 'compass',
+    summary: 'Interactive constellation map linking concepts across realms — see how Cryptographic Hashes connect to TLS 1.3, Git commits, Consistent Hashing, and Merkle Trees.',
+    impact: 'Reveals the deep structural links across computer science instead of isolated silos.',
+  },
+  {
+    id: 'socratic-grader',
+    title: 'AI Socratic Recall Evaluator',
+    status: 'planned',
+    statusLabel: 'Planned',
+    pillar: 'Active Feedback',
+    icon: 'spark',
+    summary: 'Optionally evaluates your inscribed notes.json recall answers against each scroll’s mental model rubric, pointing out subtle misconceptions and asking targeted follow-ups.',
+    impact: 'Turns solo self-study into an interactive mentor loop while keeping all notes local.',
+  },
+  {
+    id: 'timed-drills',
+    title: 'Cross-Topic Architecture Drills',
+    status: 'exploratory',
+    statusLabel: 'Exploratory',
+    pillar: 'Applied Scenarios',
+    icon: 'chart',
+    summary: 'Timed incident and design scenarios (e.g., "Design an encrypted multi-tenant file vault with key rotation") mixing scrolls from Security, Databases, and System Design.',
+    impact: 'Builds calm decision-making under realistic engineering trade-offs.',
+  },
+  {
+    id: 'vault-export',
+    title: 'Obsidian, Anki & Git Vault Sync',
+    status: 'exploratory',
+    statusLabel: 'Exploratory',
+    pillar: 'Knowledge Ownership',
+    icon: 'books',
+    summary: 'One-click export of sealed scrolls, capstone cheatsheets, and recall cards into Anki decks, Obsidian backlinked markdown vaults, or automated Git commits.',
+    impact: 'Guarantees your personal engineering grimoire stays portable and future-proof forever.',
+  },
+];
+
+const RANKS = [
+  { name: 'Apprentice', minXp: 0, maxXp: 150 },
+  { name: 'Scribe', minXp: 150, maxXp: 400 },
+  { name: 'Artificer', minXp: 400, maxXp: 800 },
+  { name: 'Arcanist', minXp: 800, maxXp: 1400 },
+  { name: 'Grand Alchemist', minXp: 1400, maxXp: 2500 },
+];
+
+function escapeHtml(text) {
+  return String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function readJsonStorage(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJsonStorage(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota / private-mode errors
+  }
+}
+
+function todayKey(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function saveLastVisited(category, topic, lessonNumber = null, view = 'lesson') {
+  if (!category || !topic) return;
+  writeJsonStorage(STORAGE_KEYS.lastVisited, {
+    category,
+    topic,
+    lessonNumber,
+    view,
+    visitedAt: new Date().toISOString(),
+  });
+}
+
+export function getLastVisited() {
+  return readJsonStorage(STORAGE_KEYS.lastVisited, null);
+}
+
+export function recordStudyActivity(kind, meta = {}) {
+  const day = todayKey();
+  const activity = readJsonStorage(STORAGE_KEYS.activity, { days: {}, xpBonus: 0 });
+  activity.days = activity.days || {};
+  activity.days[day] = (activity.days[day] || 0) + 1;
+
+  const xpMap = {
+    seal: 50,
+    note: 25,
+    'quiz-hit': 20,
+    sandbox: 15,
+    flashcard: 10,
+    visit: 5,
+  };
+  activity.xpBonus = (activity.xpBonus || 0) + (xpMap[kind] || 5);
+  writeJsonStorage(STORAGE_KEYS.activity, activity);
+
+  if (kind === 'quiz-hit' || kind === 'quiz-miss') {
+    const stats = readJsonStorage(STORAGE_KEYS.quizStats, { answered: 0, correct: 0, completedRounds: 0 });
+    stats.answered += 1;
+    if (kind === 'quiz-hit') stats.correct += 1;
+    if (meta.finishedRound) stats.completedRounds += 1;
+    writeJsonStorage(STORAGE_KEYS.quizStats, stats);
+  }
+}
+
+function getRoadmapPins() {
+  const arr = readJsonStorage(STORAGE_KEYS.roadmapPins, ['sm2-spaced-rep', 'interactive-labs']);
+  return new Set(Array.isArray(arr) ? arr : []);
+}
+
+function toggleRoadmapPin(id) {
+  const pins = getRoadmapPins();
+  if (pins.has(id)) pins.delete(id);
+  else pins.add(id);
+  writeJsonStorage(STORAGE_KEYS.roadmapPins, Array.from(pins));
+  return pins;
+}
+
+function formatRelativeDate(iso) {
+  if (!iso) return 'Recently';
+  const diffMs = Date.now() - new Date(iso).getTime();
+  if (!Number.isFinite(diffMs) || diffMs < 60_000) return 'Just now';
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 14) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function computeTelemetry(workspace) {
+  const stats = workspace.stats || { categories: 0, topics: 0, lessons: 0, completedLessons: 0, totalNotes: 0, levelBreakdown: {} };
+  const activity = readJsonStorage(STORAGE_KEYS.activity, { days: {}, xpBonus: 0 });
+  const quizStats = readJsonStorage(STORAGE_KEYS.quizStats, { answered: 0, correct: 0, completedRounds: 0 });
+
+  // Merge disk timestamps (recentNotes + topic updatedAt) into daily buckets for authentic activity
+  const dayCounts = { ...(activity.days || {}) };
+  for (const note of workspace.recentNotes || []) {
+    if (note.updatedAt) {
+      const k = todayKey(new Date(note.updatedAt));
+      dayCounts[k] = Math.max(dayCounts[k] || 0, 1);
+    }
+  }
+
+  // Build 14-day window
+  const heatmapDays = [];
+  const now = new Date();
+  for (let i = 13; i >= 0; i--) {
+    const dt = new Date(now);
+    dt.setDate(now.getDate() - i);
+    const key = todayKey(dt);
+    const count = dayCounts[key] || 0;
+    const level = count === 0 ? 0 : count === 1 ? 1 : count <= 3 ? 2 : count <= 6 ? 3 : 4;
+    heatmapDays.push({
+      key,
+      shortLabel: dt.toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 2),
+      fullLabel: dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }),
+      count,
+      level,
+      isToday: i === 0,
+    });
+  }
+
+  // Compute current streak (including today or yesterday)
+  let streak = 0;
+  for (let i = heatmapDays.length - 1; i >= 0; i--) {
+    if (heatmapDays[i].count > 0) {
+      streak += 1;
+    } else if (i === heatmapDays.length - 1) {
+      // Allow today to still be 0 if yesterday had activity
+      continue;
+    } else {
+      break;
+    }
+  }
+
+  const sealedXp = (stats.completedLessons || 0) * 50;
+  const notesXp = (stats.totalNotes || 0) * 25;
+  const totalXp = sealedXp + notesXp + (activity.xpBonus || 0);
+
+  const rankObj =
+    RANKS.slice()
+      .reverse()
+      .find((r) => totalXp >= r.minXp) || RANKS[0];
+  const nextRankIdx = Math.min(RANKS.indexOf(rankObj) + 1, RANKS.length - 1);
+  const nextRank = RANKS[nextRankIdx];
+  const rankSpan = Math.max(1, rankObj.maxXp - rankObj.minXp);
+  const rankPct = rankObj === nextRank ? 100 : Math.min(100, Math.round(((totalXp - rankObj.minXp) / rankSpan) * 100));
+
+  const quizAccuracy = quizStats.answered > 0 ? Math.round((quizStats.correct / quizStats.answered) * 100) : null;
+  const masteryPct = stats.lessons ? Math.round((stats.completedLessons / stats.lessons) * 100) : 0;
+
+  return {
+    stats,
+    totalXp,
+    rankObj,
+    nextRank,
+    rankPct,
+    streak,
+    heatmapDays,
+    quizStats,
+    quizAccuracy,
+    masteryPct,
+  };
+}
+
+function resolveContinueTarget(workspace) {
+  const allTopics = (workspace.categories || []).flatMap((c) => c.topics || []);
+  if (allTopics.length === 0) return null;
+
+  const saved = getLastVisited();
+  let topic = saved
+    ? allTopics.find((t) => t.category === saved.category && t.slug === saved.topic)
+    : null;
+  if (!topic) topic = allTopics[0];
+
+  let lesson = null;
+  if (saved && saved.category === topic.category && saved.topic === topic.slug && saved.lessonNumber) {
+    lesson = topic.lessons.find((l) => l.number === saved.lessonNumber) || null;
+  }
+  if (!lesson) {
+    lesson = topic.lessons.find((l) => l.hasContent && !l.completed) || topic.lessons.find((l) => l.hasContent) || topic.lessons[0] || null;
+  }
+
+  return {
+    topic,
+    lesson,
+    isResumed: Boolean(saved && saved.category === topic.category && saved.topic === topic.slug),
+  };
+}
+
+function buildFlashcards(workspace) {
+  const cards = [];
+  const notesLookup = new Map();
+  for (const n of workspace.recentNotes || []) {
+    notesLookup.set(`${n.category}/${n.topic}/${n.lessonNumber}`, n.answer);
+  }
+  for (const cat of workspace.categories || []) {
+    for (const topic of cat.topics || []) {
+      for (const lesson of topic.lessons || []) {
+        const prompt = (lesson.activeRecallPrompt || '').trim();
+        if (!prompt && !lesson.covers) continue;
+        cards.push({
+          category: topic.category,
+          topicSlug: topic.slug,
+          topicTitle: topic.title,
+          lessonNumber: lesson.number,
+          lessonTitle: lesson.title,
+          level: lesson.level,
+          completed: lesson.completed,
+          prompt: prompt || `Explain the core mental model behind "${lesson.title}" and one real-world gotcha in your own words.`,
+          hint: lesson.covers || 'Review this scroll to verify your explanation.',
+          savedNote: notesLookup.get(`${topic.category}/${topic.slug}/${lesson.number}`) || '',
+        });
+      }
+    }
+  }
+  return cards;
+}
+
+function buildRealmCatalog(workspace) {
+  const activeBySlug = new Map();
+  for (const cat of workspace.categories || []) {
+    activeBySlug.set(cat.slug, cat);
+  }
+
+  const realms = [];
+  const seen = new Set();
+
+  // First add active workspace realms so real courses always appear first
+  for (const cat of workspace.categories || []) {
+    const curated = CURATED_REALMS.find((r) => r.slug === cat.slug);
+    seen.add(cat.slug);
+    realms.push({
+      slug: cat.slug,
+      label: curated?.label || cat.label,
+      tagline: curated?.tagline || 'Custom realm synchronized directly from your local topics/ folder.',
+      topics: cat.topics || [],
+      blueprints: curated?.blueprints || [],
+      isActive: (cat.topics || []).length > 0,
+    });
+  }
+
+  // Then append curated planned realms not yet on disk
+  for (const curated of CURATED_REALMS) {
+    if (seen.has(curated.slug)) continue;
+    realms.push({
+      slug: curated.slug,
+      label: curated.label,
+      tagline: curated.tagline,
+      topics: [],
+      blueprints: curated.blueprints,
+      isActive: false,
+    });
+  }
+
+  return realms;
+}
+
+// Persistent ephemeral UI state inside dashboard between re-renders
+const dashUiState = {
+  selectedRealm: 'all',
+  arenaTab: 'quiz', // 'quiz' | 'flashcards'
+  quizIndex: 0,
+  quizSelectedOption: null,
+  quizScore: 0,
+  quizFinished: false,
+  cardIndex: 0,
+  cardFlipped: false,
+  roadmapFilter: 'all', // 'all' | 'next-up' | 'planned' | 'exploratory'
+  selectedHeatDay: null,
+};
+
+export function renderDashboard({ container, workspace, handlers }) {
+  const telemetry = computeTelemetry(workspace);
+  const continueTarget = resolveContinueTarget(workspace);
+  const realms = buildRealmCatalog(workspace);
+  const flashcards = buildFlashcards(workspace);
+  const roadmapPins = getRoadmapPins();
+
+  const allTopics = (workspace.categories || []).flatMap((c) => c.topics || []);
+  const unsealedQueue = [];
+  for (const topic of allTopics) {
+    for (const l of topic.lessons || []) {
+      if (!l.completed) {
+        unsealedQueue.push({ topic, lesson: l });
+      }
+    }
+  }
+
+  // Build SVG Radial Mastery Ring geometry
+  const ringRadius = 46;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset = ringCircumference * (1 - telemetry.masteryPct / 100);
+
+  // Build Hero Section
+  const heroHtml = continueTarget
+    ? `
+      <section class="dash-hero" aria-labelledby="dash-hero-heading">
+        <div class="dash-hero-main">
+          <div class="dash-eyebrow">
+            ${pxIcon('play')}
+            <span>${continueTarget.isResumed ? 'CONTINUE WHERE YOU LEFT OFF' : 'RECOMMENDED NEXT QUEST'}</span>
+            <span class="dash-eyebrow-sep">&middot;</span>
+            <span>${escapeHtml(continueTarget.topic.categoryLabel)}</span>
+          </div>
+          <h1 id="dash-hero-heading" class="dash-hero-title">
+            ${escapeHtml(continueTarget.topic.title)}
+          </h1>
+          <p class="dash-hero-sub">
+            ${
+              continueTarget.lesson
+                ? `<strong>Scroll ${continueTarget.lesson.number} of ${continueTarget.topic.progress.total}: ${escapeHtml(continueTarget.lesson.title)}</strong> — ${replaceNativeEmojis(escapeHtml(continueTarget.lesson.covers || continueTarget.topic.scopeNote))}`
+                : replaceNativeEmojis(escapeHtml(continueTarget.topic.scopeNote || 'Open the syllabus to begin inscribing your scrolls.'))
+            }
+          </p>
+
+          <div class="dash-hero-progress">
+            <div class="dash-progress-meta">
+              <span>${pxGemForLevel(continueTarget.topic.familiarity?.key)} ${escapeHtml(continueTarget.topic.familiarity?.label || 'New')} Track</span>
+              <span><strong>${continueTarget.topic.progress.completed}/${continueTarget.topic.progress.total}</strong> Scrolls Sealed (${continueTarget.topic.progress.percent}%)</span>
+            </div>
+            <div class="dash-progress-track" role="progressbar" aria-valuenow="${continueTarget.topic.progress.percent}" aria-valuemin="0" aria-valuemax="100" aria-label="Active course progress">
+              <div class="dash-progress-fill" style="width: ${continueTarget.topic.progress.percent}%;"></div>
+            </div>
+          </div>
+
+          <div class="dash-hero-actions">
+            ${
+              continueTarget.lesson
+                ? `<button type="button" class="btn btn-crimson" data-dash-open-lesson="${escapeHtml(continueTarget.topic.category)}/${escapeHtml(continueTarget.topic.slug)}/${continueTarget.lesson.number}">
+                     ${pxIcon('scroll')} Unfurl Scroll ${continueTarget.lesson.number}
+                   </button>`
+                : ''
+            }
+            <button type="button" class="btn btn-brass" data-dash-open-syllabus="${escapeHtml(continueTarget.topic.category)}/${escapeHtml(continueTarget.topic.slug)}">
+              ${pxIcon('books')} Open Syllabus
+            </button>
+            <button type="button" class="btn btn-parchment" id="btn-hero-quick-quiz">
+              ${pxIcon('bolt')} Take Quick Quiz
+            </button>
+          </div>
+        </div>
+
+        <aside class="dash-rank-plaque" aria-label="Alchemist rank and streak">
+          <div class="rank-plaque-top">
+            <span class="rank-badge-icon">${pxIcon('capstone')}</span>
+            <div>
+              <div class="rank-kicker">GUILD RANK</div>
+              <div class="rank-title">${escapeHtml(telemetry.rankObj.name)}</div>
+            </div>
+          </div>
+          <div class="rank-xp-row">
+            <span class="rank-xp-val">${telemetry.totalXp} XP</span>
+            <span class="rank-xp-next">${telemetry.rankObj === telemetry.nextRank ? 'MAX TIER' : `Next: ${telemetry.nextRank.name} (${telemetry.rankObj.maxXp} XP)`}</span>
+          </div>
+          <div class="rank-xp-track" aria-hidden="true">
+            <div class="rank-xp-fill" style="width: ${telemetry.rankPct}%;"></div>
+          </div>
+          <div class="rank-mini-stats">
+            <div class="rank-mini-item">
+              <span class="rank-mini-val">${pxIcon('flame')} ${telemetry.streak}d</span>
+              <span class="rank-mini-lbl">Study Streak</span>
+            </div>
+            <div class="rank-mini-item">
+              <span class="rank-mini-val">${pxIcon('quill')} ${telemetry.stats.totalNotes || 0}</span>
+              <span class="rank-mini-lbl">Recall Notes</span>
+            </div>
+            <div class="rank-mini-item">
+              <span class="rank-mini-val">${pxIcon('bolt')} ${telemetry.quizAccuracy !== null ? `${telemetry.quizAccuracy}%` : '—'}</span>
+              <span class="rank-mini-lbl">Quiz Accuracy</span>
+            </div>
+          </div>
+        </aside>
+      </section>
+    `
+    : `
+      <section class="dash-hero" aria-labelledby="dash-hero-heading">
+        <div class="dash-hero-main">
+          <div class="dash-eyebrow">${pxIcon('castle')} <span>WELCOME TO ALCHEMIST'S CODEX</span></div>
+          <h1 id="dash-hero-heading" class="dash-hero-title">Your Illuminated Engineering Grimoire Awaits</h1>
+          <p class="dash-hero-sub">Bind your first course tome or paste an AI Concept Learner syllabus to transform raw explanations into permanent scrolls, diagrams, and recall quizzes.</p>
+          <div class="dash-hero-actions">
+            <button type="button" class="btn btn-crimson" id="btn-hero-new-tome">${pxIcon('plus')} Bind First Tome</button>
+            <button type="button" class="btn btn-brass" id="btn-hero-paste-ai">${pxIcon('quill')} Paste AI Syllabus</button>
+          </div>
+        </div>
+      </section>
+    `;
+
+  // Build Analytics Row
+  const lb = telemetry.stats.levelBreakdown || {
+    foundational: { total: 0, completed: 0 },
+    intermediate: { total: 0, completed: 0 },
+    advanced: { total: 0, completed: 0 },
+  };
+  const tierRows = [
+    { key: 'foundational', label: 'Foundational', gem: 'new', data: lb.foundational || { total: 0, completed: 0 }, barClass: 'tier-bar-new' },
+    { key: 'intermediate', label: 'Intermediate', gem: 'familiar', data: lb.intermediate || { total: 0, completed: 0 }, barClass: 'tier-bar-mid' },
+    { key: 'advanced', label: 'Advanced', gem: 'advanced', data: lb.advanced || { total: 0, completed: 0 }, barClass: 'tier-bar-adv' },
+  ];
+
+  const activeDay =
+    telemetry.heatmapDays.find((d) => d.key === dashUiState.selectedHeatDay) ||
+    telemetry.heatmapDays[telemetry.heatmapDays.length - 1];
+
+  const analyticsHtml = `
+    <section class="dash-section" aria-labelledby="dash-analytics-heading">
+      <div class="dash-section-head">
+        <div>
+          <h2 id="dash-analytics-heading" class="dash-section-title">${pxIcon('chart')} Study Telemetry &amp; Mastery Analytics</h2>
+          <p class="dash-section-sub">Live metrics computed from your local <code>syllabus.md</code> seals, <code>notes.json</code> reflections, and quiz ledger.</p>
+        </div>
+      </div>
+
+      <div class="analytics-grid">
+        <!-- Card 1: Radial Mastery Ring -->
+        <article class="dash-card analytics-ring-card">
+          <h3 class="dash-card-title">Overall Codex Mastery</h3>
+          <div class="mastery-ring-wrap">
+            <svg class="mastery-ring-svg" viewBox="0 0 120 120" role="img" aria-label="${telemetry.masteryPct}% overall mastery (${telemetry.stats.completedLessons} of ${telemetry.stats.lessons} scrolls sealed)">
+              <circle class="ring-track" cx="60" cy="60" r="${ringRadius}" stroke-width="11" fill="none"/>
+              <circle
+                class="ring-fill"
+                cx="60"
+                cy="60"
+                r="${ringRadius}"
+                stroke-width="11"
+                fill="none"
+                stroke-dasharray="${ringCircumference.toFixed(2)}"
+                stroke-dashoffset="${ringOffset.toFixed(2)}"
+                transform="rotate(-90 60 60)"
+              />
+              <text x="60" y="56" text-anchor="middle" class="ring-pct-text">${telemetry.masteryPct}%</text>
+              <text x="60" y="72" text-anchor="middle" class="ring-sub-text">${telemetry.stats.completedLessons}/${telemetry.stats.lessons} SEALED</text>
+            </svg>
+            <dl class="ring-kpi-list">
+              <div><dt>Active Realms</dt><dd>${telemetry.stats.categories}</dd></div>
+              <div><dt>Labs Verified</dt><dd>${getCompletedLabs().size}/10</dd></div>
+              <div><dt>Recall Notes</dt><dd>${telemetry.stats.totalNotes || 0}</dd></div>
+              <div><dt>Quiz Hits</dt><dd>${telemetry.quizStats.correct}/${telemetry.quizStats.answered}</dd></div>
+            </dl>
+          </div>
+        </article>
+
+        <!-- Card 2: Difficulty Tier Breakdown -->
+        <article class="dash-card">
+          <h3 class="dash-card-title">Mastery by Difficulty Tier</h3>
+          <p class="dash-card-lead">Track progression from floor-to-ceiling foundations to production internals.</p>
+          <div class="tier-bars">
+            ${tierRows
+              .map((row) => {
+                const pct = row.data.total ? Math.round((row.data.completed / row.data.total) * 100) : 0;
+                return `
+                  <div class="tier-bar-row">
+                    <div class="tier-bar-label">
+                      <span>${pxGemForLevel(row.gem)} ${row.label}</span>
+                      <span class="tier-bar-nums">${row.data.completed}/${row.data.total} (${pct}%)</span>
+                    </div>
+                    <div class="tier-bar-track" aria-hidden="true">
+                      <div class="tier-bar-fill ${row.barClass}" style="width: ${pct}%;"></div>
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        </article>
+
+        <!-- Card 3: 14-Day Study Activity Heatmap -->
+        <article class="dash-card">
+          <div class="heatmap-head">
+            <h3 class="dash-card-title">14-Day Study Cadence</h3>
+            <span class="streak-pill">${pxIcon('flame')} ${telemetry.streak}d Streak</span>
+          </div>
+          <p class="dash-card-lead">Every sealed scroll, recall note, or quiz round illuminates a tile.</p>
+          <div class="heatmap-grid" role="group" aria-label="14-day study activity heatmap">
+            ${telemetry.heatmapDays
+              .map(
+                (day) => `
+                <button
+                  type="button"
+                  class="heat-tile heat-lv-${day.level} ${day.isToday ? 'is-today' : ''} ${activeDay.key === day.key ? 'is-selected' : ''}"
+                  data-heat-day="${day.key}"
+                  title="${escapeHtml(day.fullLabel)}: ${day.count} study actions"
+                  aria-label="${escapeHtml(day.fullLabel)}: ${day.count} study actions"
+                >
+                  <span class="heat-day-lbl">${escapeHtml(day.shortLabel)}</span>
+                </button>
+              `
+              )
+              .join('')}
+          </div>
+          <div class="heatmap-foot">
+            <span id="heat-inspector"><strong>${escapeHtml(activeDay.fullLabel)}</strong>: ${activeDay.count} ${activeDay.count === 1 ? 'action' : 'actions'} logged</span>
+            <span class="heat-legend" aria-hidden="true">
+              <span>Less</span>
+              <i class="heat-dot heat-lv-0"></i>
+              <i class="heat-dot heat-lv-1"></i>
+              <i class="heat-dot heat-lv-2"></i>
+              <i class="heat-dot heat-lv-3"></i>
+              <i class="heat-dot heat-lv-4"></i>
+              <span>More</span>
+            </span>
+          </div>
+        </article>
+      </div>
+    </section>
+  `;
+
+  // Build Major Topics (Realms) & Courses Directory
+  const selectedRealmObj = dashUiState.selectedRealm === 'all' ? null : realms.find((r) => r.slug === dashUiState.selectedRealm);
+  const visibleRealms = selectedRealmObj ? [selectedRealmObj] : realms;
+  const activeCoursesInView = visibleRealms.flatMap((r) => r.topics);
+  const blueprintsInView = selectedRealmObj
+    ? selectedRealmObj.blueprints.map((b) => ({ ...b, realmSlug: selectedRealmObj.slug, realmLabel: selectedRealmObj.label }))
+    : realms
+        .filter((r) => !r.isActive)
+        .slice(0, 3)
+        .map((r) => ({ ...r.blueprints[0], realmSlug: r.slug, realmLabel: r.label }));
+
+  const realmsHtml = `
+    <section class="dash-section" aria-labelledby="dash-realms-heading">
+      <div class="dash-section-head">
+        <div>
+          <h2 id="dash-realms-heading" class="dash-section-title">${pxIcon('books')} Major Topics (Realms) &amp; Courses</h2>
+          <p class="dash-section-sub">Explore active courses in your library or spin up a new course blueprint inside any engineering realm.</p>
+        </div>
+        <button type="button" class="btn btn-crimson" data-dash-new-tome="${selectedRealmObj ? escapeHtml(selectedRealmObj.slug) : 'system-design'}">
+          ${pxIcon('plus')} New Course Tome
+        </button>
+      </div>
+
+      <div class="dash-realm-tabs" role="tablist" aria-label="Filter courses by major topic realm">
+        <button type="button" class="dash-realm-tab" role="tab" aria-selected="${dashUiState.selectedRealm === 'all'}" data-select-realm="all">
+          All Realms <span class="tab-count">${allTopics.length}</span>
+        </button>
+        ${realms
+          .map(
+            (r) => `
+            <button type="button" class="dash-realm-tab ${r.isActive ? 'has-courses' : 'is-planned'}" role="tab" aria-selected="${dashUiState.selectedRealm === r.slug}" data-select-realm="${escapeHtml(r.slug)}">
+              ${escapeHtml(r.label)} <span class="tab-count">${r.topics.length}</span>
+            </button>
+          `
+          )
+          .join('')}
+      </div>
+
+      ${selectedRealmObj ? `<p class="realm-tagline">${escapeHtml(selectedRealmObj.tagline)}</p>` : ''}
+
+      <div class="course-grid">
+        ${activeCoursesInView
+          .map((course, idx) => {
+            const nextLesson = course.lessons.find((l) => !l.completed && l.hasContent) || course.lessons[0];
+            return `
+              <article class="course-card" style="--course-accent: ${TOME_ACCENTS[idx % TOME_ACCENTS.length]};">
+                <div class="course-card-spine" aria-hidden="true"></div>
+                <div class="course-card-body">
+                  <div class="course-card-top">
+                    <span class="course-realm-tag">${escapeHtml(course.categoryLabel)}</span>
+                    <span class="badge">${pxGemForLevel(course.familiarity?.key)} ${escapeHtml(course.familiarity?.label || 'New')}</span>
+                  </div>
+                  <h3 class="course-card-title">${escapeHtml(course.title)}</h3>
+                  <p class="course-card-desc">${replaceNativeEmojis(escapeHtml(course.scopeNote || 'Structured Concept Learner curriculum synced from disk.'))}</p>
+
+                  <div class="course-meta-chips">
+                    <span class="meta-chip">${pxIcon('scroll')} ${course.progress.completed}/${course.progress.total} Scrolls</span>
+                    <span class="meta-chip">${pxIcon('quill')} ${course.notesCount || 0} Notes</span>
+                    ${course.capstoneCount ? `<span class="meta-chip">${pxIcon('capstone')} ${course.capstoneCount} Capstone</span>` : ''}
+                    ${course.referenceCount ? `<span class="meta-chip">${pxIcon('books')} ${course.referenceCount} Ref</span>` : ''}
+                  </div>
+
+                  <div class="dash-progress-track" aria-hidden="true">
+                    <div class="dash-progress-fill" style="width: ${course.progress.percent}%;"></div>
+                  </div>
+
+                  <div class="course-card-actions">
+                    ${
+                      nextLesson
+                        ? `<button type="button" class="btn btn-crimson" data-dash-open-lesson="${escapeHtml(course.category)}/${escapeHtml(course.slug)}/${nextLesson.number}">
+                             ${pxIcon('play')} ${course.progress.completed > 0 ? `Resume Ch.${nextLesson.number}` : 'Start Course'}
+                           </button>`
+                        : ''
+                    }
+                    <button type="button" class="btn btn-parchment" data-dash-open-syllabus="${escapeHtml(course.category)}/${escapeHtml(course.slug)}">
+                      Syllabus
+                    </button>
+                  </div>
+                </div>
+              </article>
+            `;
+          })
+          .join('')}
+
+        ${blueprintsInView
+          .filter(Boolean)
+          .map(
+            (bp) => `
+            <article class="course-card course-card-blueprint">
+              <div class="course-card-body">
+                <div class="course-card-top">
+                  <span class="course-realm-tag">${escapeHtml(bp.realmLabel)}</span>
+                  <span class="blueprint-pill">CURATED BLUEPRINT</span>
+                </div>
+                <h3 class="course-card-title">${escapeHtml(bp.title)}</h3>
+                <p class="course-card-desc">${escapeHtml(bp.scope)}</p>
+                <div class="course-card-actions">
+                  <button
+                    type="button"
+                    class="btn btn-brass"
+                    data-blueprint-bind="${escapeHtml(bp.realmSlug)}"
+                    data-blueprint-title="${escapeHtml(bp.title)}"
+                    data-blueprint-scope="${escapeHtml(bp.scope)}"
+                    data-blueprint-fam="${escapeHtml(bp.familiarity)}"
+                  >
+                    ${pxIcon('plus')} Bind Folder
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-parchment"
+                    data-blueprint-gen="${escapeHtml(bp.realmSlug)}"
+                    data-blueprint-title="${escapeHtml(bp.title)}"
+                    data-blueprint-scope="${escapeHtml(bp.scope)}"
+                  >
+                    ${pxIcon('spark')} Conjure Syllabus
+                  </button>
+                </div>
+              </div>
+            </article>
+          `
+          )
+          .join('')}
+      </div>
+    </section>
+  `;
+
+  // Build Interactive Quiz & Spaced Recall Arena
+  const arenaHtml = renderArenaSection(flashcards);
+
+  // Build Study Queue & Recent Recall Notes
+  const ledgerHtml = `
+    <section class="dash-section" aria-labelledby="dash-ledger-heading">
+      <div class="dash-section-head">
+        <div>
+          <h2 id="dash-ledger-heading" class="dash-section-title">${pxIcon('scroll')} Upcoming Scrolls &amp; Recent Recall Notes</h2>
+          <p class="dash-section-sub">Your next unsealed chapters alongside answers inscribed into <code>notes.json</code>.</p>
+        </div>
+      </div>
+
+      <div class="ledger-grid">
+        <article class="dash-card">
+          <h3 class="dash-card-title">Next Unsealed Scrolls Queue</h3>
+          ${
+            unsealedQueue.length
+              ? `
+              <ul class="queue-list">
+                ${unsealedQueue
+                  .slice(0, 5)
+                  .map(
+                    ({ topic, lesson }) => `
+                    <li class="queue-item">
+                      <div class="queue-item-info">
+                        <div class="queue-item-meta">
+                          ${pxGemForLevel(lesson.level?.key)}
+                          <span>${escapeHtml(topic.title)} &middot; Ch.${lesson.number}</span>
+                        </div>
+                        <div class="queue-item-title">${escapeHtml(lesson.title)}</div>
+                        ${lesson.covers ? `<div class="queue-item-covers">${escapeHtml(lesson.covers)}</div>` : ''}
+                      </div>
+                      <button type="button" class="btn btn-parchment" data-dash-open-lesson="${escapeHtml(topic.category)}/${escapeHtml(topic.slug)}/${lesson.number}">
+                        ${pxIcon('scroll')} Unfurl
+                      </button>
+                    </li>
+                  `
+                  )
+                  .join('')}
+              </ul>
+            `
+              : `<p class="dash-empty-note">${pxStatusIcon(true)} Every scroll in your library is currently sealed! Time to conjure a new tome or test yourself in the Quiz Arena.</p>`
+          }
+        </article>
+
+        <article class="dash-card">
+          <h3 class="dash-card-title">Recent Active Recall Notes</h3>
+          ${
+            (workspace.recentNotes || []).length
+              ? `
+              <ul class="notes-feed">
+                ${workspace.recentNotes
+                  .slice(0, 5)
+                  .map(
+                    (note) => `
+                    <li class="note-feed-item">
+                      <div class="note-feed-head">
+                        <button type="button" class="note-feed-link" data-dash-open-lesson="${escapeHtml(note.category)}/${escapeHtml(note.topic)}/${note.lessonNumber}">
+                          ${pxIcon('quill')} ${escapeHtml(note.topicTitle)} &middot; Ch.${note.lessonNumber}
+                        </button>
+                        <span class="note-feed-time">${escapeHtml(formatRelativeDate(note.updatedAt))}</span>
+                      </div>
+                      <p class="note-feed-excerpt">${escapeHtml(note.answer.length > 165 ? note.answer.slice(0, 165) + '...' : note.answer)}</p>
+                    </li>
+                  `
+                  )
+                  .join('')}
+              </ul>
+            `
+              : `
+              <div class="dash-empty-box">
+                <p class="dash-empty-note">No Active Recall notes inscribed yet. Answering the <strong>Sage's Active Recall Riddle</strong> at the end of a scroll builds durable memory and awards +25 XP.</p>
+                ${
+                  continueTarget?.lesson
+                    ? `<button type="button" class="btn btn-brass" data-dash-open-lesson="${escapeHtml(continueTarget.topic.category)}/${escapeHtml(continueTarget.topic.slug)}/${continueTarget.lesson.number}">
+                         ${pxIcon('quill')} Answer Scroll ${continueTarget.lesson.number} Riddle
+                       </button>`
+                    : ''
+                }
+              </div>
+            `
+          }
+        </article>
+      </div>
+    </section>
+  `;
+
+  // Build Future Work & Mission Roadmap
+  const filteredRoadmap = FUTURE_ROADMAP.filter((item) => dashUiState.roadmapFilter === 'all' || item.status === dashUiState.roadmapFilter);
+  const pinnedCount = roadmapPins.size;
+
+  const roadmapHtml = `
+    <section class="dash-section dash-roadmap-section" aria-labelledby="dash-roadmap-heading">
+      <div class="dash-section-head">
+        <div>
+          <h2 id="dash-roadmap-heading" class="dash-section-title">${pxIcon('compass')} Future Work &amp; Codex Mission Roadmap</h2>
+          <p class="dash-section-sub">Mission: <em>Turn fleeting AI chats into a durable, interactive, locally-owned engineering library.</em> Pin initiatives below to prioritize what we craft next (${pinnedCount} pinned).</p>
+        </div>
+        <div class="roadmap-filters" role="group" aria-label="Filter roadmap by status">
+          ${[
+            { key: 'all', label: 'All' },
+            { key: 'live', label: 'Live' },
+            { key: 'next-up', label: 'Next Up' },
+            { key: 'planned', label: 'Planned' },
+            { key: 'exploratory', label: 'Exploratory' },
+          ]
+            .map(
+              (f) =>
+                `<button type="button" class="roadmap-filter-btn" aria-pressed="${dashUiState.roadmapFilter === f.key}" data-roadmap-filter="${f.key}">${f.label}</button>`
+            )
+            .join('')}
+        </div>
+      </div>
+
+      <div class="roadmap-grid">
+        ${filteredRoadmap
+          .map((item) => {
+            const isPinned = roadmapPins.has(item.id);
+            return `
+              <article class="roadmap-card ${isPinned ? 'is-pinned' : ''}">
+                <div class="roadmap-card-top">
+                  <span class="status-chip status-${item.status}">${escapeHtml(item.statusLabel)}</span>
+                  <span class="roadmap-pillar">${escapeHtml(item.pillar)}</span>
+                </div>
+                <h3 class="roadmap-card-title">${pxIcon(item.icon)} ${escapeHtml(item.title)}</h3>
+                <p class="roadmap-card-summary">${escapeHtml(item.summary)}</p>
+                <p class="roadmap-card-impact"><strong>Why it matters:</strong> ${escapeHtml(item.impact)}</p>
+                <div class="roadmap-card-foot">
+                  <button type="button" class="btn ${isPinned ? 'btn-brass' : 'btn-parchment'} btn-pin-roadmap" data-pin-roadmap="${item.id}" aria-pressed="${isPinned}">
+                    ${pxIcon('pin')} ${isPinned ? 'Pinned Priority' : 'Pin Priority'}
+                  </button>
+                </div>
+              </article>
+            `;
+          })
+          .join('')}
+      </div>
+    </section>
+  `;
+
+  container.innerHTML = `
+    <div class="dashboard-shell">
+      ${heroHtml}
+      ${analyticsHtml}
+      ${realmsHtml}
+      ${arenaHtml}
+      ${ledgerHtml}
+      ${roadmapHtml}
+    </div>
+  `;
+
+  bindDashboardEvents({ container, workspace, flashcards, handlers });
+}
+
+function renderArenaSection(flashcards) {
+  const isQuiz = dashUiState.arenaTab === 'quiz';
+  const totalQ = ENCRYPTION_QUIZ_BANK.length;
+  const q = ENCRYPTION_QUIZ_BANK[dashUiState.quizIndex] || ENCRYPTION_QUIZ_BANK[0];
+  const letters = ['A', 'B', 'C', 'D'];
+
+  let quizBodyHtml = '';
+  if (dashUiState.quizFinished) {
+    const pct = Math.round((dashUiState.quizScore / totalQ) * 100);
+    quizBodyHtml = `
+      <div class="quiz-finish-panel">
+        <div class="quiz-finish-badge">${pxIcon('capstone')}</div>
+        <h3>Encryption Mastery Trial Complete!</h3>
+        <p class="quiz-finish-score">You scored <strong>${dashUiState.quizScore} / ${totalQ}</strong> (${pct}%) and earned <strong>+${dashUiState.quizScore * 20} XP</strong> toward your Alchemist Rank.</p>
+        <div class="quiz-finish-actions">
+          <button type="button" class="btn btn-crimson" id="btn-quiz-restart">${pxIcon('bolt')} Run Another Trial</button>
+          <button type="button" class="btn btn-parchment" data-arena-tab="flashcards">${pxIcon('scroll')} Switch to Recall Flashcards</button>
+        </div>
+      </div>
+    `;
+  } else {
+    const answered = dashUiState.quizSelectedOption !== null;
+    const isRight = answered && dashUiState.quizSelectedOption === q.correctIndex;
+    quizBodyHtml = `
+      <div class="quiz-stage">
+        <div class="quiz-top-meta">
+          <span class="quiz-topic-pill">${pxIcon('bolt')} Encryption &amp; Applied Cryptography &middot; Scroll ${q.lessonNumber}</span>
+          <span class="quiz-counter">Question ${dashUiState.quizIndex + 1} of ${totalQ} &middot; Score ${dashUiState.quizScore}</span>
+        </div>
+
+        <div class="quiz-pips" aria-hidden="true">
+          ${ENCRYPTION_QUIZ_BANK.map(
+            (_, idx) => `<span class="quiz-pip ${idx < dashUiState.quizIndex ? 'is-past' : idx === dashUiState.quizIndex ? 'is-current' : ''}"></span>`
+          ).join('')}
+        </div>
+
+        <h3 class="quiz-question-text">${escapeHtml(q.question)}</h3>
+
+        <div class="quiz-options-grid">
+          ${q.options
+            .map((opt, idx) => {
+              let stateClass = '';
+              if (answered) {
+                if (idx === q.correctIndex) stateClass = 'is-correct';
+                else if (idx === dashUiState.quizSelectedOption) stateClass = 'is-wrong';
+              }
+              return `
+                <button
+                  type="button"
+                  class="quiz-option-btn ${stateClass}"
+                  data-quiz-option="${idx}"
+                  ${answered ? 'disabled' : ''}
+                >
+                  <span class="quiz-opt-letter">${letters[idx]}</span>
+                  <span class="quiz-opt-copy">${escapeHtml(opt)}</span>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+
+        ${
+          answered
+            ? `
+            <div class="quiz-feedback ${isRight ? 'is-correct' : 'is-wrong'}" role="status">
+              <div class="quiz-feedback-head">
+                <strong>${isRight ? `${pxStatusIcon(true)} Correct! +20 XP` : `${pxIcon('warning')} Not quite — here is the mental model:`}</strong>
+                <button type="button" class="quiz-review-link" data-dash-open-lesson="security/encryption/${q.lessonNumber}">
+                  Review Scroll ${q.lessonNumber} &rarr;
+                </button>
+              </div>
+              <p>${escapeHtml(q.explanation)}</p>
+              <div class="quiz-next-wrap">
+                <button type="button" class="btn btn-crimson" id="btn-quiz-next">
+                  ${dashUiState.quizIndex + 1 < totalQ ? 'Next Question &rarr;' : 'Finish Trial &amp; Claim Rank XP'}
+                </button>
+              </div>
+            </div>
+          `
+            : ''
+        }
+      </div>
+    `;
+  }
+
+  let flashcardBodyHtml = '';
+  if (flashcards.length === 0) {
+    flashcardBodyHtml = `<p class="dash-empty-note">Add a course with lessons to populate your Spaced Recall Flashcard Deck.</p>`;
+  } else {
+    const safeIdx = dashUiState.cardIndex % flashcards.length;
+    const card = flashcards[safeIdx];
+    flashcardBodyHtml = `
+      <div class="flashcard-stage">
+        <div class="quiz-top-meta">
+          <span class="quiz-topic-pill">${pxGemForLevel(card.level?.key)} ${escapeHtml(card.topicTitle)} &middot; Scroll ${card.lessonNumber}</span>
+          <span class="quiz-counter">Card ${safeIdx + 1} of ${flashcards.length}</span>
+        </div>
+
+        <div class="flashcard-box ${dashUiState.cardFlipped ? 'is-flipped' : ''}">
+          <div class="flashcard-kicker">${dashUiState.cardFlipped ? 'YOUR SAVED NOTE &amp; SCROLL GUIDE' : 'ACTIVE RECALL PROMPT'}</div>
+          <h3 class="flashcard-heading">Ch.${card.lessonNumber} — ${escapeHtml(card.lessonTitle)}</h3>
+          ${
+            !dashUiState.cardFlipped
+              ? `
+              <p class="flashcard-prompt">${escapeHtml(card.prompt)}</p>
+              <div class="flashcard-actions">
+                <button type="button" class="btn btn-brass" id="btn-flip-card">${pxIcon('spark')} Reveal Saved Note &amp; Hint</button>
+                <button type="button" class="btn btn-parchment" id="btn-card-next-skip">Skip Card &rarr;</button>
+              </div>
+            `
+              : `
+              <div class="flashcard-answer-block">
+                <div class="flashcard-sublabel">What This Scroll Covers:</div>
+                <p>${escapeHtml(card.hint)}</p>
+                <div class="flashcard-sublabel">Your Inscribed Note (<code>notes.json</code>):</div>
+                <p class="flashcard-saved-note">${card.savedNote ? escapeHtml(card.savedNote) : '<em>No note inscribed yet — jump to the scroll to write your answer.</em>'}</p>
+              </div>
+              <div class="flashcard-actions">
+                <button type="button" class="btn btn-parchment" id="btn-card-review">Needs Review (Next)</button>
+                <button type="button" class="btn btn-moss" id="btn-card-solid">${pxStatusIcon(true)} Solid Recall (+10 XP)</button>
+                <button type="button" class="btn btn-crimson" data-dash-open-lesson="${escapeHtml(card.category)}/${escapeHtml(card.topicSlug)}/${card.lessonNumber}">
+                  ${pxIcon('scroll')} Open Scroll ${card.lessonNumber}
+                </button>
+              </div>
+            `
+          }
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    <section class="dash-section" id="dash-quiz-arena" aria-labelledby="dash-arena-heading">
+      <div class="dash-section-head">
+        <div>
+          <h2 id="dash-arena-heading" class="dash-section-title">${pxIcon('bolt')} Interactive Quiz &amp; Spaced Recall Arena</h2>
+          <p class="dash-section-sub">Test retention directly on the dashboard — every correct answer awards XP and updates your study cadence live.</p>
+        </div>
+        <div class="arena-mode-tabs" role="tablist" aria-label="Practice arena mode">
+          <button type="button" class="arena-tab-btn" role="tab" aria-selected="${isQuiz}" data-arena-tab="quiz">
+            ${pxIcon('bolt')} Knowledge Blitz (Quiz)
+          </button>
+          <button type="button" class="arena-tab-btn" role="tab" aria-selected="${!isQuiz}" data-arena-tab="flashcards">
+            ${pxIcon('scroll')} Spaced Recall Deck (${flashcards.length})
+          </button>
+        </div>
+      </div>
+
+      <div class="dash-card arena-card">
+        ${isQuiz ? quizBodyHtml : flashcardBodyHtml}
+      </div>
+    </section>
+  `;
+}
+
+function bindDashboardEvents({ container, workspace, flashcards, handlers }) {
+  const rerender = () => renderDashboard({ container, workspace, handlers });
+
+  // Open lesson / syllabus buttons
+  for (const btn of container.querySelectorAll('[data-dash-open-lesson]')) {
+    btn.addEventListener('click', () => {
+      const [category, slug, numStr] = btn.dataset.dashOpenLesson.split('/');
+      handlers.playSfx('select');
+      handlers.openLesson(category, slug, Number(numStr));
+    });
+  }
+
+  for (const btn of container.querySelectorAll('[data-dash-open-syllabus]')) {
+    btn.addEventListener('click', () => {
+      const [category, slug] = btn.dataset.dashOpenSyllabus.split('/');
+      handlers.playSfx('select');
+      handlers.openSyllabus(category, slug);
+    });
+  }
+
+  // Hero empty / quick-quiz actions
+  container.querySelector('#btn-hero-quick-quiz')?.addEventListener('click', () => {
+    handlers.playSfx('select');
+    dashUiState.arenaTab = 'quiz';
+    rerender();
+    document.getElementById('dash-quiz-arena')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  container.querySelector('#btn-hero-new-tome')?.addEventListener('click', () => handlers.openNewTome('security'));
+  container.querySelector('#btn-hero-paste-ai')?.addEventListener('click', () => handlers.openIngest());
+
+  // New Course Tome / Blueprint shortcuts
+  for (const btn of container.querySelectorAll('[data-dash-new-tome]')) {
+    btn.addEventListener('click', () => {
+      handlers.playSfx('select');
+      handlers.openNewTome(btn.dataset.dashNewTome);
+    });
+  }
+
+  for (const btn of container.querySelectorAll('[data-blueprint-bind]')) {
+    btn.addEventListener('click', () => {
+      handlers.playSfx('select');
+      handlers.openNewTome(btn.dataset.blueprintBind, {
+        title: btn.dataset.blueprintTitle,
+        scopeNote: btn.dataset.blueprintScope,
+        familiarity: btn.dataset.blueprintFam,
+      });
+    });
+  }
+
+  for (const btn of container.querySelectorAll('[data-blueprint-gen]')) {
+    btn.addEventListener('click', () => {
+      handlers.playSfx('select');
+      handlers.openGenerate(btn.dataset.blueprintGen, {
+        title: btn.dataset.blueprintTitle,
+        scopeHint: btn.dataset.blueprintScope,
+      });
+    });
+  }
+
+  // Heatmap day click inspector
+  for (const tile of container.querySelectorAll('[data-heat-day]')) {
+    tile.addEventListener('click', () => {
+      handlers.playSfx('select');
+      dashUiState.selectedHeatDay = tile.dataset.heatDay;
+      rerender();
+    });
+  }
+
+  // Realm filter tabs
+  for (const tab of container.querySelectorAll('[data-select-realm]')) {
+    tab.addEventListener('click', () => {
+      handlers.playSfx('select');
+      dashUiState.selectedRealm = tab.dataset.selectRealm;
+      rerender();
+    });
+  }
+
+  // Arena mode switcher
+  for (const tab of container.querySelectorAll('[data-arena-tab]')) {
+    tab.addEventListener('click', () => {
+      handlers.playSfx('select');
+      dashUiState.arenaTab = tab.dataset.arenaTab;
+      rerender();
+    });
+  }
+
+  // Quiz answer selection
+  for (const optBtn of container.querySelectorAll('[data-quiz-option]')) {
+    optBtn.addEventListener('click', () => {
+      if (dashUiState.quizSelectedOption !== null) return;
+      const picked = Number(optBtn.dataset.quizOption);
+      const q = ENCRYPTION_QUIZ_BANK[dashUiState.quizIndex];
+      dashUiState.quizSelectedOption = picked;
+      const isCorrect = picked === q.correctIndex;
+      if (isCorrect) {
+        dashUiState.quizScore += 1;
+        recordStudyActivity('quiz-hit', { finishedRound: dashUiState.quizIndex + 1 === ENCRYPTION_QUIZ_BANK.length });
+        handlers.playSfx('seal');
+      } else {
+        recordStudyActivity('quiz-miss', { finishedRound: dashUiState.quizIndex + 1 === ENCRYPTION_QUIZ_BANK.length });
+        handlers.playSfx('select');
+      }
+      rerender();
+    });
+  }
+
+  container.querySelector('#btn-quiz-next')?.addEventListener('click', () => {
+    handlers.playSfx('select');
+    if (dashUiState.quizIndex + 1 < ENCRYPTION_QUIZ_BANK.length) {
+      dashUiState.quizIndex += 1;
+      dashUiState.quizSelectedOption = null;
+    } else {
+      dashUiState.quizFinished = true;
+    }
+    rerender();
+  });
+
+  container.querySelector('#btn-quiz-restart')?.addEventListener('click', () => {
+    handlers.playSfx('confirm');
+    dashUiState.quizIndex = 0;
+    dashUiState.quizSelectedOption = null;
+    dashUiState.quizScore = 0;
+    dashUiState.quizFinished = false;
+    rerender();
+  });
+
+  // Flashcard controls
+  container.querySelector('#btn-flip-card')?.addEventListener('click', () => {
+    handlers.playSfx('scroll');
+    dashUiState.cardFlipped = true;
+    rerender();
+  });
+
+  container.querySelector('#btn-card-next-skip')?.addEventListener('click', () => {
+    handlers.playSfx('select');
+    if (flashcards.length) {
+      dashUiState.cardIndex = (dashUiState.cardIndex + 1) % flashcards.length;
+      dashUiState.cardFlipped = false;
+    }
+    rerender();
+  });
+
+  container.querySelector('#btn-card-review')?.addEventListener('click', () => {
+    handlers.playSfx('select');
+    if (flashcards.length) {
+      dashUiState.cardIndex = (dashUiState.cardIndex + 1) % flashcards.length;
+      dashUiState.cardFlipped = false;
+    }
+    handlers.showToast('Marked for future review');
+    rerender();
+  });
+
+  container.querySelector('#btn-card-solid')?.addEventListener('click', () => {
+    recordStudyActivity('flashcard');
+    handlers.playSfx('seal');
+    if (flashcards.length) {
+      dashUiState.cardIndex = (dashUiState.cardIndex + 1) % flashcards.length;
+      dashUiState.cardFlipped = false;
+    }
+    handlers.showToast('Solid recall logged! +10 XP');
+    rerender();
+  });
+
+  // Roadmap filter & pin priority
+  for (const btn of container.querySelectorAll('[data-roadmap-filter]')) {
+    btn.addEventListener('click', () => {
+      handlers.playSfx('select');
+      dashUiState.roadmapFilter = btn.dataset.roadmapFilter;
+      rerender();
+    });
+  }
+
+  for (const pinBtn of container.querySelectorAll('[data-pin-roadmap]')) {
+    pinBtn.addEventListener('click', () => {
+      const id = pinBtn.dataset.pinRoadmap;
+      const pins = toggleRoadmapPin(id);
+      const isNowPinned = pins.has(id);
+      handlers.playSfx(isNowPinned ? 'confirm' : 'select');
+      handlers.showToast(isNowPinned ? 'Pinned to your roadmap priorities' : 'Removed from roadmap priorities');
+      rerender();
+    });
+  }
+}
