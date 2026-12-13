@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>8-Bit Learning Library Prototypes | Concept Atelier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=DotGothic16&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,400&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;600&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Pixelify+Sans:wght@500;600;700&family=Press+Start+2P&family=Silkscreen:wght@400;700&family=Space+Grotesk:wght@500;600;700&family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/prototypes/prototypes.css">
+</head>
+<body data-proto="arcade" data-crt="off">
+  <a href="#proto-stage" class="skip-link visually-hidden">Skip to prototype workspace</a>
+
+  <header class="gallery-bar">
+    <div class="gallery-left">
+      <a href="/" class="pixel-link">&larr; Main App</a>
+      <span class="gallery-badge">8-BIT PROTOTYPE LAB</span>
+    </div>
+
+    <nav class="proto-switcher" aria-label="Prototype selector">
+      <button type="button" class="proto-tab" data-select-proto="arcade" aria-pressed="true">
+        01. Arcade
+      </button>
+      <button type="button" class="proto-tab" data-select-proto="grimoire" aria-pressed="false">
+        02. Grimoire
+      </button>
+      <button type="button" class="proto-tab" data-select-proto="pocket" aria-pressed="false">
+        03. Pocket Boy
+      </button>
+      <button type="button" class="proto-tab" data-select-proto="cassette" aria-pressed="false">
+        04. Cassette Deck
+      </button>
+      <button type="button" class="proto-tab" data-select-proto="observatory" aria-pressed="false">
+        05. Observatory
+      </button>
+      <button type="button" class="proto-tab" data-select-proto="microfiche" aria-pressed="false">
+        06. Noir Microfiche
+      </button>
+    </nav>
+
+    <div class="gallery-right">
+      <button type="button" class="pixel-toggle" id="btn-sfx" aria-pressed="true" title="Toggle 8-bit chiptune sound effects">
+        SFX: ON
+      </button>
+      <button type="button" class="pixel-toggle" id="btn-crt" aria-pressed="false" title="Toggle subtle CRT scanlines">
+        CRT: OFF
+      </button>
+    </div>
+  </header>
+
+  <main id="proto-stage" class="proto-stage" tabindex="-1">
+    <!-- Rendered dynamically by prototypes.mjs -->
+  </main>
+
+  <div class="proto-toast" id="proto-toast" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="/prototypes/prototypes.mjs"></script>
+</body>
+</html>

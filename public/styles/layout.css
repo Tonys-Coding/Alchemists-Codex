@@ -1,0 +1,341 @@
+.tavern-app {
+  inline-size: 100%;
+  min-block-size: 100svh;
+  padding-block-start: max(clamp(0.75rem, 1.4vw, 1.5rem), env(safe-area-inset-top));
+  padding-block-end: max(var(--space-6), env(safe-area-inset-bottom));
+  padding-inline-start: max(clamp(0.75rem, 2vw, 2rem), env(safe-area-inset-left));
+  padding-inline-end: max(clamp(0.75rem, 2vw, 2rem), env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.875rem, 1.4vw, 1.35rem);
+}
+
+/* Top Tavern Timber Banner — full-bleed fluid */
+.tavern-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) clamp(1rem, 1.8vw, 1.75rem);
+  background-color: var(--bg-timber);
+  color: var(--ink-lantern);
+  border: 4px solid var(--border-brass);
+  box-shadow: inset 0 0 0 3px var(--border-oak), 0 8px 0 oklch(12% 0.02 48);
+}
+
+.tavern-home-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--ink-lantern);
+  text-decoration: none;
+}
+
+.tavern-crest {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  flex-shrink: 0;
+  background-color: var(--crimson);
+  border: 2px solid var(--border-brass);
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--ink-lantern);
+}
+
+.tavern-title {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.55rem);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--ink-lantern);
+}
+
+.tavern-subtitle {
+  display: block;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--ink-timber-muted);
+}
+
+.tavern-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tavern-toolbar .btn {
+  padding-inline: 0.6rem;
+  gap: 0.35rem;
+  font-size: 0.66rem;
+  min-block-size: 2.1rem;
+}
+
+.tavern-toolbar .btn-icon {
+  inline-size: 2.1rem;
+  block-size: 2.1rem;
+  padding: 0;
+}
+
+@media (max-width: 1520px) {
+  .sync-label {
+    display: none;
+  }
+}
+
+/* Oak Bookshelf Section — full-width responsive grid */
+.bookshelf-section {
+  background-color: var(--bg-shelf);
+  border: 4px solid var(--border-oak);
+  border-block-end: 12px solid oklch(24% 0.045 50);
+  box-shadow: 0 8px 0 oklch(12% 0.02 48);
+  padding: var(--space-3) clamp(1rem, 1.8vw, 1.75rem) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.bookshelf-section.is-collapsed {
+  display: none;
+}
+
+.bookshelf-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.realm-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.shelf-search {
+  flex: 0 1 20rem;
+  min-inline-size: min(14rem, 100%);
+}
+
+.bookshelf-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-3);
+  align-items: stretch;
+}
+
+.grimoire-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Open Grimoire Spread:
+   - Default / Laptop (901px–1439px): 2 columns (Quest Log + Scroll/Recall)
+   - Ultrawide (>= 1440px): 3 columns (Quest Log + Active Scroll + Pinned Recall Margin)
+   - Mobile/Tablet (<= 900px): 1 stacked column */
+.grimoire-spread {
+  flex: 1;
+  display: grid;
+  grid-template-columns: clamp(16.5rem, 23vw, 20.5rem) minmax(0, 1fr);
+  background-color: var(--page-right);
+  color: var(--ink-page);
+  border: 6px solid var(--border-oak);
+  box-shadow: inset 0 0 0 3px var(--border-brass), 0 10px 0 oklch(12% 0.02 48);
+}
+
+.grimoire-left-page {
+  grid-row: 1 / span 2;
+  padding: clamp(1.1rem, 1.6vw, 1.65rem);
+  background-color: var(--page-left);
+  border-inline-end: 4px double var(--border-parchment-strong);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.grimoire-right-page {
+  padding: clamp(1.25rem, 2vw, 2.25rem) clamp(1.25rem, 2.8vw, 3rem);
+  min-inline-size: 0;
+}
+
+.grimoire-margin-page {
+  padding: clamp(1.1rem, 1.6vw, 1.65rem);
+  background-color: var(--page-left);
+  border-block-start: 4px double var(--border-parchment-strong);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* 3-Column Ultrawide Illuminated Desk (>= 1440px) */
+@media (min-width: 1440px) {
+  .grimoire-spread.has-margin {
+    grid-template-columns: clamp(18rem, 19vw, 22rem) minmax(0, 1fr) clamp(21rem, 24vw, 28rem);
+  }
+
+  .grimoire-left-page {
+    grid-row: auto;
+    position: sticky;
+    inset-block-start: var(--space-3);
+    align-self: start;
+    max-block-size: calc(100svh - 2rem);
+    overflow-y: auto;
+  }
+
+  .grimoire-spread.has-margin .grimoire-margin-page {
+    border-block-start: 0;
+    border-inline-start: 4px double var(--border-parchment-strong);
+    position: sticky;
+    inset-block-start: var(--space-3);
+    align-self: start;
+    max-block-size: calc(100svh - 2rem);
+    overflow-y: auto;
+  }
+}
+
+/* Native Modal Dialogs */
+dialog.atelier-dialog {
+  inline-size: min(35rem, calc(100vw - 2rem));
+  max-block-size: calc(100svh - 2rem);
+  padding: 0;
+  border: 4px solid var(--border-oak);
+  box-shadow: inset 0 0 0 2px var(--border-brass), 0 20px 50px oklch(10% 0.02 48 / 0.5);
+  background-color: var(--page-right);
+  color: var(--ink-page);
+}
+
+dialog.atelier-dialog.dialog-wide {
+  inline-size: min(48rem, calc(100vw - 2rem));
+}
+
+dialog.atelier-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.atelier-dialog::backdrop {
+  background-color: oklch(10% 0.02 48 / 0.65);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 900px) {
+  .grimoire-spread,
+  .grimoire-spread.has-margin {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .grimoire-left-page {
+    grid-row: auto;
+    border-inline-end: 0;
+    border-block-end: 3px double var(--border-parchment-strong);
+    padding: 0.9rem 0.85rem;
+    gap: var(--space-3);
+  }
+
+  .sync-label,
+  .mana-bar-wrap {
+    display: none;
+  }
+}
+
+/* Native Mobile App Shell (<= 768px — optimized for iPhone / Safari Home Screen App) */
+@media (max-width: 768px) {
+  .tavern-app {
+    padding-block-start: max(0.5rem, env(safe-area-inset-top));
+    padding-block-end: calc(5.25rem + env(safe-area-inset-bottom));
+    padding-inline-start: max(0.5rem, env(safe-area-inset-left));
+    padding-inline-end: max(0.5rem, env(safe-area-inset-right));
+    gap: 0.75rem;
+  }
+
+  .tavern-banner {
+    flex-wrap: nowrap;
+    padding: 0.55rem 0.75rem;
+    gap: 0.5rem;
+    border-width: 3px;
+    box-shadow: inset 0 0 0 2px var(--border-oak), 0 5px 0 oklch(12% 0.02 48);
+  }
+
+  .tavern-crest {
+    inline-size: 2.1rem;
+    block-size: 2.1rem;
+    font-size: 1.2rem;
+  }
+
+  .tavern-title {
+    font-size: 1.15rem;
+  }
+
+  .tavern-subtitle {
+    display: none;
+  }
+
+  .tavern-toolbar {
+    flex-wrap: nowrap;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  /* Move primary navigation & creation triggers into the thumb-reach Bottom Dock */
+  .tavern-toolbar .sync-pill,
+  .tavern-toolbar .mana-bar-wrap,
+  #btn-open-dashboard,
+  #btn-toggle-shelf,
+  #btn-open-ingest,
+  #btn-open-generate,
+  #btn-open-new-topic {
+    display: none;
+  }
+
+  #btn-sfx-toggle #sfx-label {
+    display: none;
+  }
+
+  #btn-sfx-toggle {
+    inline-size: 2.35rem;
+    block-size: 2.35rem;
+    padding: 0;
+  }
+
+  .tavern-toolbar .btn-icon {
+    inline-size: 2.35rem;
+    block-size: 2.35rem;
+  }
+
+  .grimoire-spread {
+    border-width: 3px;
+    box-shadow: inset 0 0 0 2px var(--border-brass), 0 6px 0 oklch(12% 0.02 48);
+  }
+
+  .grimoire-right-page {
+    padding: 0.85rem 0.65rem;
+  }
+
+  .grimoire-margin-page {
+    padding: 0.9rem 0.75rem;
+  }
+
+  .bookshelf-section {
+    padding: 0.75rem;
+    border-width: 3px;
+  }
+
+  .shelf-search {
+    flex: 1 1 100%;
+  }
+}
+
+@media (pointer: coarse) {
+  .btn,
+  .quest-item-btn,
+  .realm-pill {
+    min-block-size: 2.75rem;
+  }
+}

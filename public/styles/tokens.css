@@ -1,0 +1,148 @@
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Alchemist Grimoire OKLCH Palette — Candlelit Parchment (Light) & Midnight Tavern (Dark) */
+  --bg-tavern: light-dark(oklch(24% 0.032 52), oklch(15.5% 0.022 48));
+  --bg-timber: light-dark(oklch(31% 0.042 52), oklch(20% 0.028 50));
+  --bg-shelf: light-dark(oklch(26.5% 0.038 52), oklch(17.5% 0.024 48));
+  --border-oak: light-dark(oklch(44% 0.062 56), oklch(34% 0.045 55));
+  --border-brass: light-dark(oklch(75% 0.125 80), oklch(68% 0.115 78));
+  --ink-lantern: oklch(93% 0.045 84);
+  --ink-timber-muted: oklch(82% 0.038 78);
+
+  /* Open Grimoire Parchment Spread (adapts cleanly to dark mode!) */
+  --page-left: light-dark(oklch(91.5% 0.042 84), oklch(21.5% 0.022 58));
+  --page-right: light-dark(oklch(94.5% 0.034 86), oklch(18.5% 0.02 56));
+  --scroll-desk: light-dark(oklch(84% 0.045 76), oklch(14% 0.018 50));
+  --scroll-vellum: light-dark(oklch(96.2% 0.032 86), oklch(21.5% 0.024 58));
+  --scroll-vellum-edge: light-dark(oklch(87% 0.055 78), oklch(16% 0.02 52));
+  --page-inset: light-dark(oklch(88% 0.052 82), oklch(24.5% 0.026 60));
+  --page-input: light-dark(oklch(97.5% 0.02 88), oklch(14.5% 0.018 55));
+
+  --ink-page: light-dark(oklch(23% 0.03 52), oklch(92% 0.02 82));
+  --ink-page-secondary: light-dark(oklch(42% 0.035 55), oklch(75% 0.025 78));
+  --ink-heading: light-dark(oklch(36% 0.115 30), oklch(84% 0.11 78));
+
+  --border-parchment: light-dark(oklch(75% 0.065 78), oklch(34% 0.035 62));
+  --border-parchment-strong: light-dark(oklch(58% 0.075 72), oklch(48% 0.055 68));
+
+  /* Semantic aliases for embedded SVG flow diagrams */
+  --bg-subtle: var(--page-right);
+  --border-strong: var(--border-parchment-strong);
+  --ink-primary: var(--ink-page);
+
+  /* Semantic Actions */
+  --crimson: light-dark(oklch(45% 0.14 28), oklch(54% 0.14 28));
+  --crimson-dark: oklch(30% 0.1 28);
+  --crimson-ink: oklch(97% 0.015 84);
+
+  --moss: light-dark(oklch(47% 0.105 148), oklch(62% 0.11 148));
+  --moss-wash: light-dark(oklch(88% 0.055 148), oklch(26% 0.045 148));
+  --moss-ink: oklch(97% 0.01 140);
+
+  /* Dedicated dark code block surface */
+  --code-bg: oklch(18% 0.022 50);
+  --code-border: oklch(42% 0.055 65);
+  --code-ink: oklch(93% 0.024 84);
+
+  /* Alchemist Typography Pairing */
+  --font-display: 'Pixelify Sans', sans-serif;
+  --font-body: 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-ui: 'Silkscreen', monospace;
+  --font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-reading: 1.0625rem;
+  --text-display: clamp(1.45rem, 1.15rem + 1.1vw, 1.95rem);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+
+  accent-color: var(--crimson);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-parchment-strong) transparent;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font-body);
+  font-size: 100%;
+  line-height: 1.55;
+  background-color: var(--bg-tavern);
+  color: var(--ink-page);
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-block-size: 100svh;
+  background-color: var(--bg-tavern);
+  background-image: linear-gradient(90deg, oklch(85% 0.08 80 / 0.03) 50%, transparent 50%);
+  background-size: 32px 32px;
+  color: var(--ink-page);
+}
+
+:where(a:any-link, button, input, select, textarea, summary):focus-visible {
+  outline: 3px solid var(--border-brass);
+  outline-offset: 2px;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skip-link:focus {
+  position: fixed;
+  inset-block-start: var(--space-3);
+  inset-inline-start: var(--space-3);
+  z-index: 1000;
+  padding: var(--space-2) var(--space-4);
+  background-color: var(--border-brass);
+  color: oklch(18% 0.03 50);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+@media (forced-colors: active) {
+  :root {
+    --border-brass: CanvasText;
+    --border-oak: CanvasText;
+    --border-parchment: CanvasText;
+  }
+
+  .btn,
+  .tome-btn,
+  .grimoire-spread,
+  .atelier-dialog {
+    border: 1px solid ButtonBorder;
+  }
+}

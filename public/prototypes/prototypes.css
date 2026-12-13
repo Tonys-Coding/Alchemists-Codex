@@ -1,0 +1,1610 @@
+:root {
+  --font-arcade: 'Press Start 2P', monospace;
+  --font-pixel: 'Pixelify Sans', sans-serif;
+  --font-dot: 'DotGothic16', monospace;
+  --font-vt: 'VT323', monospace;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-block-size: 100svh;
+  font-family: var(--font-dot);
+  line-height: 1.55;
+  overflow-x: hidden;
+}
+
+:where(a, button, input, textarea, select):focus-visible {
+  outline: 3px solid #ffcc33;
+  outline-offset: 2px;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skip-link:focus {
+  position: fixed;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  z-index: 999;
+  padding: 8px 14px;
+  background: #ffcc33;
+  color: #111;
+  font-family: var(--font-arcade);
+  font-size: 0.7rem;
+  text-decoration: none;
+}
+
+/* Optional CRT Scanlines Overlay */
+body[data-crt="on"]::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 90;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.14) 0px,
+    rgba(0, 0, 0, 0.14) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+/* Top Prototype Gallery Bar */
+.gallery-bar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 50;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+  background: #12131f;
+  color: #f4f6fb;
+  border-block-end: 4px solid #2d3154;
+}
+
+.gallery-left,
+.gallery-right,
+.proto-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pixel-link {
+  color: #82c8ff;
+  text-decoration: none;
+  font-family: var(--font-arcade);
+  font-size: 0.68rem;
+  padding: 6px 10px;
+  border: 2px solid #3c4270;
+}
+
+.pixel-link:hover {
+  background: #23274a;
+}
+
+.gallery-badge {
+  font-family: var(--font-arcade);
+  font-size: 0.65rem;
+  color: #ffcc33;
+  letter-spacing: 0.04em;
+}
+
+.proto-tab,
+.pixel-toggle {
+  font-family: var(--font-pixel);
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border: 2px solid #3d436e;
+  background: #1b1e36;
+  color: #d6dcf5;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.proto-tab:hover,
+.pixel-toggle:hover {
+  background: #282d52;
+}
+
+.proto-tab[aria-pressed="true"] {
+  background: #ffcc33;
+  border-color: #fff2b2;
+  color: #141524;
+  box-shadow: 0 3px 0 #9c6c00;
+}
+
+.pixel-toggle[aria-pressed="true"] {
+  border-color: #38d973;
+  color: #38d973;
+}
+
+.proto-stage {
+  min-block-size: calc(100svh - 62px);
+  padding: 24px 20px 48px;
+}
+
+/* Shared pixel box helper */
+.px-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: 38px;
+  padding: 8px 14px;
+  font-family: var(--font-arcade);
+  font-size: 0.68rem;
+  border: 3px solid currentColor;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.px-btn:active {
+  transform: translateY(2px);
+}
+
+/* ============================================================
+   PROTOTYPE 1: ARCADE CARTRIDGE LIBRARY (NES / FAMICOM 1986)
+   ============================================================ */
+body[data-proto="arcade"] {
+  background: #0c1026;
+  color: #eef2ff;
+  background-image:
+    radial-gradient(rgba(130, 200, 255, 0.14) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.arcade-shell {
+  max-inline-size: 1180px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.arcade-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  background: #161b3a;
+  border: 4px solid #f4f6fb;
+  box-shadow: 0 0 0 4px #161b3a, 6px 6px 0 4px #060814;
+}
+
+.arcade-hud-title {
+  font-family: var(--font-arcade);
+  font-size: clamp(0.95rem, 0.7rem + 1vw, 1.35rem);
+  color: #ffcc33;
+  margin: 0 0 6px;
+  text-shadow: 3px 3px 0 #7a3e00;
+}
+
+.arcade-hud-sub {
+  margin: 0;
+  font-family: var(--font-pixel);
+  font-size: 1rem;
+  color: #b7c4f0;
+}
+
+.hud-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-family: var(--font-arcade);
+  font-size: 0.7rem;
+}
+
+.hud-stat-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  background: #0c1026;
+  border: 2px solid #495694;
+}
+
+.hud-stat-label {
+  color: #82c8ff;
+  font-size: 0.6rem;
+}
+
+.hud-stat-val {
+  color: #38d973;
+}
+
+/* Cartridge Shelf */
+.cartridge-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 20px;
+}
+
+.cartridge {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 16px 16px;
+  background: #232a54;
+  border: 4px solid #8ea0e6;
+  box-shadow: inset 0 8px 0 #181d3d, 6px 6px 0 #050712;
+  cursor: pointer;
+  text-align: start;
+  color: #eef2ff;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cartridge {
+    transition: transform 0.14s steps(2);
+  }
+  .cartridge:hover {
+    transform: translateY(-4px);
+  }
+}
+
+.cartridge[aria-current="true"] {
+  border-color: #ffcc33;
+  background: #2b3469;
+  box-shadow: inset 0 8px 0 #1e254d, 0 0 0 3px #ffcc33, 6px 6px 0 #050712;
+}
+
+.cart-grooves {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-block-end: 8px;
+  border-block-end: 3px dashed #4a5796;
+  font-family: var(--font-arcade);
+  font-size: 0.58rem;
+  color: #ffcc33;
+}
+
+.cart-sticker {
+  padding: 12px;
+  background: #101530;
+  border: 3px solid var(--cart-accent, #e84545);
+}
+
+.cart-title {
+  font-family: var(--font-pixel);
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 0 0 4px;
+  color: #fff;
+}
+
+.cart-folder {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: #93a7e8;
+  overflow-wrap: anywhere;
+}
+
+.cart-hearts {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-arcade);
+  font-size: 0.72rem;
+  color: #ff5b6b;
+}
+
+/* Arcade Console Split (Stage Map + CRT Screen) */
+.arcade-console {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.stage-map {
+  padding: 16px;
+  background: #151a38;
+  border: 4px solid #6b7ac4;
+  box-shadow: 6px 6px 0 #050712;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stage-map-heading {
+  font-family: var(--font-arcade);
+  font-size: 0.72rem;
+  color: #82c8ff;
+  margin: 0 0 8px;
+}
+
+.stage-node {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  padding: 9px 10px;
+  background: #0d1129;
+  border: 2px solid #3c4882;
+  color: #dce4ff;
+  font-family: var(--font-pixel);
+  font-size: 0.95rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.stage-node:hover {
+  border-color: #82c8ff;
+}
+
+.stage-node[aria-current="step"] {
+  background: #ffcc33;
+  border-color: #fff;
+  color: #121528;
+  font-weight: 700;
+}
+
+.arcade-screen {
+  padding: 22px;
+  background: #121630;
+  border: 4px solid #f4f6fb;
+  box-shadow: 6px 6px 0 #050712;
+}
+
+.arcade-prose {
+  max-inline-size: 66ch;
+  font-family: var(--font-dot);
+  font-size: 1.05rem;
+  line-height: 1.65;
+  color: #eef2ff;
+}
+
+.arcade-prose h2 {
+  font-family: var(--font-arcade);
+  font-size: 0.92rem;
+  color: #ffcc33;
+  margin: 0 0 14px;
+  line-height: 1.5;
+}
+
+.arcade-prose h3 {
+  font-family: var(--font-pixel);
+  font-size: 1.25rem;
+  color: #82c8ff;
+  margin: 20px 0 8px;
+}
+
+.arcade-prose pre {
+  padding: 14px;
+  background: #070a1a;
+  border: 3px solid #3c4882;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: #a9f0c1;
+}
+
+.arcade-boss-box {
+  margin-block-start: 22px;
+  padding: 16px;
+  background: #1d1536;
+  border: 4px solid #ff5b6b;
+}
+
+.arcade-boss-box h3 {
+  font-family: var(--font-arcade);
+  font-size: 0.78rem;
+  color: #ff5b6b;
+  margin: 0 0 10px;
+}
+
+.arcade-boss-box textarea {
+  inline-size: 100%;
+  padding: 10px;
+  background: #0b0d1f;
+  border: 3px solid #6b7ac4;
+  color: #eef2ff;
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+}
+
+.arcade-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-block-start: 12px;
+}
+
+.px-btn-gold {
+  background: #ffcc33;
+  color: #141524;
+  border-color: #fff2b2;
+}
+
+.px-btn-green {
+  background: #38d973;
+  color: #0b1c12;
+  border-color: #b7ffd2;
+}
+
+/* ============================================================
+   PROTOTYPE 2: GRIMOIRE QUEST ARCHIVE (SNES / RPGUI LIBRARY)
+   ============================================================ */
+body[data-proto="grimoire"] {
+  background: #231811;
+  color: #f4e6c8;
+  background-image: linear-gradient(90deg, rgba(255, 210, 140, 0.03) 50%, transparent 50%);
+  background-size: 32px 32px;
+}
+
+.grimoire-shell {
+  --grim-display: 'Fraunces', Georgia, serif;
+  --grim-body: 'Literata', Georgia, serif;
+  --grim-ui: 'Silkscreen', monospace;
+
+  max-inline-size: 1180px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  font-family: var(--grim-body);
+}
+
+.grimoire-shell[data-font="alchemist"] {
+  --grim-display: 'Pixelify Sans', sans-serif;
+  --grim-body: 'Atkinson Hyperlegible', 'IBM Plex Sans', sans-serif;
+  --grim-ui: 'Silkscreen', monospace;
+}
+
+.grimoire-shell[data-font="scroll"] {
+  --grim-display: 'Newsreader', Georgia, serif;
+  --grim-body: 'Newsreader', Georgia, serif;
+  --grim-ui: 'JetBrains Mono', monospace;
+}
+
+.tavern-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.font-pill-group {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  background: #23160f;
+  border: 2px solid #8c652c;
+}
+
+.font-pill {
+  padding: 5px 10px;
+  border: 0;
+  background: transparent;
+  color: #e6cfa4;
+  font-family: var(--grim-ui);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.font-pill[aria-pressed="true"] {
+  background: #d9a441;
+  color: #23160f;
+  font-weight: 700;
+}
+
+.tavern-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 22px;
+  background: #382418;
+  border: 4px solid #d9a441;
+  box-shadow: inset 0 0 0 3px #5c3b26, 0 8px 0 #160e09;
+}
+
+.tavern-title {
+  font-family: var(--grim-display);
+  font-size: 1.65rem;
+  font-weight: 700;
+  color: #ffe399;
+  margin: 0;
+}
+
+.mana-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--grim-ui);
+  font-size: 0.75rem;
+  color: #f4e6c8;
+}
+
+.mana-track {
+  inline-size: 160px;
+  block-size: 18px;
+  background: #1b110b;
+  border: 3px solid #d9a441;
+  padding: 2px;
+}
+
+.mana-fill {
+  block-size: 100%;
+  background: #4fa866;
+}
+
+/* Wooden Bookshelf of Spellbooks */
+.bookshelf-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 16px 18px 20px;
+  background: #2d1d13;
+  border: 4px solid #6b452a;
+  border-block-end: 12px solid #52331d;
+}
+
+.tome-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-inline-size: 205px;
+  padding: 12px 14px;
+  background: var(--tome-color, #6e2b2b);
+  border: 3px solid #d9a441;
+  border-inline-start: 10px solid #2b1414;
+  color: #fff6e0;
+  text-align: start;
+  cursor: pointer;
+  box-shadow: 4px 4px 0 #140c07;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tome-btn {
+    transition: transform 0.14s steps(2);
+  }
+  .tome-btn:hover {
+    transform: translateY(-5px);
+  }
+}
+
+.tome-btn[aria-current="true"] {
+  outline: 3px solid #ffe399;
+  transform: translateY(-4px);
+}
+
+.tome-cat {
+  font-family: var(--grim-ui);
+  font-size: 0.68rem;
+  color: #ffe399;
+}
+
+.tome-name {
+  font-family: var(--grim-display);
+  font-size: 1.12rem;
+  font-weight: 700;
+}
+
+.tome-meta {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  opacity: 0.9;
+}
+
+/* Open Two-Page Parchment Grimoire */
+.grimoire-spread {
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr);
+  background: #f5e9c9;
+  color: #2c1e14;
+  border: 6px solid #4d301d;
+  box-shadow: inset 0 0 0 3px #d9a441, 0 10px 0 #140c07;
+}
+
+.grimoire-left-page {
+  padding: 22px;
+  border-inline-end: 4px double #b89860;
+  background: #efe0b8;
+}
+
+.grimoire-right-page {
+  padding: 26px 32px;
+}
+
+.page-heading {
+  font-family: var(--grim-display);
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: #6b231b;
+  margin: 0 0 14px;
+  border-block-end: 2px solid #c9ab72;
+  padding-block-end: 6px;
+}
+
+.quest-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quest-item-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inline-size: 100%;
+  padding: 9px 10px;
+  background: #f8efd7;
+  border: 2px solid #bfa167;
+  color: #2c1e14;
+  font-family: var(--grim-body);
+  font-size: 0.94rem;
+  line-height: 1.35;
+  text-align: start;
+  cursor: pointer;
+}
+
+.quest-item-btn[aria-current="step"] {
+  background: #7c2d23;
+  border-color: #4d1711;
+  color: #fff6e0;
+  font-weight: 700;
+}
+
+.grimoire-prose {
+  max-inline-size: 62ch;
+  font-family: var(--grim-body);
+  font-size: 1.0625rem;
+  line-height: 1.72;
+  color: #241810;
+}
+
+.grimoire-prose h2,
+.grimoire-prose h3 {
+  font-family: var(--grim-display);
+  color: #5c1f17;
+}
+
+.grimoire-prose pre {
+  padding: 14px;
+  background: #231914;
+  color: #f6e7c8;
+  border: 3px solid #7a5a30;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.sage-riddle {
+  margin-block-start: 22px;
+  padding: 16px;
+  background: #ead7a8;
+  border: 3px solid #8c652c;
+}
+
+.sage-riddle textarea {
+  inline-size: 100%;
+  padding: 10px;
+  background: #fdf7e6;
+  border: 2px solid #8c652c;
+  color: #241810;
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+}
+
+.px-btn-crimson {
+  background: #8f2d24;
+  color: #fff6e0;
+  border-color: #4d140e;
+}
+
+.px-btn-moss {
+  background: #3d754a;
+  color: #fff6e0;
+  border-color: #1f4227;
+}
+
+/* ============================================================
+   PROTOTYPE 3: POCKET BOY STUDIO (GAME BOY / PICO-8 HANDHELD)
+   ============================================================ */
+body[data-proto="pocket"] {
+  background: #24262b;
+  color: #111;
+}
+
+.pocket-shell {
+  max-inline-size: 1060px;
+  margin-inline: auto;
+}
+
+.handheld-bezel {
+  padding: 24px;
+  background: #d8d5cc;
+  border: 5px solid #9e9a8e;
+  border-radius: 14px 14px 42px 14px;
+  box-shadow: 0 12px 0 #7b776c;
+}
+
+.bezel-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-end: 14px;
+}
+
+.bezel-brand {
+  font-family: var(--font-arcade);
+  font-size: 0.78rem;
+  color: #2f3366;
+}
+
+.palette-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.palette-btn {
+  font-family: var(--font-arcade);
+  font-size: 0.58rem;
+  padding: 6px 10px;
+  border: 2px solid #4b4f5c;
+  background: #eae8e1;
+  color: #222;
+  cursor: pointer;
+}
+
+.palette-btn[aria-pressed="true"] {
+  background: #2f3366;
+  color: #fff;
+}
+
+/* LCD Screen Palettes */
+.lcd-housing {
+  padding: 18px;
+  background: #4c5059;
+  border-radius: 10px 10px 28px 10px;
+}
+
+.lcd-screen {
+  --lcd-bg: #9bbc0f;
+  --lcd-panel: #8bac0f;
+  --lcd-mid: #306230;
+  --lcd-ink: #0f380f;
+
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  min-block-size: 460px;
+  background: var(--lcd-bg);
+  color: var(--lcd-ink);
+  border: 4px solid var(--lcd-ink);
+  font-family: var(--font-vt);
+  font-size: 1.25rem;
+}
+
+.lcd-screen[data-lcd="amber"] {
+  --lcd-bg: #1c1306;
+  --lcd-panel: #2b1d09;
+  --lcd-mid: #a66a14;
+  --lcd-ink: #ffd97d;
+}
+
+.lcd-screen[data-lcd="pico8"] {
+  --lcd-bg: #1d2b53;
+  --lcd-panel: #29366f;
+  --lcd-mid: #29adff;
+  --lcd-ink: #fff1e8;
+}
+
+.lcd-sidebar {
+  padding: 14px;
+  background: var(--lcd-panel);
+  border-inline-end: 3px solid var(--lcd-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lcd-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  inline-size: 100%;
+  padding: 6px 8px;
+  background: transparent;
+  border: 2px solid transparent;
+  color: var(--lcd-ink);
+  font-family: var(--font-vt);
+  font-size: 1.2rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.lcd-item[aria-current="true"] {
+  background: var(--lcd-ink);
+  color: var(--lcd-bg);
+}
+
+.lcd-main {
+  padding: 18px 22px;
+  overflow-y: auto;
+  max-block-size: 560px;
+}
+
+.lcd-main h2 {
+  font-family: var(--font-arcade);
+  font-size: 0.85rem;
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+
+.lcd-main pre {
+  padding: 10px;
+  background: var(--lcd-panel);
+  border: 2px solid var(--lcd-ink);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+}
+
+.lcd-recall {
+  margin-block-start: 16px;
+  padding-block-start: 12px;
+  border-block-start: 3px dashed var(--lcd-ink);
+}
+
+.lcd-recall textarea {
+  inline-size: 100%;
+  padding: 8px;
+  background: var(--lcd-bg);
+  color: var(--lcd-ink);
+  border: 2px solid var(--lcd-ink);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+/* Tactile D-Pad + A/B Controls */
+.bezel-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-block-start: 18px;
+}
+
+.dpad-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dpad-btn {
+  min-inline-size: 42px;
+  min-block-size: 42px;
+  background: #23252c;
+  color: #f4f4f4;
+  border: 3px solid #111;
+  font-family: var(--font-arcade);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.ab-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.round-ab {
+  inline-size: 52px;
+  block-size: 52px;
+  border-radius: 50%;
+  background: #9e214d;
+  color: #fff;
+  border: 3px solid #59112b;
+  font-family: var(--font-arcade);
+  font-size: 0.8rem;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #59112b;
+}
+
+.round-ab:active,
+.dpad-btn:active {
+  transform: translateY(2px);
+}
+
+.bezel-hint {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: #3a3d47;
+}
+
+.proto-toast {
+  position: fixed;
+  inset-block-end: 18px;
+  inset-inline-end: 18px;
+  z-index: 95;
+}
+
+.proto-toast-item {
+  padding: 10px 14px;
+  background: #141524;
+  color: #ffcc33;
+  border: 3px solid #ffcc33;
+  font-family: var(--font-arcade);
+  font-size: 0.65rem;
+}
+
+@media (max-width: 860px) {
+  .arcade-console,
+  .grimoire-spread,
+  .lcd-screen {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .grimoire-left-page,
+  .lcd-sidebar {
+    border-inline-end: 0;
+    border-block-end: 3px solid currentColor;
+  }
+}
+
+/* ============================================================
+   PROTOTYPE 04: CASSETTE DECK ARCHIVE (1978 DARK HI-FI STUDIO)
+   ============================================================ */
+body[data-proto="cassette"] {
+  background: #101114;
+  color: #e8e4da;
+  font-family: 'IBM Plex Sans', -apple-system, sans-serif;
+}
+
+.cassette-shell {
+  max-inline-size: 1260px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.cassette-rack-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block-end: 12px;
+  border-block-end: 1px solid #2b2e35;
+}
+
+.cassette-brand {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #e8e4da;
+  margin: 0;
+}
+
+.cassette-counter {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: #e09f3e;
+  background: #0a0b0d;
+  padding: 5px 12px;
+  border: 1px solid #353840;
+  border-radius: 3px;
+}
+
+.tape-rack {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.tape-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, #1d1f24 0%, #15171b 100%);
+  border: 1px solid #30343d;
+  border-radius: 6px;
+  color: #e8e4da;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tape-card:hover {
+  border-color: #6a6f7d;
+}
+
+.tape-card[aria-current="true"] {
+  border-color: #e09f3e;
+  box-shadow: 0 0 0 1px #e09f3e, 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.tape-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  background: #23262d;
+  border-inline-start: 4px solid var(--tape-accent, #c85a32);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.05em;
+  color: #b7b3a8;
+}
+
+.tape-strip > span:last-child {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tape-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 1.08rem;
+  font-weight: 600;
+  margin: 0;
+  color: #f3efe6;
+}
+
+.tape-window {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  background: #0c0d10;
+  border: 1px solid #2a2d35;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: #9e9a90;
+}
+
+.tape-reels {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.reel-hub {
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 50%;
+  border: 2px solid #e09f3e;
+  box-shadow: inset 0 0 0 3px #14161a;
+}
+
+/* 3-Column Mixing Console Deck */
+.cassette-deck {
+  display: grid;
+  grid-template-columns: 245px minmax(0, 1fr) 310px;
+  gap: 18px;
+  align-items: start;
+}
+
+.deck-panel {
+  background: #17191d;
+  border: 1px solid #2b2f38;
+  border-radius: 6px;
+  padding: 16px;
+}
+
+.deck-label {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #e09f3e;
+  margin: 0 0 12px;
+}
+
+.track-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.track-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #bfb9ac;
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 0.875rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.track-btn:hover {
+  background: #20232a;
+  color: #f3efe6;
+}
+
+.track-btn[aria-current="step"] {
+  background: #24211b;
+  border-color: #e09f3e;
+  color: #f6e7c8;
+  font-weight: 600;
+}
+
+.led-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #3d414d;
+}
+
+.led-dot.is-lit {
+  background: #58b878;
+  box-shadow: 0 0 6px rgba(88, 184, 120, 0.6);
+}
+
+.deck-prose {
+  max-inline-size: 66ch;
+  font-size: 0.98rem;
+  line-height: 1.68;
+  color: #e4dfd4;
+}
+
+.deck-prose h2 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 1.35rem;
+  color: #f7f3ea;
+  margin: 0 0 14px;
+  padding-block-end: 10px;
+  border-block-end: 1px solid #2b2f38;
+}
+
+.deck-prose h3 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 1.08rem;
+  color: #e09f3e;
+  margin: 20px 0 8px;
+}
+
+.deck-prose pre {
+  padding: 14px;
+  background: #0c0d10;
+  border: 1px solid #2d313b;
+  border-radius: 4px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  color: #d6dfd8;
+}
+
+.vu-meter {
+  display: flex;
+  gap: 3px;
+  margin-block-end: 14px;
+}
+
+.vu-seg {
+  flex: 1;
+  block-size: 8px;
+  background: #24272f;
+  border-radius: 1px;
+}
+
+.vu-seg.is-on {
+  background: #e09f3e;
+}
+
+.vu-seg.is-peak {
+  background: #c85a32;
+}
+
+.deck-textarea {
+  inline-size: 100%;
+  padding: 10px;
+  background: #0d0e11;
+  border: 1px solid #353944;
+  border-radius: 4px;
+  color: #e8e4da;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.hifi-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 36px;
+  padding: 6px 12px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border: 1px solid #414652;
+  background: #23262e;
+  color: #e8e4da;
+}
+
+.hifi-btn-amber {
+  background: #e09f3e;
+  border-color: #f0bc68;
+  color: #14120e;
+}
+
+.hifi-btn-rust {
+  background: #c85a32;
+  border-color: #df7b55;
+  color: #fff6f0;
+}
+
+/* ============================================================
+   PROTOTYPE 05: OBSERVATORY MATRIX (1982 DARK TELETEXT CONSOLE)
+   ============================================================ */
+body[data-proto="observatory"] {
+  background: #0a0e0f;
+  color: #dce3e0;
+  font-family: 'IBM Plex Sans', -apple-system, sans-serif;
+}
+
+.obs-shell {
+  max-inline-size: 1260px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.obs-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: #101618;
+  border: 1px solid #243236;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.obs-callsign {
+  color: #5ec2a6;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.obs-pillars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1px;
+  background: #233034;
+  border: 1px solid #233034;
+}
+
+.obs-pillar {
+  background: #101618;
+  padding: 14px 16px;
+}
+
+.obs-pillar-head {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: #d9a05b;
+  letter-spacing: 0.06em;
+  margin-block-end: 10px;
+  padding-block-end: 6px;
+  border-block-end: 1px solid #1e2a2e;
+}
+
+.obs-index-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  inline-size: 100%;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #c2ceca;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.92rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.obs-index-btn:hover {
+  background: #172124;
+  color: #f0f6f4;
+}
+
+.obs-index-btn[aria-current="true"] {
+  background: #162a26;
+  border-color: #5ec2a6;
+  color: #7ee3c6;
+  font-weight: 600;
+}
+
+.obs-page-code {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: #5ec2a6;
+}
+
+.obs-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) 340px;
+  gap: 18px;
+  align-items: start;
+}
+
+.obs-viewport {
+  background: #101618;
+  border: 1px solid #243236;
+  padding: 22px 26px;
+}
+
+.obs-page-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block-end: 18px;
+  padding-block-end: 12px;
+  border-block-end: 1px solid #1f2c30;
+}
+
+.obs-page-pill {
+  padding: 5px 10px;
+  background: #0c1113;
+  border: 1px solid #26363b;
+  color: #9cb0aa;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.obs-page-pill[aria-current="step"] {
+  background: #5ec2a6;
+  border-color: #5ec2a6;
+  color: #091311;
+  font-weight: 600;
+}
+
+.obs-telemetry {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.obs-card {
+  background: #101618;
+  border: 1px solid #243236;
+  padding: 16px;
+}
+
+.obs-card-copper {
+  border-color: #7c4438;
+  background: #161211;
+}
+
+/* ============================================================
+   PROTOTYPE 06: NOIR MICROFICHE VAULT (1970s DARK EDITORIAL)
+   ============================================================ */
+body[data-proto="microfiche"] {
+  background: #13100e;
+  color: #eae3d5;
+  font-family: 'Newsreader', Georgia, serif;
+}
+
+.vault-shell {
+  max-inline-size: 1240px;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.catalog-drawer {
+  background: #1b1714;
+  border: 1px solid #352d26;
+  border-radius: 4px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.catalog-title {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #c69c53;
+  margin: 0;
+  padding-block-end: 10px;
+  border-block-end: 1px solid #302922;
+}
+
+.catalog-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  background: #15120f;
+  border: 1px solid #322b24;
+  border-inline-start: 3px solid #594b3b;
+  color: #e6dfd1;
+  text-align: start;
+  cursor: pointer;
+}
+
+.catalog-card:hover {
+  border-color: #7a654a;
+}
+
+.catalog-card[aria-current="true"] {
+  background: #211c17;
+  border-color: #c69c53;
+  border-inline-start-color: #c69c53;
+}
+
+.call-number {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: #c69c53;
+  letter-spacing: 0.06em;
+}
+
+.catalog-card-name {
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 1.15rem;
+  font-weight: 500;
+}
+
+.catalog-card-meta {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: #a39988;
+}
+
+.microfiche-viewer {
+  background: #1a1613;
+  border: 1px solid #352d26;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.filmstrip-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 20px;
+  background: #110e0c;
+  border-block-end: 1px solid #352d26;
+}
+
+.film-frame {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  background: #1b1713;
+  border: 1px solid #3d342b;
+  color: #bfb5a2;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.film-frame[aria-current="step"] {
+  background: #c69c53;
+  border-color: #e0ba77;
+  color: #16120d;
+  font-weight: 600;
+}
+
+.vault-reading-pane {
+  padding: 28px 34px;
+}
+
+.vault-prose {
+  max-inline-size: 62ch;
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 1.125rem;
+  line-height: 1.72;
+  color: #ebe4d6;
+}
+
+.vault-prose h2 {
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 1.75rem;
+  font-weight: 500;
+  color: #f4ebd8;
+  margin: 0 0 14px;
+  line-height: 1.25;
+}
+
+.vault-prose h3 {
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 1.3rem;
+  color: #c69c53;
+  margin: 22px 0 8px;
+}
+
+.vault-prose pre {
+  padding: 14px 16px;
+  background: #100d0b;
+  border: 1px solid #332c24;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: #ddd4c3;
+  overflow-x: auto;
+}
+
+.vault-recall-drawer {
+  margin-block-start: 28px;
+  padding: 20px 24px;
+  background: #14110e;
+  border-block-start: 1px solid #3a3128;
+}
+
+.vault-recall-drawer textarea {
+  inline-size: 100%;
+  padding: 10px 12px;
+  background: #0d0b09;
+  border: 1px solid #44392e;
+  color: #eae3d5;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  resize: vertical;
+}
+
+@media (max-width: 1020px) {
+  .cassette-deck,
+  .obs-workspace,
+  .vault-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
