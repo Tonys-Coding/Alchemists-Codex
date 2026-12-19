@@ -524,18 +524,30 @@
   color: var(--crimson-ink);
 }
 
-/* Tactile Illuminated Parchment Scroll */
+/* Tactile Illuminated Parchment Scroll — the singular centerpiece of the reading well */
 .grimoire-right-page:has(.parchment-scroll) {
   background-color: var(--scroll-desk);
-  background-image: radial-gradient(oklch(50% 0.05 60 / 0.12) 1px, transparent 1px);
-  background-size: 18px 18px;
+  background-image: radial-gradient(oklch(50% 0.05 60 / 0.1) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
 .parchment-scroll {
   display: flex;
   flex-direction: column;
   inline-size: 100%;
-  filter: drop-shadow(0 12px 24px oklch(10% 0.025 48 / 0.35));
+  max-inline-size: 54rem;
+  margin-inline: auto;
+  filter: drop-shadow(0 10px 22px oklch(10% 0.025 48 / 0.28));
+}
+
+.grimoire-right-page > .stage-restore-bar,
+.grimoire-right-page > .prose,
+.grimoire-right-page > .page-heading,
+.grimoire-right-page > .dialog-lead,
+.grimoire-right-page > .syllabus-table-wrap,
+.grimoire-right-page > .view-tabs {
+  max-inline-size: 56rem;
+  margin-inline: auto;
 }
 
 .scroll-roller {

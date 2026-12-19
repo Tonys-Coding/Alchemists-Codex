@@ -160,6 +160,7 @@ function syncShelfUi() {
   els.toggleShelfBtn.setAttribute('aria-pressed', String(!state.shelfCollapsed));
   els.shelfToggleLabel.textContent = 'Shelf';
   const isDash = state.activeView === 'dashboard';
+  els.tavernApp?.classList.toggle('is-reader-view', !isDash);
   els.dashboardBtn?.setAttribute('aria-pressed', String(isDash));
   els.dockGuild?.setAttribute('aria-current', isDash ? 'page' : 'false');
   els.dockShelf?.setAttribute('aria-pressed', String(!state.shelfCollapsed));
@@ -1106,7 +1107,8 @@ async function selectLesson(category, topic, lessonNumber, { animate = true } = 
 
   if (isSwitchingLesson) {
     animateScrollOpen();
-    document.getElementById('active-scroll')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const rightPane = els.main.querySelector('.grimoire-right-page');
+    if (rightPane) rightPane.scrollTop = 0;
   }
 }
 
