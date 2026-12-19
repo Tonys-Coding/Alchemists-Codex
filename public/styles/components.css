@@ -1239,10 +1239,64 @@
    ========================================================================== */
 
 #btn-open-dashboard[aria-pressed="true"],
-#btn-toggle-shelf[aria-pressed="true"] {
+#btn-toggle-shelf[aria-pressed="true"],
+#btn-lock-topbar[aria-pressed="true"] {
   background-color: oklch(40% 0.065 62);
   border-color: var(--border-brass);
   color: var(--ink-lantern);
+}
+
+/* Smooth anchor jump clearance beneath locked topbar */
+[id^="sec-"],
+#dash-quiz-arena,
+#active-scroll {
+  scroll-margin-top: calc(var(--topbar-offset, 0.85rem) + 0.75rem);
+}
+
+/* Collapsible Syllabus Sidebar Controls */
+.sidebar-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.sidebar-title-row .page-heading {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.sidebar-toggle-btn {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  flex-shrink: 0;
+  margin-block-start: 2px;
+  background-color: var(--page-right);
+  border: 2px solid var(--border-parchment-strong);
+  color: var(--ink-heading);
+  cursor: pointer;
+}
+
+.sidebar-toggle-btn:hover {
+  background-color: var(--crimson);
+  border-color: var(--crimson-dark);
+  color: var(--crimson-ink);
+}
+
+.stage-restore-bar:has([hidden]) {
+  display: none;
+}
+
+.stage-restore-bar {
+  margin-block-end: var(--space-3);
+}
+
+.sidebar-restore-btn {
+  min-block-size: 2.05rem;
+  padding-inline: 0.75rem;
+  font-size: 0.68rem;
 }
 
 .dashboard-shell {

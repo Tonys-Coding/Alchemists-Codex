@@ -1,4 +1,5 @@
 .tavern-app {
+  --topbar-offset: 0.85rem;
   inline-size: 100%;
   min-block-size: 100svh;
   padding-block-start: max(clamp(0.75rem, 1.4vw, 1.5rem), env(safe-area-inset-top));
@@ -10,7 +11,11 @@
   gap: clamp(0.875rem, 1.4vw, 1.35rem);
 }
 
-/* Top Tavern Timber Banner — full-bleed fluid */
+.tavern-app.is-topbar-locked {
+  --topbar-offset: 6.25rem;
+}
+
+/* Top Tavern Timber Banner — full-bleed fluid, sticky-locked when enabled */
 .tavern-banner {
   display: flex;
   flex-wrap: wrap;
@@ -22,6 +27,12 @@
   color: var(--ink-lantern);
   border: 4px solid var(--border-brass);
   box-shadow: inset 0 0 0 3px var(--border-oak), 0 8px 0 oklch(12% 0.02 48);
+  z-index: 50;
+}
+
+.tavern-app.is-topbar-locked .tavern-banner {
+  position: sticky;
+  inset-block-start: max(0.5rem, env(safe-area-inset-top));
 }
 
 .tavern-home-link {
@@ -162,9 +173,9 @@
 .grimoire-left-page {
   grid-row: 1 / span 2;
   position: sticky;
-  inset-block-start: 0.85rem;
+  inset-block-start: var(--topbar-offset);
   align-self: start;
-  max-block-size: calc(100svh - 1.7rem);
+  max-block-size: calc(100svh - var(--topbar-offset) - 0.9rem);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: clamp(1rem, 1.45vw, 1.45rem);
@@ -187,6 +198,19 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+
+/* Collapsible Syllabus Sidebar (works across Syllabus, Scrolls, Capstone, References) */
+.grimoire-spread.is-sidebar-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.grimoire-spread.is-sidebar-collapsed .grimoire-left-page {
+  display: none;
+}
+
+.grimoire-spread.is-sidebar-collapsed .grimoire-margin-page {
+  grid-column: 1;
 }
 
 /* Distraction-Free Focus Reading Mode */
@@ -215,8 +239,12 @@
 
 /* 3-Column Ultrawide Illuminated Desk (>= 1440px) */
 @media (min-width: 1440px) {
-  .grimoire-spread.has-margin:not(.is-focus-mode) {
+  .grimoire-spread.has-margin:not(.is-focus-mode):not(.is-sidebar-collapsed) {
     grid-template-columns: clamp(17.5rem, 18.5vw, 21rem) minmax(0, 1fr) clamp(20rem, 23vw, 26rem);
+  }
+
+  .grimoire-spread.has-margin.is-sidebar-collapsed:not(.is-focus-mode) {
+    grid-template-columns: minmax(0, 1fr) clamp(20rem, 23vw, 26rem);
   }
 
   .grimoire-spread.has-margin:not(.is-focus-mode) .grimoire-left-page {
@@ -226,9 +254,9 @@
   .grimoire-spread.has-margin:not(.is-focus-mode) .grimoire-margin-page {
     grid-column: auto;
     position: sticky;
-    inset-block-start: 0.85rem;
+    inset-block-start: var(--topbar-offset);
     align-self: start;
-    max-block-size: calc(100svh - 1.7rem);
+    max-block-size: calc(100svh - var(--topbar-offset) - 0.9rem);
     overflow-y: auto;
     overscroll-behavior: contain;
   }
@@ -279,7 +307,9 @@ dialog.atelier-dialog::backdrop {
     grid-column: auto;
   }
 
-  .scroll-focus-btn {
+  .scroll-focus-btn,
+  .sidebar-toggle-btn,
+  .stage-restore-bar {
     display: none;
   }
 
@@ -291,6 +321,10 @@ dialog.atelier-dialog::backdrop {
 
 /* Native Mobile App Shell (<= 768px — optimized for iPhone / Safari Home Screen App) */
 @media (max-width: 768px) {
+  .tavern-app.is-topbar-locked {
+    --topbar-offset: 4.75rem;
+  }
+
   .tavern-app {
     padding-block-start: max(0.5rem, env(safe-area-inset-top));
     padding-block-end: calc(5.25rem + env(safe-area-inset-bottom));
