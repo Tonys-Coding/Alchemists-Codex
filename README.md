@@ -15,6 +15,10 @@ Alchemist's Codex uses a unified four-role typography system across all desktop,
 | **UI Chrome & Labels** | `--font-ui` | **IBM Plex Mono** (uppercase ledger) | Buttons, badges, tabs, quest progress, dock labels |
 | **Code & Technical** | `--font-mono` | **JetBrains Mono** | Code snippets, hex outputs, WebCrypto sandbox readouts |
 
+## UI Content Rule — No Exposed Folder or File Paths
+
+Never display local filesystem folder paths or internal filenames (such as `topics/...`, `capstone/cheatsheet.md`, `notes.json`, `syllabus.md`, `references/`, or `.env`) inside the user-facing web app UI. This rule is enforced automatically by `npm run check:impeccable`.
+
 ## Guild Hall Dashboard (`#/`)
 
 Opening the app lands in the **Guild Hall Dashboard**, which brings together:

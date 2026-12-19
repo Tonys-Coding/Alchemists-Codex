@@ -225,7 +225,7 @@ const FUTURE_ROADMAP = [
     statusLabel: 'Planned',
     pillar: 'Active Feedback',
     icon: 'spark',
-    summary: 'Optionally evaluates your inscribed notes.json recall answers against each scroll’s mental model rubric, pointing out subtle misconceptions and asking targeted follow-ups.',
+    summary: 'Optionally evaluates your inscribed recall answers against each scroll’s mental model rubric, pointing out subtle misconceptions and asking targeted follow-ups.',
     impact: 'Turns solo self-study into an interactive mentor loop while keeping all notes local.',
   },
   {
@@ -503,7 +503,7 @@ function buildRealmCatalog(workspace) {
     realms.push({
       slug: cat.slug,
       label: curated?.label || cat.label,
-      tagline: curated?.tagline || 'Custom realm synchronized directly from your local topics/ folder.',
+      tagline: curated?.tagline || 'Custom engineering realm in your personal Alchemist’s Codex library.',
       topics: cat.topics || [],
       blueprints: curated?.blueprints || [],
       isActive: (cat.topics || []).length > 0,
@@ -678,7 +678,7 @@ export function renderDashboard({ container, workspace, handlers }) {
       <div class="dash-section-head">
         <div>
           <h2 id="dash-analytics-heading" class="dash-section-title">${pxIcon('chart')} Study Telemetry &amp; Mastery Analytics</h2>
-          <p class="dash-section-sub">Live metrics computed from your local <code>syllabus.md</code> seals, <code>notes.json</code> reflections, and quiz ledger.</p>
+          <p class="dash-section-sub">Live metrics computed from your sealed scrolls, recall reflections, and quiz ledger.</p>
         </div>
       </div>
 
@@ -912,7 +912,7 @@ export function renderDashboard({ container, workspace, handlers }) {
       <div class="dash-section-head">
         <div>
           <h2 id="dash-ledger-heading" class="dash-section-title">${pxIcon('scroll')} Upcoming Scrolls &amp; Recent Recall Notes</h2>
-          <p class="dash-section-sub">Your next unsealed chapters alongside answers inscribed into <code>notes.json</code>.</p>
+          <p class="dash-section-sub">Your next unsealed chapters alongside your inscribed Active Recall answers.</p>
         </div>
       </div>
 
@@ -1172,7 +1172,7 @@ function renderArenaSection(flashcards) {
               <div class="flashcard-answer-block">
                 <div class="flashcard-sublabel">What This Scroll Covers:</div>
                 <p>${escapeHtml(card.hint)}</p>
-                <div class="flashcard-sublabel">Your Inscribed Note (<code>notes.json</code>):</div>
+                <div class="flashcard-sublabel">Your Inscribed Note:</div>
                 <p class="flashcard-saved-note">${card.savedNote ? escapeHtml(card.savedNote) : '<em>No note inscribed yet — jump to the scroll to write your answer.</em>'}</p>
               </div>
               <div class="flashcard-actions">

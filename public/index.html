@@ -34,8 +34,8 @@
 <body>
   <a href="#main-content" class="skip-link visually-hidden">Skip to grimoire workspace</a>
 
-  <div class="tavern-app">
-    <header class="tavern-banner">
+  <div class="tavern-app is-topbar-locked" id="tavern-app">
+    <header class="tavern-banner" id="tavern-banner">
       <div class="tavern-brand-group">
         <a href="#/" class="tavern-home-link" id="brand-home">
           <span class="tavern-crest" aria-hidden="true">§</span>
@@ -119,6 +119,10 @@
         <button type="button" class="btn btn-wood btn-compact" id="btn-sfx-toggle" aria-pressed="true" title="Toggle 8-bit chiptune SFX">
           <span id="sfx-icon-slot" aria-hidden="true"></span>
           <span id="sfx-label">SFX: ON</span>
+        </button>
+
+        <button type="button" class="btn btn-icon" id="btn-lock-topbar" aria-pressed="true" aria-label="Lock or unlock topbar while scrolling" title="Topbar locked while scrolling">
+          <span id="topbar-lock-icon" aria-hidden="true"></span>
         </button>
 
         <button type="button" class="btn btn-icon" id="btn-theme-quick" aria-label="Switch color theme" title="Switch Parchment / Midnight Tavern theme">
@@ -211,7 +215,7 @@
           </svg>
         </button>
       </header>
-      <p class="dialog-lead">Creates <code>topics/&lt;category&gt;/&lt;topic&gt;/</code> with folders for <code>lessons/</code>, <code>capstone/</code>, and <code>references/</code>.</p>
+      <p class="dialog-lead">Creates a new course tome with organized sections for lesson scrolls, capstone synthesis, and durable references.</p>
 
       <div class="field">
         <label for="new-topic-name">Concept or Topic Title</label>
@@ -395,9 +399,9 @@
       </fieldset>
 
       <div class="field">
-        <label for="settings-api-key">Optional Gemini API Key (stored locally in <code>.env</code>)</label>
+        <label for="settings-api-key">Optional Gemini API Key</label>
         <input id="settings-api-key" name="apiKey" type="password" autocomplete="off" placeholder="AIza...">
-        <span class="field-hint" id="settings-key-hint">Not required if you paste outputs or ask Antigravity in chat.</span>
+        <span class="field-hint" id="settings-key-hint">Not required if you paste AI outputs directly.</span>
       </div>
 
       <div class="field">
@@ -406,9 +410,8 @@
       </div>
 
       <div class="settings-tip">
-        <strong>Organized Library Path:</strong>
-        <code id="settings-topics-path">topics/</code>
-        <p>Files written into <code>concept-atelier/topics/&lt;category&gt;/&lt;topic&gt;/</code> sync live locally, and static GitHub Pages builds persist your progress in browser storage. Prototype gallery: <a href="./prototypes/">./prototypes/</a>.</p>
+        <strong>Library Sync:</strong>
+        <p>Your courses, wax seals, recall notes, and quiz XP sync automatically across sessions. Explore UI &amp; typography prototypes in the <a href="./prototypes/fonts.html">Font Studio</a> or <a href="./prototypes/">Prototype Gallery</a>.</p>
       </div>
 
       <footer class="dialog-footer">

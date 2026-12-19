@@ -23,15 +23,20 @@ const state = {
   activeFilePath: null,
   searchQuery: '',
   shelfCollapsed: true,
+  sidebarCollapsed: false,
   focusMode: false,
+  topbarLocked: true,
   sfxEnabled: true,
-  settings: { hasGeminiKey: false, model: 'gemini-2.5-flash', topicsPath: 'topics/' },
+  settings: { hasGeminiKey: false, model: 'gemini-2.5-flash' },
 };
 
 const els = {
+  tavernApp: document.getElementById('tavern-app'),
   bookshelfSection: document.getElementById('bookshelf-section'),
   dashboardBtn: document.getElementById('btn-open-dashboard'),
   toggleShelfBtn: document.getElementById('btn-toggle-shelf'),
+  lockTopbarBtn: document.getElementById('btn-lock-topbar'),
+  topbarLockIcon: document.getElementById('topbar-lock-icon'),
   dockGuild: document.getElementById('dock-guild'),
   dockShelf: document.getElementById('dock-shelf'),
   dockContinue: document.getElementById('dock-continue'),
@@ -57,7 +62,6 @@ const els = {
   genKeyStatus: document.getElementById('gen-key-status'),
   settingsKeyHint: document.getElementById('settings-key-hint'),
   settingsModel: document.getElementById('settings-model'),
-  settingsTopicsPath: document.getElementById('settings-topics-path'),
 };
 
 const reducedMotionMedia = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -129,6 +133,19 @@ function showToast(message) {
   setTimeout(() => {
     if (els.toastRegion.contains(toast)) toast.remove();
   }, 3200);
+}
+
+function syncTopbarLockUi() {
+  els.tavernApp?.classList.toggle('is-topbar-locked', state.topbarLocked);
+  if (els.lockTopbarBtn) {
+    els.lockTopbarBtn.setAttribute('aria-pressed', String(state.topbarLocked));
+    els.lockTopbarBtn.title = state.topbarLocked
+      ? 'Topbar locked while scrolling (click to unlock)'
+      : 'Topbar unlocked (click to lock while scrolling)';
+  }
+  if (els.topbarLockIcon) {
+    els.topbarLockIcon.innerHTML = pxIcon(state.topbarLocked ? 'lock' : 'unlock');
+  }
 }
 
 function syncSfxUi() {
@@ -322,17 +339,38 @@ function wireCommonStageControls(detail) {
     });
   }
 
-  // Wire desktop distraction-free Focus Mode toggle
+  // Wire desktop distraction-free Focus Mode toggle & Syllabus Sidebar collapse/expand
+  const syncSpreadSidebarUi = () => {
+    const spread = els.main.querySelector('.grimoire-spread');
+    spread?.classList.toggle('is-sidebar-collapsed', state.sidebarCollapsed);
+    spread?.classList.toggle('is-focus-mode', state.focusMode);
+    const expandBtn = document.getElementById('btn-expand-sidebar');
+    if (expandBtn) expandBtn.hidden = !state.sidebarCollapsed && !state.focusMode;
+    const focusBtn = document.getElementById('btn-toggle-focus');
+    if (focusBtn) {
+      focusBtn.setAttribute('aria-pressed', String(state.focusMode));
+      focusBtn.textContent = state.focusMode ? 'Show Panels' : 'Focus Mode';
+    }
+  };
+
+  document.getElementById('btn-collapse-sidebar')?.addEventListener('click', () => {
+    playSfx('select');
+    state.sidebarCollapsed = true;
+    syncSpreadSidebarUi();
+  });
+
+  document.getElementById('btn-expand-sidebar')?.addEventListener('click', () => {
+    playSfx('select');
+    state.sidebarCollapsed = false;
+    state.focusMode = false;
+    syncSpreadSidebarUi();
+  });
+
   document.getElementById('btn-toggle-focus')?.addEventListener('click', () => {
     playSfx('select');
     state.focusMode = !state.focusMode;
-    const spread = els.main.querySelector('.grimoire-spread');
-    spread?.classList.toggle('is-focus-mode', state.focusMode);
-    const btn = document.getElementById('btn-toggle-focus');
-    if (btn) {
-      btn.setAttribute('aria-pressed', String(state.focusMode));
-      btn.textContent = state.focusMode ? 'Show Panels' : 'Focus Mode';
-    }
+    if (!state.focusMode) state.sidebarCollapsed = false;
+    syncSpreadSidebarUi();
   });
 
   // Wire "Answer Sage's Riddle" button
@@ -449,10 +487,15 @@ function renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml = '', subL
       : `${detail.progress.completed}/${detail.progress.total} sealed`;
 
   els.main.innerHTML = `
-    <div class="grimoire-spread ${marginPageHtml ? 'has-margin' : ''} ${state.focusMode ? 'is-focus-mode' : ''}">
-      <aside class="grimoire-left-page" aria-label="Quest log and topic folders">
+    <div class="grimoire-spread ${marginPageHtml ? 'has-margin' : ''} ${state.sidebarCollapsed ? 'is-sidebar-collapsed' : ''} ${state.focusMode ? 'is-focus-mode' : ''}">
+      <aside class="grimoire-left-page" aria-label="Course syllabus and chapters">
         <div class="left-header-block">
-          <h1 class="page-heading">${escapeHtml(detail.title)}</h1>
+          <div class="sidebar-title-row">
+            <h1 class="page-heading">${escapeHtml(detail.title)}</h1>
+            <button type="button" class="sidebar-toggle-btn" id="btn-collapse-sidebar" aria-label="Collapse syllabus sidebar" title="Collapse sidebar">
+              ${pxIcon('sidebar-hide')}
+            </button>
+          </div>
           <div class="left-meta-row">
             <span class="badge">${pxGemForLevel(detail.familiarity.key)} ${escapeHtml(detail.familiarity.label)}</span>
             <span>${detail.progress.completed}/${detail.progress.total} sealed (${detail.progress.percent}%)</span>
@@ -492,6 +535,11 @@ function renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml = '', subL
       </aside>
 
       <section class="grimoire-right-page" aria-label="Active grimoire page">
+        <div class="stage-restore-bar" id="btn-expand-sidebar-wrap">
+          <button type="button" class="btn btn-parchment sidebar-restore-btn" id="btn-expand-sidebar" ${state.sidebarCollapsed || state.focusMode ? '' : 'hidden'}>
+            ${pxIcon('sidebar-show')} Show Chapters Sidebar
+          </button>
+        </div>
         ${rightPageHtml}
       </section>
 
@@ -574,7 +622,7 @@ function renderSyllabusView(detail) {
     : `
       <div class="prose">
         <h2>Unwritten Tome</h2>
-        <p>This folder is ready at <code>topics/${escapeHtml(detail.category)}/${escapeHtml(detail.slug)}/</code>. Paste a Concept Learner syllabus or conjure one with Gemini.</p>
+        <p>This course tome is ready for your curriculum. Paste a Concept Learner syllabus or conjure one with Gemini.</p>
         <div class="riddle-actions" style="justify-content:flex-start;">
           <button type="button" class="btn btn-crimson" id="btn-empty-paste">Paste Syllabus</button>
           <button type="button" class="btn btn-brass" id="btn-empty-generate">Generate Syllabus</button>
@@ -595,7 +643,7 @@ function renderSyllabusView(detail) {
     </section>
     <section class="margin-card">
       <h3>Concept Learner Arc</h3>
-      <p style="margin:0;color:var(--ink-page-secondary);">Study one scroll per sitting, inscribe your Active Recall answer into <code>notes.json</code>, and stamp the wax seal to update <code>syllabus.md</code> live.</p>
+      <p style="margin:0;color:var(--ink-page-secondary);">Study one scroll per sitting, inscribe your Active Recall answer, and stamp the wax seal to track your mastery live.</p>
     </section>
   `;
 
@@ -755,7 +803,7 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
         ${renderMarkdown(recallPrompt || 'Explain this scroll’s core mental model and one gotcha in your own words.')}
       </div>
       <label for="recall-answer-input" class="visually-hidden">Your Active Recall Answer</label>
-      <textarea id="recall-answer-input" rows="6" placeholder="Inscribe your answer onto the parchment (saved to notes.json)...">${escapeHtml(savedAnswer)}</textarea>
+      <textarea id="recall-answer-input" rows="6" placeholder="Inscribe your answer onto the parchment...">${escapeHtml(savedAnswer)}</textarea>
       <div class="riddle-actions">
         <button type="button" class="btn btn-crimson" id="btn-save-recall">${pxIcon('quill')} Inscribe Note</button>
         <button type="button" class="btn ${lesson.completed ? 'btn-moss' : 'btn-brass'}" id="btn-toggle-lesson-done">
@@ -768,7 +816,7 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
       <h3>Scroll Status</h3>
       <p style="margin:0;color:var(--ink-page-secondary);">
         <strong>Scroll ${lesson.number} of ${total}</strong> &middot; ${pxGemForLevel(lesson.level?.key)} ${escapeHtml(lesson.level?.label || 'Foundational')}<br>
-        Notes save to <code>topics/${escapeHtml(detail.category)}/${escapeHtml(detail.slug)}/notes.json</code>.
+        Your active recall reflections save automatically to your codex.
       </p>
     </section>
   `;
@@ -780,7 +828,7 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
     await api.saveNote(detail.category, detail.slug, { lessonNumber: lesson.number, answer });
     if (answer.trim()) recordStudyActivity('note');
     playSfx('confirm');
-    showToast('Note inscribed to notes.json (+25 XP)');
+    showToast('Recall note inscribed (+25 XP)');
   });
 
   document.getElementById('btn-toggle-lesson-done')?.addEventListener('click', async () => {
@@ -841,7 +889,7 @@ function renderCapstoneEmptyView(detail) {
   const rightPageHtml = `
     <article class="prose">
       <h2 class="page-heading">${pxIcon('capstone')} Capstone Close-Out</h2>
-      <p>No capstone scrolls saved in <code>capstone/</code> yet. Generate or paste the Step 7 Cheat-sheet &amp; Self-test here.</p>
+      <p>No capstone scrolls saved yet. Generate or paste your 5-minute Cheat-sheet &amp; Self-test here.</p>
       <div class="riddle-actions" style="justify-content:flex-start;">
         <button type="button" class="btn btn-crimson" id="btn-gen-capstone">Generate Capstone</button>
         <button type="button" class="btn btn-parchment" id="btn-paste-capstone">Paste Capstone</button>
@@ -863,7 +911,7 @@ function renderCapstoneEmptyView(detail) {
         familiarity: `${detail.familiarity.badge} ${detail.familiarity.label}`,
       });
       playSfx('seal');
-      showToast('Capstone archived to capstone/');
+      showToast('Capstone archived to your tome');
       await refreshWorkspaceAndSelect(detail.category, detail.slug, 'file', 'capstone/cheatsheet.md');
     } catch (err) {
       showToast(err.message);
@@ -879,7 +927,7 @@ function renderReferencesEmptyView(detail) {
   const rightPageHtml = `
     <article class="prose">
       <h2 class="page-heading">${pxIcon('books')} Durable Reference Library</h2>
-      <p>Keep recurring mental models and architecture notes inside <code>topics/${escapeHtml(detail.category)}/${escapeHtml(detail.slug)}/references/</code>.</p>
+      <p>Keep recurring mental models, decision matrices, and architecture notes attached to this course.</p>
       <button type="button" class="btn btn-parchment" id="btn-paste-ref">Paste Reference Note</button>
     </article>
   `;
@@ -903,7 +951,6 @@ function renderFileView(detail, filePath, content) {
   const rightPageHtml = `
     ${switcherHtml}
     <article class="prose">
-      <p class="left-meta-row" style="margin-bottom:8px;">${escapeHtml(filePath)}</p>
       ${renderMarkdown(content, {
         assetBaseUrl: api.getAssetBaseUrl(detail.category, detail.slug),
       })}
@@ -924,8 +971,8 @@ function renderFileView(detail, filePath, content) {
     `
       : `
       <section class="margin-card">
-        <h3>${isCapstone ? `${pxIcon('capstone')} Capstone Artifact` : `${pxIcon('books')} Reference Artifact`}</h3>
-        <p style="margin:0;color:var(--ink-page-secondary);">Stored inside <code>topics/${escapeHtml(detail.category)}/${escapeHtml(detail.slug)}/${escapeHtml(filePath)}</code>.</p>
+        <h3>${isCapstone ? `${pxIcon('capstone')} Capstone Synthesis` : `${pxIcon('books')} Durable Reference`}</h3>
+        <p style="margin:0;color:var(--ink-page-secondary);">${isCapstone ? 'High-signal 5-minute review artifact distilled from all scrolls in this course.' : 'Permanent architectural reference and decision guide for this topic.'}</p>
       </section>
     `;
 
@@ -944,7 +991,7 @@ function renderFileView(detail, filePath, content) {
     await api.saveNote(detail.category, detail.slug, { selfTestNote });
     if (selfTestNote.trim()) recordStudyActivity('note');
     playSfx('confirm');
-    showToast('Self-test saved to notes.json (+25 XP)');
+    showToast('Self-test saved (+25 XP)');
   });
 }
 
@@ -1132,16 +1179,22 @@ function connectSSE() {
 async function loadSettings() {
   state.settings = await api.getSettings();
   els.settingsModel.value = state.settings.model || 'gemini-2.5-flash';
-  els.settingsTopicsPath.textContent = state.settings.topicsPath;
   if (state.settings.hasGeminiKey) {
     els.genKeyStatus.textContent = `Gemini API ready (${state.settings.model}).`;
-    els.settingsKeyHint.textContent = 'A Gemini API key is configured in .env. Leave blank to keep existing key.';
+    els.settingsKeyHint.textContent = 'A Gemini API key is configured. Leave blank to keep existing key.';
   } else {
-    els.genKeyStatus.textContent = 'No GEMINI_API_KEY configured yet — add one in Settings or use Paste AI.';
+    els.genKeyStatus.textContent = 'No API key configured yet — add one in Settings or use Paste AI.';
   }
 }
 
 function bindEvents() {
+  try {
+    const savedLock = localStorage.getItem('codex-topbar-locked');
+    if (savedLock === 'false') state.topbarLocked = false;
+  } catch {
+    // Ignore storage access errors
+  }
+
   initThemeControls({
     quickButton: document.getElementById('btn-theme-quick'),
     radioGroupName: 'colorScheme',
@@ -1150,6 +1203,19 @@ function bindEvents() {
 
   setupDialogFallbacks();
   syncSfxUi();
+  syncTopbarLockUi();
+
+  els.lockTopbarBtn?.addEventListener('click', () => {
+    state.topbarLocked = !state.topbarLocked;
+    try {
+      localStorage.setItem('codex-topbar-locked', String(state.topbarLocked));
+    } catch {
+      // Ignore storage access errors
+    }
+    syncTopbarLockUi();
+    playSfx('select');
+    showToast(state.topbarLocked ? 'Topbar locked while scrolling' : 'Topbar unlocked');
+  });
 
   document.getElementById('brand-home').addEventListener('click', (e) => {
     e.preventDefault();
@@ -1258,7 +1324,7 @@ function bindEvents() {
     clearTimeout(inspectTimer);
     inspectTimer = setTimeout(async () => {
       const info = await api.inspectOutput(els.ingestRaw.value);
-      els.ingestDetect.textContent = `Detected: ${info.summary}${info.suggestedCategory ? ` → folder: ${info.suggestedCategory}` : ''}`;
+      els.ingestDetect.textContent = `Detected: ${info.summary}${info.suggestedCategory ? ` → realm: ${info.suggestedCategory}` : ''}`;
       if (!els.ingestCat.value && info.suggestedCategory) els.ingestCat.placeholder = info.suggestedCategory;
       if (!els.ingestTopic.value && info.topicTitle) els.ingestTopic.placeholder = info.topicTitle;
     }, 180);
@@ -1276,7 +1342,7 @@ function bindEvents() {
     closeDialog('modal-new-topic');
     e.currentTarget.reset();
     playSfx('confirm');
-    showToast(`Bound topics/${created.category}/${created.topic}/`);
+    showToast(`Bound new course tome`);
     await refreshWorkspaceAndSelect(created.category, created.topic, 'syllabus');
   });
 
@@ -1291,7 +1357,7 @@ function bindEvents() {
       });
       closeDialog('modal-ingest');
       playSfx('seal');
-      showToast(`Filed ${result.savedFiles.join(', ')} into ${result.category}/${result.topic}`);
+      showToast('Content saved to your library');
       const firstFile = result.savedFiles[0];
       if (result.kind === 'lesson' && firstFile) {
         const num = Number.parseInt(firstFile.replace(/^lessons\/(\d+).*/, '$1'), 10);
@@ -1323,7 +1389,7 @@ function bindEvents() {
       closeDialog('modal-generate');
       e.currentTarget.reset();
       playSfx('seal');
-      showToast(`Bound syllabus in topics/${result.category}/${result.topic}/`);
+      showToast('New syllabus tome created');
       await refreshWorkspaceAndSelect(result.category, result.topic, 'syllabus');
     } catch (err) {
       showToast(err.message);
