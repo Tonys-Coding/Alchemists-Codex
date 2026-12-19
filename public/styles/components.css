@@ -524,11 +524,9 @@
   color: var(--crimson-ink);
 }
 
-/* Tactile Illuminated Parchment Scroll — the singular centerpiece of the reading well */
-.grimoire-right-page:has(.parchment-scroll) {
+/* Tactile Illuminated Parchment Scroll — GPU-friendly flat compositing (zero giant drop-shadow filter!) */
+.grimoire-right-page.has-scroll {
   background-color: var(--scroll-desk);
-  background-image: radial-gradient(oklch(50% 0.05 60 / 0.1) 1px, transparent 1px);
-  background-size: 20px 20px;
 }
 
 .parchment-scroll {
@@ -537,7 +535,7 @@
   inline-size: 100%;
   max-inline-size: 54rem;
   margin-inline: auto;
-  filter: drop-shadow(0 10px 22px oklch(10% 0.025 48 / 0.28));
+  contain: layout style;
 }
 
 .grimoire-right-page > .stage-restore-bar,
@@ -603,30 +601,27 @@
   box-shadow: 0 3px 8px oklch(8% 0.02 48 / 0.45);
 }
 
-/* Smooth Grid-Row Unfurl Shell — zero text squishing, zero ghosting */
+/* Smooth Grid-Row Unfurl Shell — zero idle clipping or layout overhead while scrolling */
 .scroll-unfurl-shell {
   display: grid;
   grid-template-rows: 1fr;
 }
 
 .scroll-clip {
-  overflow: hidden;
   min-block-size: 0;
+}
+
+.parchment-scroll.is-rolled .scroll-clip,
+.parchment-scroll.is-animating .scroll-clip {
+  overflow: hidden;
 }
 
 .scroll-body {
   position: relative;
   padding: clamp(1.5rem, 2.5vw, 2.25rem) clamp(1.4rem, 3vw, 2.85rem);
   background-color: var(--scroll-vellum);
-  background-image:
-    linear-gradient(180deg, var(--scroll-vellum-edge) 0%, transparent 2.25rem),
-    linear-gradient(0deg, var(--scroll-vellum-edge) 0%, transparent 2.25rem),
-    linear-gradient(90deg, oklch(40% 0.05 60 / 0.07) 0%, transparent 1.25rem, transparent calc(100% - 1.25rem), oklch(40% 0.05 60 / 0.07) 100%);
   border-inline: 3px double var(--border-parchment-strong);
-  box-shadow:
-    inset 0 0 0 1px var(--border-parchment),
-    inset 0 0 0 9px transparent,
-    inset 0 0 0 10px oklch(60% 0.07 72 / 0.22);
+  box-shadow: 0 6px 18px oklch(10% 0.025 48 / 0.22);
 }
 
 .scroll-header-ribbon {
@@ -666,11 +661,13 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .scroll-unfurl-shell {
+  .parchment-scroll.is-animating .scroll-unfurl-shell,
+  .parchment-scroll.is-rolled .scroll-unfurl-shell {
     transition: grid-template-rows 0.34s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .scroll-content-inner {
+  .parchment-scroll.is-animating .scroll-content-inner,
+  .parchment-scroll.is-rolled .scroll-content-inner {
     transition: opacity 0.16s ease;
   }
 
@@ -3436,4 +3433,17 @@ dialog.lightbox-dialog {
   .syllabus-table tr {
     border: 1px solid CanvasText;
   }
+}
+
+/* Offscreen Layout & Paint Skipping (Modern Web Guidance content-visibility: auto) */
+.sandbox-card,
+.diagram-figure,
+.code-figure {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
+}
+
+.dash-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
 }

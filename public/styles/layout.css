@@ -184,6 +184,7 @@
   flex-direction: column;
   gap: var(--space-3);
   min-block-size: 0;
+  contain: layout style;
 }
 
 .grimoire-right-page {
@@ -191,6 +192,7 @@
   background-color: var(--page-right);
   min-inline-size: 0;
   min-block-size: 0;
+  contain: layout style;
 }
 
 .grimoire-margin-page {
@@ -202,6 +204,7 @@
   flex-direction: column;
   gap: var(--space-4);
   min-block-size: 0;
+  contain: layout style;
 }
 
 /* Collapsible Syllabus Sidebar */
@@ -275,21 +278,26 @@
     border-inline-start: 2px solid var(--border-parchment-strong);
   }
 
-  .tavern-app.is-topbar-locked.is-reader-view:not(:has(.is-focus-mode)) {
+  .tavern-app.is-topbar-locked.is-reader-view:not(.is-focus-mode) {
     block-size: 100svh;
     overflow: hidden;
   }
 
-  .tavern-app.is-topbar-locked.is-reader-view:not(:has(.is-focus-mode)) .grimoire-spread {
+  .tavern-app.is-topbar-locked.is-reader-view:not(.is-focus-mode) .grimoire-spread {
     block-size: 100%;
     overflow: hidden;
   }
 
-  .tavern-app.is-topbar-locked.is-reader-view:not(:has(.is-focus-mode)) .grimoire-left-page,
-  .tavern-app.is-topbar-locked.is-reader-view:not(:has(.is-focus-mode)) .grimoire-right-page,
-  .tavern-app.is-topbar-locked.is-reader-view:not(:has(.is-focus-mode)) .grimoire-margin-page {
+  .tavern-app.is-topbar-locked.is-reader-view:not(.is-focus-mode) .grimoire-left-page,
+  .tavern-app.is-topbar-locked.is-reader-view:not(.is-focus-mode) .grimoire-right-page,
+  .tavern-app.is-topbar-locked.is-reader-view:not(.is-focus-mode) .grimoire-margin-page {
     overflow-y: auto;
     overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .tavern-app.is-topbar-locked.is-reader-view:not(.is-focus-mode) .grimoire-right-page {
+    will-change: scroll-position;
   }
 
   .tavern-app:not(.is-topbar-locked) .grimoire-left-page,

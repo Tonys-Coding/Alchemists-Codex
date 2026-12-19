@@ -345,6 +345,7 @@ function wireCommonStageControls(detail) {
     const spread = els.main.querySelector('.grimoire-spread');
     spread?.classList.toggle('is-sidebar-collapsed', state.sidebarCollapsed);
     spread?.classList.toggle('is-focus-mode', state.focusMode);
+    els.tavernApp?.classList.toggle('is-focus-mode', state.focusMode);
     const expandBtn = document.getElementById('btn-expand-sidebar');
     if (expandBtn) expandBtn.hidden = !state.sidebarCollapsed && !state.focusMode;
     const focusBtn = document.getElementById('btn-toggle-focus');
@@ -487,6 +488,9 @@ function renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml = '', subL
       ? `Ch.${state.activeLessonNumber} of ${detail.progress.total}`
       : `${detail.progress.completed}/${detail.progress.total} sealed`;
 
+  els.tavernApp?.classList.toggle('is-focus-mode', state.focusMode);
+  const hasScroll = rightPageHtml.includes('parchment-scroll');
+
   els.main.innerHTML = `
     <div class="grimoire-spread ${marginPageHtml ? 'has-margin' : ''} ${state.sidebarCollapsed ? 'is-sidebar-collapsed' : ''} ${state.focusMode ? 'is-focus-mode' : ''}">
       <aside class="grimoire-left-page" aria-label="Course syllabus and chapters">
@@ -535,7 +539,7 @@ function renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml = '', subL
         </details>
       </aside>
 
-      <section class="grimoire-right-page" aria-label="Active grimoire page">
+      <section class="grimoire-right-page ${hasScroll ? 'has-scroll' : ''}" aria-label="Active grimoire page">
         <div class="stage-restore-bar" id="btn-expand-sidebar-wrap">
           <button type="button" class="btn btn-parchment sidebar-restore-btn" id="btn-expand-sidebar" ${state.sidebarCollapsed || state.focusMode ? '' : 'hidden'}>
             ${pxIcon('sidebar-show')} Show Chapters Sidebar
@@ -682,7 +686,7 @@ async function animateScrollClose() {
   const currentScroll = document.getElementById('active-scroll');
   if (!currentScroll) return;
   playSfx('scroll');
-  currentScroll.classList.add('is-rolled');
+  currentScroll.classList.add('is-animating', 'is-rolled');
   await new Promise((resolve) => setTimeout(resolve, 340));
 }
 
@@ -690,12 +694,14 @@ function animateScrollOpen() {
   const newScroll = document.getElementById('active-scroll');
   if (!newScroll) return;
   if (reducedMotionMedia.matches) {
-    newScroll.classList.remove('is-rolled');
+    newScroll.classList.remove('is-rolled', 'is-animating');
     return;
   }
+  newScroll.classList.add('is-animating');
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       newScroll.classList.remove('is-rolled');
+      setTimeout(() => newScroll.classList.remove('is-animating'), 380);
     });
   });
 }

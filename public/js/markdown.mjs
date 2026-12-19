@@ -239,7 +239,7 @@ function renderTogglePaneContent(spec, assetBaseUrl) {
       const [filePart, labelPart] = p.split('|').map((s) => s.trim());
       const url = resolveAssetUrl(filePart, assetBaseUrl);
       if (!url) return '';
-      return `<div class="visual-pair-item"><img src="${url}" alt="${escapeHtml(labelPart || filePart)}" loading="lazy" class="lesson-visual-img">${labelPart ? `<span class="visual-sublabel">${escapeHtml(labelPart)}</span>` : ''}</div>`;
+      return `<div class="visual-pair-item"><img src="${url}" alt="${escapeHtml(labelPart || filePart)}" loading="lazy" decoding="async" class="lesson-visual-img">${labelPart ? `<span class="visual-sublabel">${escapeHtml(labelPart)}</span>` : ''}</div>`;
     })
     .filter(Boolean)
     .join('');
@@ -442,7 +442,7 @@ export function renderMarkdown(markdown, { skipFirstHeading = false, stripActive
       let resolvedSrc = resolveAssetUrl(rawSrc, assetBaseUrl);
       if (resolvedSrc) {
         html.push(
-          `<figure class="diagram-figure"><img src="${resolvedSrc}" alt="${escapeHtml(alt)}" loading="lazy" class="lesson-visual-img">${alt ? `<figcaption>${escapeHtml(alt)}</figcaption>` : ''}</figure>`
+          `<figure class="diagram-figure"><img src="${resolvedSrc}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async" class="lesson-visual-img">${alt ? `<figcaption>${escapeHtml(alt)}</figcaption>` : ''}</figure>`
         );
       }
       i += 1;
