@@ -23,6 +23,7 @@ const state = {
   activeFilePath: null,
   searchQuery: '',
   shelfCollapsed: true,
+  focusMode: false,
   sfxEnabled: true,
   settings: { hasGeminiKey: false, model: 'gemini-2.5-flash', topicsPath: 'topics/' },
 };
@@ -321,6 +322,19 @@ function wireCommonStageControls(detail) {
     });
   }
 
+  // Wire desktop distraction-free Focus Mode toggle
+  document.getElementById('btn-toggle-focus')?.addEventListener('click', () => {
+    playSfx('select');
+    state.focusMode = !state.focusMode;
+    const spread = els.main.querySelector('.grimoire-spread');
+    spread?.classList.toggle('is-focus-mode', state.focusMode);
+    const btn = document.getElementById('btn-toggle-focus');
+    if (btn) {
+      btn.setAttribute('aria-pressed', String(state.focusMode));
+      btn.textContent = state.focusMode ? 'Show Panels' : 'Focus Mode';
+    }
+  });
+
   // Wire "Answer Sage's Riddle" button
   document.getElementById('btn-jump-riddle')?.addEventListener('click', () => {
     playSfx('select');
@@ -435,7 +449,7 @@ function renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml = '', subL
       : `${detail.progress.completed}/${detail.progress.total} sealed`;
 
   els.main.innerHTML = `
-    <div class="grimoire-spread ${marginPageHtml ? 'has-margin' : ''}">
+    <div class="grimoire-spread ${marginPageHtml ? 'has-margin' : ''} ${state.focusMode ? 'is-focus-mode' : ''}">
       <aside class="grimoire-left-page" aria-label="Quest log and topic folders">
         <div class="left-header-block">
           <h1 class="page-heading">${escapeHtml(detail.title)}</h1>
@@ -473,13 +487,6 @@ function renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml = '', subL
             <ul class="quest-list" aria-label="Lesson chapters">
               ${questItems || '<li class="field-hint">No chapters yet — paste or generate a syllabus.</li>'}
             </ul>
-
-            <div class="folder-path-note">
-              <div>Folder: <code>topics/${escapeHtml(detail.category)}/${escapeHtml(detail.slug)}/</code></div>
-              <div style="margin-top:8px;">
-                <button type="button" class="btn btn-parchment" id="btn-paste-into-topic">${pxIcon('quill')} File AI Output Here</button>
-              </div>
-            </div>
           </div>
         </details>
       </aside>
@@ -518,10 +525,6 @@ function renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml = '', subL
       }
     });
   }
-
-  document.getElementById('btn-paste-into-topic')?.addEventListener('click', () => {
-    openIngestForTopic(detail.category, detail.slug);
-  });
 
   wireCommonStageControls(detail);
 }
@@ -702,7 +705,12 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
             .map((s) => `<button type="button" class="scroll-toc-pill" data-jump-sec="${escapeHtml(s.id)}">${escapeHtml(s.label)}</button>`)
             .join('')}
         </div>
-        <span class="scroll-read-time">~${outline.minutes} min read</span>
+        <div class="scroll-toc-meta">
+          <span class="scroll-read-time">~${outline.minutes} min read</span>
+          <button type="button" class="scroll-toc-pill scroll-focus-btn" id="btn-toggle-focus" aria-pressed="${state.focusMode}" title="Toggle distraction-free focus reading">
+            ${state.focusMode ? 'Show Panels' : 'Focus Mode'}
+          </button>
+        </div>
       </nav>
     `
     : '';

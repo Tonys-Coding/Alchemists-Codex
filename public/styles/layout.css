@@ -136,67 +136,101 @@
   flex-direction: column;
 }
 
-/* Open Grimoire Spread:
-   - Default / Laptop (901px–1439px): 2 columns (Quest Log + Scroll/Recall)
-   - Ultrawide (>= 1440px): 3 columns (Quest Log + Active Scroll + Pinned Recall Margin)
-   - Mobile/Tablet (<= 900px): 1 stacked column */
+/* Open Grimoire Illuminated Desk:
+   Independent framed floating panels (zero stretched empty sidebar voids!)
+   - Laptop (901px–1439px): Sticky Quest Log panel + Center Scroll (with Recall below)
+   - Ultrawide (>= 1440px): Sticky Quest Log + Center Scroll + Sticky Recall Margin
+   - Focus Mode: Centered distraction-free Scroll reading stage
+   - Mobile/Tablet (<= 900px): 1 stacked column with collapsible chapter drawer */
 .grimoire-spread {
   flex: 1;
   display: grid;
-  grid-template-columns: clamp(16.5rem, 23vw, 20.5rem) minmax(0, 1fr);
-  background-color: var(--page-right);
+  grid-template-columns: clamp(16.5rem, 23vw, 20rem) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(0.9rem, 1.5vw, 1.4rem);
+  background: transparent;
   color: var(--ink-page);
-  border: 6px solid var(--border-oak);
-  box-shadow: inset 0 0 0 3px var(--border-brass), 0 10px 0 oklch(12% 0.02 48);
+}
+
+.grimoire-left-page,
+.grimoire-right-page,
+.grimoire-margin-page {
+  border: 4px solid var(--border-oak);
+  box-shadow: inset 0 0 0 2px var(--border-brass), 0 8px 0 oklch(12% 0.02 48);
 }
 
 .grimoire-left-page {
   grid-row: 1 / span 2;
-  padding: clamp(1.1rem, 1.6vw, 1.65rem);
+  position: sticky;
+  inset-block-start: 0.85rem;
+  align-self: start;
+  max-block-size: calc(100svh - 1.7rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(1rem, 1.45vw, 1.45rem);
   background-color: var(--page-left);
-  border-inline-end: 4px double var(--border-parchment-strong);
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .grimoire-right-page {
-  padding: clamp(1.25rem, 2vw, 2.25rem) clamp(1.25rem, 2.8vw, 3rem);
+  padding: clamp(1.15rem, 2vw, 2rem) clamp(1.15rem, 2.5vw, 2.5rem);
+  background-color: var(--page-right);
   min-inline-size: 0;
 }
 
 .grimoire-margin-page {
-  padding: clamp(1.1rem, 1.6vw, 1.65rem);
+  grid-column: 2;
+  padding: clamp(1rem, 1.5vw, 1.5rem);
   background-color: var(--page-left);
-  border-block-start: 4px double var(--border-parchment-strong);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
 }
 
+/* Distraction-Free Focus Reading Mode */
+.grimoire-spread.is-focus-mode {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.grimoire-spread.is-focus-mode .grimoire-left-page {
+  display: none;
+}
+
+.grimoire-spread.is-focus-mode .grimoire-right-page {
+  max-inline-size: 64rem;
+  inline-size: 100%;
+  margin-inline: auto;
+}
+
+.grimoire-spread.is-focus-mode .grimoire-margin-page {
+  grid-column: 1;
+  position: static;
+  max-block-size: none;
+  max-inline-size: 64rem;
+  inline-size: 100%;
+  margin-inline: auto;
+}
+
 /* 3-Column Ultrawide Illuminated Desk (>= 1440px) */
 @media (min-width: 1440px) {
-  .grimoire-spread.has-margin {
-    grid-template-columns: clamp(18rem, 19vw, 22rem) minmax(0, 1fr) clamp(21rem, 24vw, 28rem);
+  .grimoire-spread.has-margin:not(.is-focus-mode) {
+    grid-template-columns: clamp(17.5rem, 18.5vw, 21rem) minmax(0, 1fr) clamp(20rem, 23vw, 26rem);
   }
 
-  .grimoire-left-page {
+  .grimoire-spread.has-margin:not(.is-focus-mode) .grimoire-left-page {
     grid-row: auto;
-    position: sticky;
-    inset-block-start: var(--space-3);
-    align-self: start;
-    max-block-size: calc(100svh - 2rem);
-    overflow-y: auto;
   }
 
-  .grimoire-spread.has-margin .grimoire-margin-page {
-    border-block-start: 0;
-    border-inline-start: 4px double var(--border-parchment-strong);
+  .grimoire-spread.has-margin:not(.is-focus-mode) .grimoire-margin-page {
+    grid-column: auto;
     position: sticky;
-    inset-block-start: var(--space-3);
+    inset-block-start: 0.85rem;
     align-self: start;
-    max-block-size: calc(100svh - 2rem);
+    max-block-size: calc(100svh - 1.7rem);
     overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 
@@ -229,14 +263,24 @@ dialog.atelier-dialog::backdrop {
   .grimoire-spread,
   .grimoire-spread.has-margin {
     grid-template-columns: minmax(0, 1fr);
+    gap: 0.85rem;
   }
 
   .grimoire-left-page {
     grid-row: auto;
-    border-inline-end: 0;
-    border-block-end: 3px double var(--border-parchment-strong);
+    position: static;
+    max-block-size: none;
+    overflow: visible;
     padding: 0.9rem 0.85rem;
     gap: var(--space-3);
+  }
+
+  .grimoire-margin-page {
+    grid-column: auto;
+  }
+
+  .scroll-focus-btn {
+    display: none;
   }
 
   .sync-label,
@@ -309,7 +353,9 @@ dialog.atelier-dialog::backdrop {
     block-size: 2.35rem;
   }
 
-  .grimoire-spread {
+  .grimoire-left-page,
+  .grimoire-right-page,
+  .grimoire-margin-page {
     border-width: 3px;
     box-shadow: inset 0 0 0 2px var(--border-brass), 0 6px 0 oklch(12% 0.02 48);
   }

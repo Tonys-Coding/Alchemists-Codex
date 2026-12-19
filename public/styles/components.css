@@ -524,15 +524,6 @@
   color: var(--crimson-ink);
 }
 
-.folder-path-note {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--ink-page-secondary);
-  overflow-wrap: anywhere;
-  padding-block-start: var(--space-2);
-  border-block-start: 1px dashed var(--border-parchment-strong);
-}
-
 /* Tactile Illuminated Parchment Scroll */
 .grimoire-right-page:has(.parchment-scroll) {
   background-color: var(--scroll-desk);
@@ -792,6 +783,18 @@
   background-color: var(--crimson);
   border-color: var(--crimson-dark);
   color: var(--crimson-ink);
+}
+
+.scroll-toc-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.scroll-focus-btn[aria-pressed="true"] {
+  background-color: var(--bg-timber);
+  border-color: var(--border-brass);
+  color: var(--ink-lantern);
 }
 
 .scroll-read-time {
