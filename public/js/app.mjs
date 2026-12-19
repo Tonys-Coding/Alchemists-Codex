@@ -291,19 +291,6 @@ function renderBookshelf() {
   }
 }
 
-function renderBreadcrumbHtml(detail, subLabel) {
-  return `
-    <nav class="breadcrumb" aria-label="Breadcrumbs">
-      <ol>
-        <li><a href="#/" data-crumb-home>Guild Hall</a></li>
-        <li><a href="#/${escapeHtml(detail.category)}/${escapeHtml(detail.slug)}" data-crumb-syllabus>${escapeHtml(detail.categoryLabel)}</a></li>
-        <li><a href="#/${escapeHtml(detail.category)}/${escapeHtml(detail.slug)}" data-crumb-syllabus>${escapeHtml(detail.title)}</a></li>
-        <li><a href="${escapeHtml(location.hash || '#/')}" aria-current="page">${escapeHtml(subLabel)}</a></li>
-      </ol>
-    </nav>
-  `;
-}
-
 function wireCommonStageControls(detail) {
   // Wire copy code buttons
   for (const copyBtn of els.main.querySelectorAll('[data-copy-target]')) {
@@ -451,7 +438,6 @@ function renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml = '', subL
     <div class="grimoire-spread ${marginPageHtml ? 'has-margin' : ''}">
       <aside class="grimoire-left-page" aria-label="Quest log and topic folders">
         <div class="left-header-block">
-          ${renderBreadcrumbHtml(detail, subLabel)}
           <h1 class="page-heading">${escapeHtml(detail.title)}</h1>
           <div class="left-meta-row">
             <span class="badge">${pxGemForLevel(detail.familiarity.key)} ${escapeHtml(detail.familiarity.label)}</span>
@@ -509,19 +495,6 @@ function renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml = '', subL
       }
     </div>
   `;
-
-  els.main.querySelector('[data-crumb-home]')?.addEventListener('click', (e) => {
-    e.preventDefault();
-    playSfx('select');
-    showDashboard();
-  });
-
-  for (const link of els.main.querySelectorAll('[data-crumb-syllabus]')) {
-    link.addEventListener('click', (e) => {
-      e.preventDefault();
-      selectTopic(detail.category, detail.slug, 'syllabus');
-    });
-  }
 
   for (const btn of els.main.querySelectorAll('[data-jump-lesson]')) {
     btn.addEventListener('click', () => {
