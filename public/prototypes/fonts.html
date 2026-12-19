@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Font Pairing Studio | Alchemist's Codex</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bitter:ital,wght@0,400;0,600;0,700;1,400&family=Chakra+Petch:wght@500;600;700&family=Cinzel:wght@600;700;800&family=DM+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&family=Pixelify+Sans:wght@600;700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,600;0,700;1,400&family=Silkscreen:wght@400;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=Space+Mono:wght@400;700&family=Young+Serif&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles/tokens.css">
+  <style>
+    body {
+      padding: clamp(1rem, 2.5vw, 2rem);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    .studio-wrap {
+      max-inline-size: 92rem;
+      margin-inline: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .studio-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1.25rem 1.5rem;
+      background-color: var(--bg-timber);
+      color: var(--ink-lantern);
+      border: 4px solid var(--border-brass);
+      box-shadow: inset 0 0 0 3px var(--border-oak), 0 8px 0 oklch(12% 0.02 48);
+    }
+
+    .studio-header h1 {
+      margin: 0;
+      font-family: 'Fraunces', serif;
+      font-size: clamp(1.5rem, 1.2rem + 1vw, 2.1rem);
+      color: var(--ink-lantern);
+    }
+
+    .studio-header p {
+      margin: 4px 0 0;
+      font-size: 0.92rem;
+      color: var(--ink-timber-muted);
+    }
+
+    .studio-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .studio-btn {
+      padding: 0.55rem 0.95rem;
+      border: 2px solid var(--border-brass);
+      background-color: oklch(26% 0.04 52);
+      color: var(--ink-lantern);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .studio-btn.is-primary {
+      background-color: var(--crimson);
+      border-color: var(--crimson-dark);
+      color: var(--crimson-ink);
+    }
+
+    /* Interactive Mix & Match Playground */
+    .mixer-panel {
+      padding: 1.25rem 1.5rem;
+      background-color: var(--page-left);
+      border: 4px solid var(--border-oak);
+      box-shadow: inset 0 0 0 2px var(--border-parchment), 0 8px 0 oklch(12% 0.02 48);
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .mixer-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+      gap: 0.85rem;
+    }
+
+    .mixer-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .mixer-field label {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: var(--ink-heading);
+    }
+
+    .mixer-field select {
+      padding: 0.5rem 0.65rem;
+      background-color: var(--page-input);
+      border: 2px solid var(--border-parchment-strong);
+      color: var(--ink-page);
+      font-size: 0.9rem;
+    }
+
+    /* Specimen Grid */
+    .specimen-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr));
+      gap: 1.35rem;
+    }
+
+    .specimen-card {
+      background-color: var(--page-right);
+      color: var(--ink-page);
+      border: 4px solid var(--border-oak);
+      box-shadow: inset 0 0 0 2px var(--border-brass), 0 8px 0 oklch(12% 0.02 48);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .specimen-card.is-baseline {
+      border-style: dashed;
+      opacity: 0.94;
+    }
+
+    .specimen-banner {
+      padding: 0.85rem 1.15rem;
+      background-color: var(--bg-timber);
+      color: var(--ink-lantern);
+      border-block-end: 3px solid var(--border-brass);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .specimen-brand {
+      font-family: var(--s-display);
+      font-size: 1.3rem;
+      font-weight: 700;
+      letter-spacing: var(--s-display-track, 0);
+      line-height: 1.15;
+      color: var(--ink-lantern);
+    }
+
+    .specimen-pill {
+      padding: 3px 8px;
+      background-color: var(--crimson);
+      color: var(--crimson-ink);
+      border: 1px solid var(--border-brass);
+      font-family: var(--s-ui);
+      font-size: var(--s-ui-size, 0.72rem);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .specimen-meta {
+      padding: 0.7rem 1.15rem;
+      background-color: var(--page-inset);
+      border-block-end: 2px solid var(--border-parchment);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--ink-page-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem 1rem;
+    }
+
+    .specimen-meta strong {
+      color: var(--ink-heading);
+    }
+
+    .specimen-body {
+      padding: 1.25rem 1.25rem 1.35rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      flex: 1;
+    }
+
+    .specimen-kicker {
+      font-family: var(--s-ui);
+      font-size: var(--s-ui-size, 0.72rem);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--crimson);
+    }
+
+    .specimen-h1 {
+      margin: 0;
+      font-family: var(--s-display);
+      font-size: var(--s-h1-size, 1.55rem);
+      font-weight: 700;
+      line-height: 1.18;
+      letter-spacing: var(--s-display-track, 0);
+      color: var(--ink-heading);
+    }
+
+    .specimen-h2 {
+      margin: 0.25rem 0 0;
+      font-family: var(--s-display);
+      font-size: var(--s-h2-size, 1.15rem);
+      font-weight: 700;
+      line-height: 1.25;
+      color: var(--ink-heading);
+      padding-block-end: 4px;
+      border-block-end: 2px solid var(--border-parchment);
+    }
+
+    .specimen-prose {
+      margin: 0;
+      font-family: var(--s-body);
+      font-size: var(--s-body-size, 1.02rem);
+      line-height: 1.62;
+      color: var(--ink-page);
+    }
+
+    .specimen-prose code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.86em;
+      padding: 1px 5px;
+      background-color: var(--page-inset);
+      border: 1px solid var(--border-parchment);
+    }
+
+    .specimen-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-block-start: auto;
+      padding-block-start: 0.6rem;
+      border-block-start: 1px solid var(--border-parchment);
+    }
+
+    .spec-btn-primary,
+    .spec-btn-secondary {
+      padding: 0.45rem 0.8rem;
+      border: 2px solid transparent;
+      font-family: var(--s-ui);
+      font-size: var(--s-ui-size, 0.72rem);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .spec-btn-primary {
+      background-color: var(--crimson);
+      border-color: var(--crimson-dark);
+      color: var(--crimson-ink);
+    }
+
+    .spec-btn-secondary {
+      background-color: var(--page-inset);
+      border-color: var(--border-parchment-strong);
+      color: var(--ink-page);
+    }
+
+    .specimen-vibe {
+      margin: 0;
+      font-size: 0.84rem;
+      color: var(--ink-page-secondary);
+      line-height: 1.45;
+      padding: 0.6rem 0.75rem;
+      background-color: var(--page-inset);
+      border-inline-start: 3px solid var(--border-brass);
+    }
+  </style>
+</head>
+<body>
+  <div class="studio-wrap">
+    <header class="studio-header">
+      <div>
+        <h1>Alchemist's Codex — Font Pairing Studio</h1>
+        <p>Compare 6 curated typography systems side-by-side on real candlelit parchment, or mix &amp; match live below.</p>
+      </div>
+      <div class="studio-actions">
+        <button type="button" class="studio-btn" id="btn-toggle-theme">Toggle Light / Dark</button>
+        <a href="../#/" class="studio-btn is-primary">&larr; Back to Alchemist's Codex</a>
+      </div>
+    </header>
+
+    <!-- Live Mix & Match Customizer -->
+    <section class="mixer-panel" aria-label="Mix and match custom font tester">
+      <div class="mixer-controls">
+        <div class="mixer-field">
+          <label for="mix-display">Display / Headings Font</label>
+          <select id="mix-display">
+            <option value="'Fraunces', serif" selected>Fraunces (Enchanted Optical Serif)</option>
+            <option value="'Bitter', serif">Bitter (16-Bit Square Slab Serif)</option>
+            <option value="'Chakra Petch', sans-serif">Chakra Petch (Sharp Retro-Game)</option>
+            <option value="'Cinzel', serif">Cinzel (Engraved Arcane Capitals)</option>
+            <option value="'Young Serif', serif">Young Serif (Warm Nostalgic Storybook)</option>
+            <option value="'Pixelify Sans', sans-serif">Pixelify Sans (Current Pixel)</option>
+          </select>
+        </div>
+        <div class="mixer-field">
+          <label for="mix-body">Body / Long-Form Reading Font</label>
+          <select id="mix-body">
+            <option value="'Newsreader', serif" selected>Newsreader (Silky Book Serif)</option>
+            <option value="'Literata', serif">Literata (Google Play Books Serif)</option>
+            <option value="'Source Serif 4', serif">Source Serif 4 (Scholarly Serif)</option>
+            <option value="'Plus Jakarta Sans', sans-serif">Plus Jakarta Sans (Warm Humanist Sans)</option>
+            <option value="'IBM Plex Sans', sans-serif">IBM Plex Sans (Crisp Technical Sans)</option>
+            <option value="'Atkinson Hyperlegible', sans-serif">Atkinson Hyperlegible (Current)</option>
+          </select>
+        </div>
+        <div class="mixer-field">
+          <label for="mix-ui">UI Buttons &amp; Badges Font</label>
+          <select id="mix-ui">
+            <option value="'IBM Plex Mono', monospace" selected>IBM Plex Mono (Engraved Ledger)</option>
+            <option value="'Space Mono', monospace">Space Mono (Retro Technical Mono)</option>
+            <option value="'DM Mono', monospace">DM Mono (Warm Vintage Mono)</option>
+            <option value="'Chakra Petch', sans-serif">Chakra Petch (Crisp Game HUD)</option>
+            <option value="'Plus Jakarta Sans', sans-serif">Plus Jakarta Sans (Clean Modern UI)</option>
+            <option value="'Silkscreen', monospace">Silkscreen (Current Pixel UI)</option>
+          </select>
+        </div>
+      </div>
+
+      <article class="specimen-card" id="live-mixer-card" style="--s-display: 'Fraunces', serif; --s-body: 'Newsreader', serif; --s-ui: 'IBM Plex Mono', monospace;">
+        <div class="specimen-banner">
+          <span class="specimen-brand">Alchemist's Codex</span>
+          <span class="specimen-pill">Live Custom Mix</span>
+        </div>
+        <div class="specimen-body">
+          <div class="specimen-kicker">SCROLL 04 OF 10 &middot; INTERMEDIATE &middot; LIVE SANDBOX</div>
+          <h2 class="specimen-h1">Block Modes, IVs &amp; Authenticated Encryption (AES-256-GCM)</h2>
+          <p class="specimen-prose">
+            According to <strong>Kerckhoffs's Principle</strong>, an encryption system should stay secure even if every detail of the algorithm is public. When encrypting with <code>AES-256-GCM</code>, reusing a 96-bit nonce exposes the XOR of both plaintexts and lets an attacker forge valid authentication tags.
+          </p>
+          <h3 class="specimen-h2">Diffie-Hellman Key Exchange &amp; Perfect Forward Secrecy</h3>
+          <p class="specimen-prose">
+            Toggle between Light Parchment and Midnight Tavern Dark above to check contrast, legibility on long technical words, and how naturally the heading and body voices complement each other.
+          </p>
+          <div class="specimen-controls">
+            <button type="button" class="spec-btn-primary">Unfurl Scroll 4</button>
+            <button type="button" class="spec-btn-secondary">Open Syllabus</button>
+            <button type="button" class="spec-btn-secondary">Stamp Wax Seal</button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- All Curated Pairings + Baseline -->
+    <section class="specimen-grid" id="specimen-grid" aria-label="Curated typography pairings"></section>
+  </div>
+
+  <script>
+    const PAIRINGS = [
+      {
+        id: 'hd2d-grimoire',
+        name: '1. HD-2D Grimoire (Recommended)',
+        badge: 'TOP PICK',
+        display: "'Fraunces', serif",
+        displayLabel: 'Fraunces',
+        body: "'Newsreader', serif",
+        bodyLabel: 'Newsreader',
+        ui: "'IBM Plex Mono', monospace",
+        uiLabel: 'IBM Plex Mono',
+        h1Size: '1.58rem',
+        bodySize: '1.06rem',
+        uiSize: '0.72rem',
+        vibe: 'Inspired by Octopath Traveler & classic alchemy treatises. Expressive, soft-curved display headings with silky editorial reading prose and crisp ledger-style badges.',
+      },
+      {
+        id: 'slab-chronicle',
+        name: '2. 16-Bit Slab Chronicle',
+        badge: 'RETRO WARMTH',
+        display: "'Bitter', serif",
+        displayLabel: 'Bitter (Slab)',
+        body: "'Literata', serif",
+        bodyLabel: 'Literata',
+        ui: "'Space Mono', monospace",
+        uiLabel: 'Space Mono',
+        h1Size: '1.5rem',
+        bodySize: '1.01rem',
+        uiSize: '0.72rem',
+        vibe: 'Square slab-serif terminals echo your 8-bit pixel borders without jagged pixel blur. Paired with Literata (designed for hours of screen reading) and Space Mono.',
+      },
+      {
+        id: 'arcade-tactician',
+        name: '3. Arcade Tactician',
+        badge: 'CRISP RETRO HUD',
+        display: "'Chakra Petch', sans-serif",
+        displayLabel: 'Chakra Petch',
+        body: "'IBM Plex Sans', sans-serif",
+        bodyLabel: 'IBM Plex Sans',
+        ui: "'Chakra Petch', sans-serif",
+        uiLabel: 'Chakra Petch',
+        h1Size: '1.52rem',
+        bodySize: '1rem',
+        uiSize: '0.76rem',
+        vibe: 'Closest to retro game UI energy while staying razor-sharp on mobile. Chamfered corners feel native beside 16x16 pixel icons; IBM Plex Sans gives effortless technical prose.',
+      },
+      {
+        id: 'illuminated-alchemist',
+        name: '4. Illuminated Alchemist',
+        badge: 'CLASSIC FANTASY',
+        display: "'Cinzel', serif",
+        displayLabel: 'Cinzel',
+        body: "'Source Serif 4', serif",
+        bodyLabel: 'Source Serif 4',
+        ui: "'Plus Jakarta Sans', sans-serif",
+        uiLabel: 'Plus Jakarta Sans',
+        h1Size: '1.38rem',
+        displayTrack: '0.03em',
+        bodySize: '1.05rem',
+        uiSize: '0.72rem',
+        vibe: 'Chiseled Roman-alchemical headings with Adobe’s gold-standard Source Serif 4 body. Feels authoritative, timeless, and unmistakably like an illuminated codex.',
+      },
+      {
+        id: 'storybook-apothecary',
+        name: '5. Storybook Apothecary',
+        badge: 'COZY NOSTALGIA',
+        display: "'Young Serif', serif",
+        displayLabel: 'Young Serif',
+        body: "'Literata', serif",
+        bodyLabel: 'Literata',
+        ui: "'DM Mono', monospace",
+        uiLabel: 'DM Mono',
+        h1Size: '1.52rem',
+        bodySize: '1.01rem',
+        uiSize: '0.73rem',
+        vibe: 'Chunky, charming nostalgic storybook headings (super readable even on dense crypto titles!) paired with warm Literata prose and soft DM Mono labels.',
+      },
+      {
+        id: 'scholars-ink-brass',
+        name: "6. Scholar's Ink & Brass (Sans Body)",
+        badge: 'SERIF + SANS',
+        display: "'Fraunces', serif",
+        displayLabel: 'Fraunces',
+        body: "'Plus Jakarta Sans', sans-serif",
+        bodyLabel: 'Plus Jakarta Sans',
+        ui: "'IBM Plex Mono', monospace",
+        uiLabel: 'IBM Plex Mono',
+        h1Size: '1.58rem',
+        bodySize: '0.98rem',
+        uiSize: '0.72rem',
+        vibe: 'Best choice if you prefer clean sans-serif paragraphs: Fraunces gives warm grimoire character to titles, while Plus Jakarta Sans feels far warmer and more natural than Atkinson.',
+      },
+      {
+        id: 'current-baseline',
+        name: 'Current Setup (For Comparison)',
+        badge: 'CURRENT',
+        baseline: true,
+        display: "'Pixelify Sans', sans-serif",
+        displayLabel: 'Pixelify Sans',
+        body: "'Atkinson Hyperlegible', sans-serif",
+        bodyLabel: 'Atkinson Hyperlegible',
+        ui: "'Silkscreen', monospace",
+        uiLabel: 'Silkscreen',
+        h1Size: '1.55rem',
+        bodySize: '1rem',
+        uiSize: '0.66rem',
+        vibe: 'Your current baseline: notice how long technical words in Pixelify Sans & Silkscreen get noisy, while Atkinson Hyperlegible feels clinical next to parchment.',
+      },
+    ];
+
+    const grid = document.getElementById('specimen-grid');
+    grid.innerHTML = PAIRINGS.map((p) => `
+      <article
+        class="specimen-card ${p.baseline ? 'is-baseline' : ''}"
+        style="--s-display:${p.display}; --s-body:${p.body}; --s-ui:${p.ui}; --s-h1-size:${p.h1Size}; --s-body-size:${p.bodySize}; --s-ui-size:${p.uiSize}; --s-display-track:${p.displayTrack || '0'};"
+      >
+        <div class="specimen-banner">
+          <span class="specimen-brand">Alchemist's Codex</span>
+          <span class="specimen-pill">${p.badge}</span>
+        </div>
+        <div class="specimen-meta">
+          <span><strong>Option:</strong> ${p.name}</span>
+          <span><strong>Headings:</strong> ${p.displayLabel}</span>
+          <span><strong>Body:</strong> ${p.bodyLabel}</span>
+          <span><strong>UI:</strong> ${p.uiLabel}</span>
+        </div>
+        <div class="specimen-body">
+          <div class="specimen-kicker">SCROLL 04 OF 10 &middot; INTERMEDIATE</div>
+          <h2 class="specimen-h1">Block Modes, IVs &amp; Authenticated Encryption</h2>
+          <p class="specimen-prose">
+            When encrypting with <code>AES-256-GCM</code>, each message needs a unique 96-bit nonce. Flip even a single bit in the ciphertext or <code>AAD</code> header, and the authentication tag rejects tampering before any corrupted bytes leak.
+          </p>
+          <h3 class="specimen-h2">Diffie-Hellman &amp; Forward Secrecy</h3>
+          <p class="specimen-vibe">${p.vibe}</p>
+          <div class="specimen-controls">
+            <button type="button" class="spec-btn-primary" data-load-mix="${p.id}">Load Into Customizer</button>
+            <button type="button" class="spec-btn-secondary">Open Syllabus</button>
+          </div>
+        </div>
+      </article>
+    `).join('');
+
+    const mixDisplay = document.getElementById('mix-display');
+    const mixBody = document.getElementById('mix-body');
+    const mixUi = document.getElementById('mix-ui');
+    const mixerCard = document.getElementById('live-mixer-card');
+
+    function syncMixer() {
+      mixerCard.style.setProperty('--s-display', mixDisplay.value);
+      mixerCard.style.setProperty('--s-body', mixBody.value);
+      mixerCard.style.setProperty('--s-ui', mixUi.value);
+    }
+
+    for (const sel of [mixDisplay, mixBody, mixUi]) sel.addEventListener('change', syncMixer);
+
+    for (const btn of document.querySelectorAll('[data-load-mix]')) {
+      btn.addEventListener('click', () => {
+        const p = PAIRINGS.find((x) => x.id === btn.dataset.loadMix);
+        if (!p) return;
+        mixDisplay.value = p.display;
+        mixBody.value = p.body;
+        mixUi.value = p.ui;
+        syncMixer();
+        mixerCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    }
+
+    document.getElementById('btn-toggle-theme').addEventListener('click', () => {
+      const meta = document.querySelector('meta[name="color-scheme"]');
+      const currentlyDark =
+        meta.content === 'dark' ||
+        (meta.content !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      meta.content = currentlyDark ? 'light' : 'dark';
+    });
+  </script>
+</body>
+</html>

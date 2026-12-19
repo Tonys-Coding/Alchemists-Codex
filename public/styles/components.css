@@ -157,8 +157,10 @@
   padding-block: var(--space-1);
   border: 2px solid transparent;
   font-family: var(--font-ui);
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   line-height: 1.25;
   white-space: nowrap;
   cursor: pointer;
@@ -395,46 +397,6 @@
   font-family: var(--font-mono);
   font-size: 0.74rem;
   color: oklch(90% 0.03 84);
-}
-
-/* Breadcrumbs inside Grimoire */
-.breadcrumb > ol {
-  list-style: none;
-  margin: 0 0 var(--space-3);
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-}
-
-.breadcrumb > ol > li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.breadcrumb > ol > li + li::before {
-  content: "/" / "";
-  color: var(--ink-page-secondary);
-  margin-inline-end: var(--space-1);
-}
-
-.breadcrumb a {
-  color: var(--ink-page-secondary);
-  text-decoration: none;
-}
-
-.breadcrumb a:hover {
-  text-decoration: underline;
-  color: var(--ink-page);
-}
-
-.breadcrumb a[aria-current="page"] {
-  color: var(--ink-heading);
-  font-weight: 700;
 }
 
 /* Left Page Quest Log & Tabs */
@@ -3107,7 +3069,10 @@ dialog.lightbox-dialog {
     border: 2px solid transparent;
     color: var(--ink-timber-muted);
     font-family: var(--font-ui);
-    font-size: 0.56rem;
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
     cursor: pointer;
   }
 

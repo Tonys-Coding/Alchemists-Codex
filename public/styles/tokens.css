@@ -53,16 +53,18 @@
   --code-border: oklch(42% 0.055 65);
   --code-ink: oklch(93% 0.024 84);
 
-  /* Alchemist Typography Pairing */
-  --font-display: 'Pixelify Sans', sans-serif;
-  --font-body: 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-ui: 'Silkscreen', monospace;
+  /* Alchemist's Codex Typography System — HD-2D Grimoire
+     Display: Fraunces (optical serif) | Body: Newsreader (editorial reading serif)
+     UI Chrome: IBM Plex Mono (engraved ledger) | Code: JetBrains Mono */
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-body: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-ui: 'IBM Plex Mono', 'JetBrains Mono', ui-monospace, monospace;
   --font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, monospace;
 
-  --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
-  --text-base: 1rem;
-  --text-reading: 1.0625rem;
+  --text-xs: 0.78rem;
+  --text-sm: 0.92rem;
+  --text-base: 1.04rem;
+  --text-reading: 1.09rem;
   --text-display: clamp(1.45rem, 1.15rem + 1.1vw, 1.95rem);
 
   --space-1: 0.25rem;
@@ -86,7 +88,8 @@
 html {
   font-family: var(--font-body);
   font-size: 100%;
-  line-height: 1.55;
+  line-height: 1.62;
+  font-optical-sizing: auto;
   background-color: var(--bg-tavern);
   color: var(--ink-page);
   text-size-adjust: 100%;

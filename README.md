@@ -4,6 +4,17 @@
 
 A local, filesystem-backed e-learning studio built around the **Concept Learner** pedagogy, **Modern Web Guidance** HTML/CSS standards, and the **Impeccable** (`pbakaus/impeccable`) design system.
 
+## Typography System (Established Rule — HD-2D Grimoire)
+
+Alchemist's Codex uses a unified four-role typography system across all desktop, mobile, and dashboard views (`public/styles/tokens.css`):
+
+| Role | CSS Token | Font Family | Usage |
+|---|---|---|---|
+| **Display & Headings** | `--font-display` | **Fraunces** (optical serif) | Brand title, hero titles, course & scroll headings |
+| **Long-Form Reading** | `--font-body` | **Newsreader** (editorial serif) | Scroll prose, syllabus descriptions, recall cards |
+| **UI Chrome & Labels** | `--font-ui` | **IBM Plex Mono** (uppercase ledger) | Buttons, badges, tabs, quest progress, dock labels |
+| **Code & Technical** | `--font-mono` | **JetBrains Mono** | Code snippets, hex outputs, WebCrypto sandbox readouts |
+
 ## Guild Hall Dashboard (`#/`)
 
 Opening the app lands in the **Guild Hall Dashboard**, which brings together:
