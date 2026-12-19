@@ -1113,8 +1113,7 @@ async function selectLesson(category, topic, lessonNumber, { animate = true } = 
 
   if (isSwitchingLesson) {
     animateScrollOpen();
-    const rightPane = els.main.querySelector('.grimoire-right-page');
-    if (rightPane) rightPane.scrollTop = 0;
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }
 }
 

@@ -21,7 +21,7 @@
   --topbar-offset: 4.35rem;
 }
 
-/* Flush Edge-to-Edge Timber Beam Header */
+/* Flush Edge-to-Edge Timber Beam Header — solid GPU-friendly bar, zero blur shadow */
 .tavern-banner {
   display: flex;
   flex-wrap: wrap;
@@ -35,7 +35,6 @@
   background-color: var(--bg-timber);
   color: var(--ink-lantern);
   border-block-end: 3px solid var(--border-brass);
-  box-shadow: 0 2px 12px oklch(8% 0.02 48 / 0.35);
   z-index: 50;
   flex-shrink: 0;
 }
@@ -184,7 +183,6 @@
   flex-direction: column;
   gap: var(--space-3);
   min-block-size: 0;
-  contain: layout style;
 }
 
 .grimoire-right-page {
@@ -192,7 +190,6 @@
   background-color: var(--page-right);
   min-inline-size: 0;
   min-block-size: 0;
-  contain: layout style;
 }
 
 .grimoire-margin-page {
@@ -204,7 +201,6 @@
   flex-direction: column;
   gap: var(--space-4);
   min-block-size: 0;
-  contain: layout style;
 }
 
 /* Collapsible Syllabus Sidebar */
@@ -235,9 +231,12 @@
   border-block-start: 2px solid var(--border-parchment-strong);
 }
 
-/* Laptop & Desktop Sticky Left Pane (901px–1359px) — full viewport height below flush header */
-@media (min-width: 901px) and (max-width: 1359px) {
-  .tavern-app.is-topbar-locked.is-reader-view .grimoire-left-page {
+/* Native Root Window Scrolling (>= 901px):
+   Uses the OS hardware compositor thread at full 60/120Hz with natural inertia,
+   while the flush edge-to-edge topbar and full-height sticky sidebars stay locked
+   with zero empty void and zero scroll peeking! */
+@media (min-width: 901px) {
+  .tavern-app.is-topbar-locked .grimoire-left-page {
     position: sticky;
     inset-block-start: var(--topbar-offset);
     align-self: start;
@@ -256,9 +255,7 @@
   }
 }
 
-/* 3-Column Wide Illuminated Workbench (>= 1360px):
-   Three independent 100%-height architectural panes below the flush brass seam —
-   the center scroll glides inside its own Reading Well and NEVER passes behind chrome! */
+/* 3-Column Wide Illuminated Workbench (>= 1360px) */
 @media (min-width: 1360px) {
   .grimoire-spread.has-margin:not(.is-focus-mode):not(.is-sidebar-collapsed) {
     grid-template-columns: clamp(17rem, 18.5vw, 20.5rem) minmax(0, 1fr) clamp(19.5rem, 22vw, 25rem);
@@ -276,38 +273,18 @@
     grid-column: auto;
     border-block-start: 0;
     border-inline-start: 2px solid var(--border-parchment-strong);
-  }
-
-  .tavern-app.is-topbar-locked.is-reader-view:not(.is-focus-mode) {
-    block-size: 100svh;
-    overflow: hidden;
-  }
-
-  .tavern-app.is-topbar-locked.is-reader-view:not(.is-focus-mode) .grimoire-spread {
-    block-size: 100%;
-    overflow: hidden;
-  }
-
-  .tavern-app.is-topbar-locked.is-reader-view:not(.is-focus-mode) .grimoire-left-page,
-  .tavern-app.is-topbar-locked.is-reader-view:not(.is-focus-mode) .grimoire-right-page,
-  .tavern-app.is-topbar-locked.is-reader-view:not(.is-focus-mode) .grimoire-margin-page {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .tavern-app.is-topbar-locked.is-reader-view:not(.is-focus-mode) .grimoire-right-page {
-    will-change: scroll-position;
-  }
-
-  .tavern-app:not(.is-topbar-locked) .grimoire-left-page,
-  .tavern-app:not(.is-topbar-locked) .grimoire-spread.has-margin:not(.is-focus-mode) .grimoire-margin-page {
     position: sticky;
-    inset-block-start: 0;
+    inset-block-start: var(--topbar-offset);
     align-self: start;
-    max-block-size: 100svh;
+    block-size: calc(100svh - var(--topbar-offset));
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+
+  .tavern-app:not(.is-topbar-locked) .grimoire-spread.has-margin:not(.is-focus-mode) .grimoire-margin-page {
+    inset-block-start: 0;
+    block-size: auto;
+    max-block-size: 100svh;
   }
 }
 

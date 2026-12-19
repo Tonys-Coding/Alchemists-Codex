@@ -535,7 +535,6 @@
   inline-size: 100%;
   max-inline-size: 54rem;
   margin-inline: auto;
-  contain: layout style;
 }
 
 .grimoire-right-page > .stage-restore-bar,
@@ -560,49 +559,34 @@
 .scroll-rod {
   flex: 1;
   block-size: 1.05rem;
-  background: linear-gradient(
-    180deg,
-    oklch(52% 0.072 58) 0%,
-    oklch(38% 0.062 52) 32%,
-    oklch(26% 0.046 48) 72%,
-    oklch(17% 0.03 46) 100%
-  );
-  border-block: 1.5px solid oklch(62% 0.085 68);
-  box-shadow:
-    inset 0 2px 3px oklch(75% 0.08 74 / 0.35),
-    0 5px 12px oklch(8% 0.02 48 / 0.45);
+  background-color: oklch(30% 0.052 50);
+  border-block: 2px solid oklch(54% 0.075 64);
 }
 
 .scroll-collar {
   inline-size: 0.65rem;
   block-size: 1.25rem;
   flex-shrink: 0;
-  background: linear-gradient(
-    180deg,
-    oklch(86% 0.12 84) 0%,
-    var(--border-brass) 48%,
-    oklch(44% 0.08 70) 100%
-  );
+  background-color: var(--border-brass);
   border: 1px solid oklch(30% 0.05 56);
 }
 
 .scroll-finial {
-  inline-size: 1.6rem;
-  block-size: 1.6rem;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
   flex-shrink: 0;
-  background: radial-gradient(
-    circle at 32% 28%,
-    oklch(92% 0.11 88) 0%,
-    var(--border-brass) 50%,
-    oklch(42% 0.08 68) 100%
-  );
+  background-color: var(--border-brass);
   border: 2px solid oklch(28% 0.05 54);
   border-radius: 50%;
-  box-shadow: 0 3px 8px oklch(8% 0.02 48 / 0.45);
 }
 
-/* Smooth Grid-Row Unfurl Shell — zero idle clipping or layout overhead while scrolling */
+/* Smooth Grid-Row Unfurl Shell — plain display:block at rest, grid ONLY while animating */
 .scroll-unfurl-shell {
+  display: block;
+}
+
+.parchment-scroll.is-animating .scroll-unfurl-shell,
+.parchment-scroll.is-rolled .scroll-unfurl-shell {
   display: grid;
   grid-template-rows: 1fr;
 }
@@ -620,8 +604,7 @@
   position: relative;
   padding: clamp(1.5rem, 2.5vw, 2.25rem) clamp(1.4rem, 3vw, 2.85rem);
   background-color: var(--scroll-vellum);
-  border-inline: 3px double var(--border-parchment-strong);
-  box-shadow: 0 6px 18px oklch(10% 0.025 48 / 0.22);
+  border-inline: 3px solid var(--border-parchment-strong);
 }
 
 .scroll-header-ribbon {
@@ -3433,17 +3416,4 @@ dialog.lightbox-dialog {
   .syllabus-table tr {
     border: 1px solid CanvasText;
   }
-}
-
-/* Offscreen Layout & Paint Skipping (Modern Web Guidance content-visibility: auto) */
-.sandbox-card,
-.diagram-figure,
-.code-figure {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 260px;
-}
-
-.dash-section {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 420px;
 }

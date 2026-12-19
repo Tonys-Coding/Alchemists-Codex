@@ -129,6 +129,7 @@ export function createAppServer({ rootDir = __dirname, topicsDir, publicDir } = 
       const ext = path.extname(target).toLowerCase();
       res.writeHead(200, {
         'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+        'Cache-Control': 'no-cache',
         'X-Content-Type-Options': 'nosniff',
       });
       res.end(data);
