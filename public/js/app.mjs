@@ -4,6 +4,15 @@ import { extractLessonOutline, renderMarkdown } from './markdown.mjs';
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
 import { mountSandboxes } from './sandboxes.mjs';
 import { initThemeControls } from './theme.mjs';
+import {
+  animateCount,
+  bindReaderKeys,
+  bindTypeScaleControls,
+  initTypeScale,
+  mountReader,
+  restoreReadingPosition,
+  unmountReader,
+} from './reader.mjs?v=6';
 
 const TOME_COLORS = [
   'oklch(34% 0.1 26)',   // Crimson leather
@@ -26,7 +35,7 @@ const state = {
   sidebarCollapsed: false,
   focusMode: false,
   topbarLocked: true,
-  sfxEnabled: true,
+  sfxEnabled: false,
   settings: { hasGeminiKey: false, model: 'gemini-2.5-flash' },
 };
 
@@ -65,6 +74,15 @@ const els = {
 };
 
 const reducedMotionMedia = window.matchMedia('(prefers-reduced-motion: reduce)');
+let historyFromPop = false;
+let flushRecall = null;
+let renderedLesson = null;
+
+async function flushPendingRecall() {
+  const fn = flushRecall;
+  flushRecall = null;
+  if (fn) await fn();
+}
 
 let audioCtx = null;
 function playSfx(type = 'select') {
@@ -162,9 +180,11 @@ function syncShelfUi() {
   const isDash = state.activeView === 'dashboard';
   els.tavernApp?.classList.toggle('is-reader-view', !isDash);
   els.dashboardBtn?.setAttribute('aria-pressed', String(isDash));
-  els.dockGuild?.setAttribute('aria-current', isDash ? 'page' : 'false');
+  if (isDash) els.dockGuild?.setAttribute('aria-current', 'page');
+  else els.dockGuild?.removeAttribute('aria-current');
   els.dockShelf?.setAttribute('aria-pressed', String(!state.shelfCollapsed));
-  els.dockContinue?.setAttribute('aria-current', !isDash ? 'page' : 'false');
+  if (!isDash) els.dockContinue?.setAttribute('aria-current', 'page');
+  else els.dockContinue?.removeAttribute('aria-current');
 }
 
 function openDialog(id) {
@@ -201,18 +221,23 @@ function setupDialogFallbacks() {
   }
 }
 
-function updateHash() {
-  if (!state.selectedCategory || !state.selectedTopic) {
-    history.replaceState(null, '', '#/');
-    return;
+function currentHash() {
+  return location.hash && location.hash !== '#' ? location.hash : '#/';
+}
+
+function updateHash({ replace = historyFromPop } = {}) {
+  let hash = '#/';
+  if (state.selectedCategory && state.selectedTopic) {
+    hash = `#/${state.selectedCategory}/${state.selectedTopic}`;
+    if (state.activeView === 'lesson' && state.activeLessonNumber) {
+      hash += `/lesson/${state.activeLessonNumber}`;
+    } else if (state.activeView === 'file' && state.activeFilePath) {
+      hash += `/file/${encodeURIComponent(state.activeFilePath)}`;
+    }
   }
-  let hash = `#/${state.selectedCategory}/${state.selectedTopic}`;
-  if (state.activeView === 'lesson' && state.activeLessonNumber) {
-    hash += `/lesson/${state.activeLessonNumber}`;
-  } else if (state.activeView === 'file' && state.activeFilePath) {
-    hash += `/file/${encodeURIComponent(state.activeFilePath)}`;
-  }
-  history.replaceState(null, '', hash);
+  if (currentHash() === hash) return;
+  if (replace) history.replaceState(null, '', hash);
+  else history.pushState(null, '', hash);
 }
 
 function parseHash() {
@@ -241,7 +266,7 @@ function extractRecall(md) {
 function renderGlobalMastery() {
   const { lessons, completedLessons } = state.workspace.stats;
   const pct = lessons ? Math.round((completedLessons / lessons) * 100) : 0;
-  els.masteryLabel.textContent = `${pct}% (${completedLessons}/${lessons})`;
+  animateCount(els.masteryLabel, `${pct}% (${completedLessons}/${lessons})`);
   els.masteryFill.style.width = `${pct}%`;
   syncShelfUi();
 }
@@ -291,7 +316,7 @@ function renderBookshelf() {
           class="tome-btn"
           style="--tome-color: ${TOME_COLORS[idx % TOME_COLORS.length]}"
           data-open-tome="${escapeHtml(t.category)}/${escapeHtml(t.slug)}"
-          aria-current="${isSelected}"
+          ${isSelected ? 'aria-current="true"' : ''}
         >
           <span class="tome-cat">${escapeHtml(t.categoryLabel)}</span>
           <span class="tome-name">${escapeHtml(t.title)}</span>
@@ -328,15 +353,6 @@ function wireCommonStageControls(detail) {
       } catch {
         showToast('Clipboard copy failed');
       }
-    });
-  }
-
-  // Wire in-scroll quick section jumps
-  for (const jumpBtn of els.main.querySelectorAll('[data-jump-sec]')) {
-    jumpBtn.addEventListener('click', () => {
-      playSfx('select');
-      const target = document.getElementById(jumpBtn.dataset.jumpSec);
-      target?.scrollIntoView({ behavior: reducedMotionMedia.matches ? 'auto' : 'smooth', block: 'start' });
     });
   }
 
@@ -411,8 +427,10 @@ function wireCommonStageControls(detail) {
     const openLightbox = () => {
       if (!els.lightboxImg) return;
       playSfx('select');
+      els.lightboxImg.hidden = false;
       els.lightboxImg.src = img.currentSrc || img.src;
       els.lightboxImg.alt = img.alt || 'Expanded lesson diagram';
+      els.lightboxImg.classList.remove('is-zoomed');
       if (els.lightboxCaption) els.lightboxCaption.textContent = img.alt || 'Diagram Preview';
       openDialog('modal-image-lightbox');
     };
@@ -472,7 +490,7 @@ function renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml = '', subL
             type="button"
             class="quest-item-btn ${l.completed ? 'is-done-title' : ''}"
             data-jump-lesson="${l.number}"
-            aria-current="${isCurrent ? 'step' : 'false'}"
+            ${isCurrent ? 'aria-current="step"' : ''}
           >
             <span>Ch.${l.number} — ${escapeHtml(l.title)}</span>
             ${pxGemForLevel(l.level?.key)}
@@ -507,22 +525,22 @@ function renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml = '', subL
           </div>
         </div>
 
-        <div class="view-tabs" role="navigation" aria-label="Tome sections">
-          <button type="button" class="tab-btn" aria-selected="${state.activeView === 'syllabus'}" data-tab="syllabus">
+        <div class="view-tabs" role="tablist" aria-label="Tome sections">
+          <button type="button" class="tab-btn" role="tab" aria-selected="${state.activeView === 'syllabus'}" data-tab="syllabus">
             Syllabus
           </button>
           ${
             nextUnread
-              ? `<button type="button" class="tab-btn" aria-selected="${state.activeView === 'lesson'}" data-tab="lesson">
+              ? `<button type="button" class="tab-btn" role="tab" aria-selected="${state.activeView === 'lesson'}" data-tab="lesson">
                    ${pxIcon('scroll')} Scroll ${state.activeView === 'lesson' && state.activeLessonNumber ? state.activeLessonNumber : nextUnread.number}
                  </button>`
               : ''
           }
-          <button type="button" class="tab-btn" aria-selected="${state.activeView === 'file' && state.activeFilePath?.startsWith('capstone/')}" data-tab="capstone">
-            ${pxIcon('capstone')} Capstone (${detail.capstone.length})
+          <button type="button" class="tab-btn" role="tab" aria-selected="${state.activeView === 'file' && state.activeFilePath?.startsWith('capstone/')}" data-tab="capstone">
+            Capstone (${detail.capstone.length})
           </button>
-          <button type="button" class="tab-btn" aria-selected="${state.activeView === 'file' && state.activeFilePath?.startsWith('references/')}" data-tab="references">
-            ${pxIcon('books')} Refs (${detail.references.length})
+          <button type="button" class="tab-btn" role="tab" aria-selected="${state.activeView === 'file' && state.activeFilePath?.startsWith('references/')}" data-tab="references">
+            Refs (${detail.references.length})
           </button>
         </div>
 
@@ -724,7 +742,12 @@ function wrapInParchmentScroll(innerHtml, badgeHtml = '', startRolled = false) {
                 badgeHtml
                   ? `<div class="scroll-header-ribbon">
                        <span class="scroll-wax-seal">${badgeHtml}</span>
-                       <span class="scroll-ornament" aria-hidden="true">✦ ─── ✦</span>
+                       <div class="reader-magnifier" role="group" aria-label="Text size">
+                         <button type="button" class="reader-magnifier-btn" data-type-scale="-1" aria-label="Shrink text" title="Shrink text">${pxIcon('type-minus')}</button>
+                         <button type="button" class="reader-magnifier-mark" data-type-scale="reset" aria-label="Reset text size" title="Reset text size">${pxIcon('magnifier')}</button>
+                         <button type="button" class="reader-magnifier-btn" data-type-scale="1" aria-label="Enlarge text" title="Enlarge text">${pxIcon('type-plus')}</button>
+                         <span class="visually-hidden" id="reader-type-status" aria-live="polite"></span>
+                       </div>
                      </div>`
                   : ''
               }
@@ -759,6 +782,7 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
           ${outline.sections
             .map((s) => `<button type="button" class="scroll-toc-pill" data-jump-sec="${escapeHtml(s.id)}">${escapeHtml(s.label)}</button>`)
             .join('')}
+          <span class="scroll-read-progress" id="scroll-read-progress" aria-hidden="true"></span>
         </div>
         <div class="scroll-toc-meta">
           <span class="scroll-read-time">~${outline.minutes} min read</span>
@@ -817,25 +841,71 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
           ${pxStatusIcon(lesson.completed)} ${lesson.completed ? 'Seal Stamped' : 'Stamp Seal'}
         </button>
       </div>
+      <p class="recall-save-status" id="recall-save-status" aria-live="polite">${savedAnswer ? 'Saved' : 'Unsaved'}</p>
     </section>
 
     <section class="margin-card">
       <h3>Scroll Status</h3>
       <p style="margin:0;color:var(--ink-page-secondary);">
         <strong>Scroll ${lesson.number} of ${total}</strong> &middot; ${pxGemForLevel(lesson.level?.key)} ${escapeHtml(lesson.level?.label || 'Foundational')}<br>
-        Your active recall reflections save automatically to your codex.
+        Notes save as you write. Inscribe still stamps the entry for XP.
       </p>
     </section>
   `;
 
   renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml, subLabel: `Scroll ${lesson.number}` });
+  bindTypeScaleControls();
+
+  const recallInput = document.getElementById('recall-answer-input');
+  const recallStatus = document.getElementById('recall-save-status');
+  let recallTimer = null;
+  let recallAwarded = Boolean(savedAnswer.trim());
+
+  let lastSavedAnswer = savedAnswer;
+  let recallDirty = false;
+
+  const persistRecall = async ({ announce = false } = {}) => {
+    const answer = recallInput?.value || '';
+    if (!announce && answer === lastSavedAnswer) {
+      recallDirty = false;
+      if (recallStatus) recallStatus.textContent = answer.trim() ? 'Saved' : 'Unsaved';
+      return;
+    }
+    if (recallStatus) recallStatus.textContent = 'Saving…';
+    try {
+      await api.saveNote(detail.category, detail.slug, { lessonNumber: lesson.number, answer });
+      lastSavedAnswer = answer;
+      recallDirty = false;
+      if (answer.trim() && !recallAwarded) {
+        recordStudyActivity('note');
+        recallAwarded = true;
+      }
+      if (recallStatus) recallStatus.textContent = answer.trim() ? 'Saved' : 'Unsaved';
+      if (announce) {
+        playSfx('confirm');
+        showToast(answer.trim() ? 'Recall note inscribed (+25 XP)' : 'Recall note cleared');
+      }
+    } catch (err) {
+      if (recallStatus) recallStatus.textContent = 'Could not save — try Inscribe again';
+      if (announce) showToast(err.message || 'Could not save recall note');
+    }
+  };
+
+  recallInput?.addEventListener('input', () => {
+    recallDirty = true;
+    if (recallStatus) recallStatus.textContent = 'Unsaved';
+    clearTimeout(recallTimer);
+    recallTimer = setTimeout(() => persistRecall(), 700);
+  });
+
+  flushRecall = async () => {
+    clearTimeout(recallTimer);
+    if (recallDirty) await persistRecall();
+  };
 
   document.getElementById('btn-save-recall')?.addEventListener('click', async () => {
-    const answer = document.getElementById('recall-answer-input').value;
-    await api.saveNote(detail.category, detail.slug, { lessonNumber: lesson.number, answer });
-    if (answer.trim()) recordStudyActivity('note');
-    playSfx('confirm');
-    showToast('Recall note inscribed (+25 XP)');
+    clearTimeout(recallTimer);
+    await persistRecall({ announce: true });
   });
 
   document.getElementById('btn-toggle-lesson-done')?.addEventListener('click', async () => {
@@ -947,10 +1017,10 @@ function renderFileView(detail, filePath, content) {
   const groupFiles = isCapstone ? detail.capstone : detail.references;
   const switcherHtml =
     groupFiles.length > 1
-      ? `<div class="view-tabs" style="margin-bottom:14px;">${groupFiles
+      ? `<div class="view-tabs" role="tablist" aria-label="Saved files" style="margin-bottom:14px;">${groupFiles
           .map(
             (f) =>
-              `<button type="button" class="tab-btn" aria-selected="${f.filePath === filePath}" data-switch-file="${escapeHtml(f.filePath)}">${escapeHtml(f.title)}</button>`
+              `<button type="button" class="tab-btn" role="tab" aria-selected="${f.filePath === filePath}" data-switch-file="${escapeHtml(f.filePath)}">${escapeHtml(f.title)}</button>`
           )
           .join('')}</div>`
       : '';
@@ -1024,7 +1094,9 @@ function openGenerateModal(category = 'databases', { title = '', scopeHint = '' 
   openDialog('modal-generate');
 }
 
-function showDashboard({ collapseShelf = true } = {}) {
+async function showDashboard({ collapseShelf = true } = {}) {
+  await flushPendingRecall();
+  unmountReader();
   state.activeView = 'dashboard';
   state.selectedCategory = null;
   state.selectedTopic = null;
@@ -1062,6 +1134,8 @@ async function selectTopicSmart(category, topic) {
 }
 
 async function selectTopic(category, topic, view = 'syllabus') {
+  await flushPendingRecall();
+  unmountReader();
   state.selectedCategory = category;
   state.selectedTopic = topic;
   state.activeView = view;
@@ -1077,6 +1151,7 @@ async function selectTopic(category, topic, view = 'syllabus') {
 }
 
 async function selectLesson(category, topic, lessonNumber, { animate = true } = {}) {
+  await flushPendingRecall();
   const isSwitchingLesson =
     animate &&
     state.activeView === 'lesson' &&
@@ -1109,15 +1184,43 @@ async function selectLesson(category, topic, lessonNumber, { animate = true } = 
   saveLastVisited(category, topic, lessonNumber, 'lesson');
   updateHash();
   renderBookshelf();
+  renderedLesson = {
+    category,
+    topic,
+    number: lessonNumber,
+    markdown,
+    completed: Boolean(lesson.completed),
+  };
   renderLessonView(detail, lesson, markdown, { startRolled: isSwitchingLesson && !reducedMotionMedia.matches });
+
+  mountReader({
+    category,
+    topic,
+    lessonNumber,
+    reducedMotion: reducedMotionMedia.matches,
+    onPrevLesson: () => {
+      if (lessonNumber > 1) selectLesson(category, topic, lessonNumber - 1);
+    },
+    onNextLesson: () => {
+      if (detail.lessons.some((item) => item.number === lessonNumber + 1)) {
+        selectLesson(category, topic, lessonNumber + 1);
+      }
+    },
+    onToggleFocus: () => document.getElementById('btn-toggle-focus')?.click(),
+  });
 
   if (isSwitchingLesson) {
     animateScrollOpen();
     window.scrollTo({ top: 0, behavior: 'auto' });
+  } else {
+    restoreReadingPosition(category, topic, lessonNumber);
+    requestAnimationFrame(() => restoreReadingPosition(category, topic, lessonNumber));
   }
 }
 
 async function selectTopicFile(category, topic, filePath) {
+  await flushPendingRecall();
+  unmountReader();
   state.selectedCategory = category;
   state.selectedTopic = topic;
   state.activeView = 'file';
@@ -1136,10 +1239,29 @@ async function selectTopicFile(category, topic, filePath) {
 async function reloadCurrentTopic() {
   state.workspace = await api.getWorkspace();
   if (state.activeView === 'dashboard' || !state.selectedCategory || !state.selectedTopic) {
-    showDashboard({ collapseShelf: false });
+    await showDashboard({ collapseShelf: false });
     return;
   }
   if (state.activeView === 'lesson' && state.activeLessonNumber) {
+    const detail = await api.getTopic(state.selectedCategory, state.selectedTopic);
+    const lesson = detail.lessons.find((item) => item.number === state.activeLessonNumber);
+    let markdown = '';
+    if (lesson?.filePath && lesson.hasContent) {
+      const fileRes = await api.getTopicFile(state.selectedCategory, state.selectedTopic, lesson.filePath);
+      markdown = fileRes.content;
+    }
+    const unchanged =
+      renderedLesson &&
+      renderedLesson.category === state.selectedCategory &&
+      renderedLesson.topic === state.selectedTopic &&
+      renderedLesson.number === state.activeLessonNumber &&
+      renderedLesson.markdown === markdown &&
+      renderedLesson.completed === Boolean(lesson?.completed);
+    if (unchanged) {
+      state.topicDetail = detail;
+      renderBookshelf();
+      return;
+    }
     await selectLesson(state.selectedCategory, state.selectedTopic, state.activeLessonNumber, { animate: false });
   } else if (state.activeView === 'file' && state.activeFilePath) {
     await selectTopicFile(state.selectedCategory, state.selectedTopic, state.activeFilePath);
@@ -1198,6 +1320,9 @@ function bindEvents() {
   try {
     const savedLock = localStorage.getItem('codex-topbar-locked');
     if (savedLock === 'false') state.topbarLocked = false;
+    const savedSfx = localStorage.getItem('codex-sfx');
+    if (savedSfx === 'true') state.sfxEnabled = true;
+    if (savedSfx === 'false') state.sfxEnabled = false;
   } catch {
     // Ignore storage access errors
   }
@@ -1289,15 +1414,18 @@ function bindEvents() {
   });
 
   window.addEventListener('hashchange', async () => {
+    historyFromPop = true;
     const route = parseHash();
-    if (!route) {
-      if (state.activeView !== 'dashboard') showDashboard();
-      return;
-    }
     try {
+      if (!route) {
+        if (state.activeView !== 'dashboard') await showDashboard();
+        return;
+      }
       await refreshWorkspaceAndSelect(route.category, route.topic, route.view, route.lessonNumber || route.filePath);
     } catch {
-      showDashboard();
+      await showDashboard();
+    } finally {
+      historyFromPop = false;
     }
   });
 
@@ -1309,9 +1437,25 @@ function bindEvents() {
 
   els.sfxBtn.addEventListener('click', () => {
     state.sfxEnabled = !state.sfxEnabled;
+    try {
+      localStorage.setItem('codex-sfx', String(state.sfxEnabled));
+    } catch {
+      // Ignore storage access errors
+    }
     syncSfxUi();
     if (state.sfxEnabled) playSfx('confirm');
   });
+
+  document.getElementById('btn-open-add')?.addEventListener('click', () => {
+    playSfx('select');
+    openDialog('modal-mobile-create');
+  });
+
+  document.getElementById('lightbox-img')?.addEventListener('click', (event) => {
+    event.currentTarget.classList.toggle('is-zoomed');
+  });
+
+  bindReaderKeys();
 
   els.folderSearch.addEventListener('input', (e) => {
     state.searchQuery = e.target.value;
@@ -1421,11 +1565,13 @@ function bindEvents() {
 }
 
 async function init() {
+  initTypeScale();
   bindEvents();
   await loadSettings();
   state.workspace = await api.getWorkspace();
 
   const route = parseHash();
+  historyFromPop = true;
   if (route) {
     try {
       await refreshWorkspaceAndSelect(route.category, route.topic, route.view, route.lessonNumber || route.filePath);
@@ -1435,6 +1581,7 @@ async function init() {
   } else {
     showDashboard();
   }
+  historyFromPop = false;
 
   connectSSE();
 }

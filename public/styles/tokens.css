@@ -65,6 +65,7 @@
   --text-sm: 0.92rem;
   --text-base: 1.04rem;
   --text-reading: 1.09rem;
+  --reader-scale: 1;
   --text-display: clamp(1.45rem, 1.15rem + 1.1vw, 1.95rem);
 
   --space-1: 0.25rem;

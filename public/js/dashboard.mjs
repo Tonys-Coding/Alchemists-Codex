@@ -605,9 +605,6 @@ export function renderDashboard({ container, workspace, handlers }) {
             <button type="button" class="btn btn-brass" data-dash-open-syllabus="${escapeHtml(continueTarget.topic.category)}/${escapeHtml(continueTarget.topic.slug)}">
               ${pxIcon('books')} Open Syllabus
             </button>
-            <button type="button" class="btn btn-parchment" id="btn-hero-quick-quiz">
-              ${pxIcon('bolt')} Take Quick Quiz
-            </button>
           </div>
         </div>
 
@@ -1047,15 +1044,36 @@ export function renderDashboard({ container, workspace, handlers }) {
   container.innerHTML = `
     <div class="dashboard-shell">
       ${heroHtml}
-      ${analyticsHtml}
       ${realmsHtml}
+      ${analyticsHtml}
       ${arenaHtml}
       ${ledgerHtml}
       ${roadmapHtml}
     </div>
   `;
 
+  foldDashboardSections(container);
   bindDashboardEvents({ container, workspace, flashcards, handlers });
+}
+
+function foldDashboardSections(container) {
+  const folds = [
+    ['[aria-labelledby="dash-analytics-heading"]', 'Study telemetry'],
+    ['#dash-quiz-arena', 'Quiz and recall deck'],
+    ['[aria-labelledby="dash-ledger-heading"]', 'Upcoming scrolls and notes'],
+    ['.dash-roadmap-section', 'Mission roadmap'],
+  ];
+  for (const [selector, label] of folds) {
+    const section = container.querySelector(selector);
+    if (!section || section.parentElement?.classList.contains('dash-fold')) continue;
+    const details = document.createElement('details');
+    details.className = 'dash-fold';
+    const summary = document.createElement('summary');
+    summary.className = 'dash-fold-summary';
+    summary.textContent = label;
+    section.replaceWith(details);
+    details.append(summary, section);
+  }
 }
 
 function renderArenaSection(flashcards) {
@@ -1238,7 +1256,12 @@ function bindDashboardEvents({ container, workspace, flashcards, handlers }) {
     handlers.playSfx('select');
     dashUiState.arenaTab = 'quiz';
     rerender();
-    document.getElementById('dash-quiz-arena')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const arena = document.getElementById('dash-quiz-arena');
+    arena?.closest('details')?.setAttribute('open', '');
+    arena?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    });
   });
 
   container.querySelector('#btn-hero-new-tome')?.addEventListener('click', () => handlers.openNewTome('security'));

@@ -19,6 +19,10 @@
       if (savedScheme === 'light' || savedScheme === 'dark') {
         document.querySelector('meta[name="color-scheme"]').content = savedScheme;
       }
+      const savedScale = Number(localStorage.getItem('codex-type-scale'));
+      if (Number.isFinite(savedScale) && savedScale >= 0.9 && savedScale <= 1.5) {
+        document.documentElement.style.setProperty('--reader-scale', String(savedScale));
+      }
     } catch {
       // Ignore storage access errors
     }
@@ -27,9 +31,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles/tokens.css?v=2">
-  <link rel="stylesheet" href="./styles/layout.css?v=2">
-  <link rel="stylesheet" href="./styles/components.css?v=2">
+  <link rel="stylesheet" href="./styles/tokens.css?v=10">
+  <link rel="stylesheet" href="./styles/layout.css?v=10">
+  <link rel="stylesheet" href="./styles/components.css?v=10">
 </head>
 <body>
   <a href="#main-content" class="skip-link visually-hidden">Skip to grimoire workspace</a>
@@ -108,6 +112,10 @@
           <span>Generate</span>
         </button>
 
+        <button type="button" class="btn btn-brass" id="btn-open-add" hidden>
+          <span>Add</span>
+        </button>
+
         <button type="button" class="btn btn-wood" id="btn-open-new-topic">
           <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
             <rect x="7" y="2" width="2" height="12" fill="currentColor"/>
@@ -116,9 +124,9 @@
           <span>Tome</span>
         </button>
 
-        <button type="button" class="btn btn-wood btn-compact" id="btn-sfx-toggle" aria-pressed="true" title="Toggle 8-bit chiptune SFX">
+        <button type="button" class="btn btn-wood btn-compact btn-icon" id="btn-sfx-toggle" aria-pressed="false" aria-label="Toggle 8-bit chiptune SFX" title="Toggle 8-bit chiptune SFX">
           <span id="sfx-icon-slot" aria-hidden="true"></span>
-          <span id="sfx-label">SFX: ON</span>
+          <span id="sfx-label" class="visually-hidden">MUTE</span>
         </button>
 
         <button type="button" class="btn btn-icon" id="btn-lock-topbar" aria-pressed="true" aria-label="Lock or unlock topbar while scrolling" title="Topbar locked while scrolling">
@@ -163,6 +171,10 @@
         </button>
       </div>
     </header>
+
+    <div class="reading-progress" id="reading-progress" hidden role="progressbar" aria-label="Scroll reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="reading-progress-fill" id="reading-progress-fill"></div>
+    </div>
 
     <!-- Collapsible Oak Bookshelf of Organized Topic Folders -->
     <section class="bookshelf-section" id="bookshelf-section" aria-label="Organized topic bookshelf">
@@ -453,7 +465,7 @@
         </button>
       </header>
       <div class="lightbox-viewport">
-        <img id="lightbox-img" src="" alt="" class="lightbox-img">
+        <img id="lightbox-img" alt="" class="lightbox-img" hidden src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==">
       </div>
       <p class="field-hint">Pinch or scroll to inspect diagram details.</p>
     </div>
@@ -491,8 +503,28 @@
     </button>
   </nav>
 
+  <dialog id="modal-reader-keys" class="atelier-dialog" closedby="any" aria-labelledby="reader-keys-title">
+    <div class="dialog-form">
+      <header class="dialog-header">
+        <h2 id="reader-keys-title">Reader shortcuts</h2>
+        <button type="button" class="btn btn-icon-dark" data-close-dialog="modal-reader-keys" aria-label="Close shortcuts">
+          Close
+        </button>
+      </header>
+      <ul class="reader-keys-list">
+        <li><kbd>←</kbd> <kbd>→</kbd> Previous or next scroll</li>
+        <li><kbd>j</kbd> <kbd>k</kbd> Next or previous section</li>
+        <li><kbd>f</kbd> Focus mode</li>
+        <li><kbd>t</kbd> Jump to section list</li>
+        <li><kbd>+</kbd> <kbd>−</kbd> Enlarge or shrink text</li>
+        <li><kbd>0</kbd> Reset text size</li>
+        <li><kbd>?</kbd> This shortcut list</li>
+      </ul>
+    </div>
+  </dialog>
+
   <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="./js/app.mjs?v=2"></script>
+  <script type="module" src="./js/app.mjs?v=6"></script>
 </body>
 </html>

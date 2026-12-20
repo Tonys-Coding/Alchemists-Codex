@@ -242,6 +242,29 @@ const ICON_SVG = {
       <rect x="12" y="12" width="2" height="2" fill="currentColor"/>
     </svg>`,
 
+  magnifier: `
+    <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+      <rect x="4" y="1" width="5" height="2" fill="currentColor"/>
+      <rect x="2" y="3" width="2" height="5" fill="currentColor"/>
+      <rect x="9" y="3" width="2" height="5" fill="currentColor"/>
+      <rect x="4" y="8" width="5" height="2" fill="currentColor"/>
+      <rect x="6" y="4" width="1" height="3" fill="currentColor"/>
+      <rect x="5" y="5" width="3" height="1" fill="currentColor"/>
+      <rect x="10" y="10" width="2" height="2" fill="currentColor"/>
+      <rect x="12" y="12" width="2" height="2" fill="currentColor"/>
+    </svg>`,
+
+  'type-minus': `
+    <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+      <rect x="3" y="7" width="10" height="2" fill="currentColor"/>
+    </svg>`,
+
+  'type-plus': `
+    <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+      <rect x="3" y="7" width="10" height="2" fill="currentColor"/>
+      <rect x="7" y="3" width="2" height="10" fill="currentColor"/>
+    </svg>`,
+
   castle: `
     <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
       <rect x="1" y="2" width="3" height="2" fill="currentColor"/>

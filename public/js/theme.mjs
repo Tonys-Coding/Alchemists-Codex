@@ -66,9 +66,15 @@ export function initThemeControls({ quickButton, radioGroupName, systemLabelEl }
     quickButton.addEventListener('click', () => {
       const target = getRenderedScheme() === 'dark' ? 'light' : 'dark';
       const systemScheme = darkMedia.matches ? 'dark' : 'light';
-      // Revert to system default when target matches OS preference
-      writeStoredScheme(target === systemScheme ? null : target);
-      syncUI();
+      const apply = () => {
+        writeStoredScheme(target === systemScheme ? null : target);
+        syncUI();
+      };
+      if (document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.startViewTransition(apply);
+      } else {
+        apply();
+      }
     });
   }
 
