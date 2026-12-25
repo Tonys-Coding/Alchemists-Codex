@@ -1,5 +1,5 @@
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { getCompletedLabs } from './sandboxes.mjs?v=7';
+import { getCompletedLabs } from './sandboxes.mjs?v=8';
 
 const STORAGE_KEYS = {
   lastVisited: 'codex-last-visited',
@@ -692,6 +692,7 @@ const dashUiState = {
   cardFlipped: false,
   roadmapFilter: 'all', // 'all' | 'next-up' | 'planned' | 'exploratory'
   selectedHeatDay: null,
+  openFolds: new Set(), // labels of the folds the learner has open
 };
 
 export function renderDashboard({ container, workspace, handlers }) {
@@ -1225,6 +1226,12 @@ function foldDashboardSections(container) {
     const summary = document.createElement('summary');
     summary.className = 'dash-fold-summary';
     summary.textContent = label;
+    // Every re-render builds new folds, so carry over which ones were open.
+    details.open = dashUiState.openFolds.has(label);
+    details.addEventListener('toggle', () => {
+      if (details.open) dashUiState.openFolds.add(label);
+      else dashUiState.openFolds.delete(label);
+    });
     section.replaceWith(details);
     details.append(summary, section);
   }
@@ -1517,6 +1524,7 @@ function bindDashboardEvents({ container, workspace, flashcards, handlers }) {
         handlers.playSfx('select');
       }
       rerender();
+      container.querySelector('#btn-quiz-next')?.focus({ preventScroll: true });
     });
   }
 
@@ -1529,6 +1537,7 @@ function bindDashboardEvents({ container, workspace, flashcards, handlers }) {
       dashUiState.quizFinished = true;
     }
     rerender();
+    container.querySelector('[data-quiz-option], #btn-quiz-restart')?.focus({ preventScroll: true });
   });
 
   container.querySelector('#btn-quiz-restart')?.addEventListener('click', () => {

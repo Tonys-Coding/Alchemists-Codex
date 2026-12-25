@@ -1,5 +1,5 @@
 import { pxIcon, pxStatusIcon } from './pixel-icons.mjs';
-import { AI_SANDBOX_REGISTRY } from './ai-sandboxes.mjs?v=7';
+import { AI_SANDBOX_REGISTRY } from './ai-sandboxes.mjs?v=8';
 
 const LABS_STORAGE_KEY = 'codex-labs-done';
 const textEncoder = new TextEncoder();

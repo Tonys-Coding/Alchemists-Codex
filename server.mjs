@@ -139,11 +139,12 @@ export function createAppServer({ rootDir = __dirname, topicsDir, publicDir } = 
   }
 
   const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-    const pathname = decodeURIComponent(url.pathname);
-    const method = req.method || 'GET';
-
     try {
+      // Inside the try: a malformed URL must fail this request, not the whole process.
+      const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+      const pathname = decodeURIComponent(url.pathname);
+      const method = req.method || 'GET';
+
       if (method === 'GET' && pathname === '/api/events') {
         res.writeHead(200, {
           'Content-Type': 'text/event-stream; charset=utf-8',
@@ -172,7 +173,7 @@ export function createAppServer({ rootDir = __dirname, topicsDir, publicDir } = 
           category: body.category || 'cs-fundamentals',
           topic: body.topic || body.title,
           title: body.title || body.topic,
-          familiarity: body.familiarity || 'new',
+          familiarity: body.familiarity || '',
           scopeNote: body.scopeNote || '',
         });
         broadcastWorkspaceChange('topic-created');

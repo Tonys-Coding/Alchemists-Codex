@@ -1,8 +1,8 @@
 import { api } from './api.mjs';
-import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=8';
-import { extractLessonOutline, renderMarkdown } from './markdown.mjs';
+import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=9';
+import { extractLessonOutline, renderMarkdown } from './markdown.mjs?v=9';
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { mountSandboxes } from './sandboxes.mjs?v=7';
+import { mountSandboxes } from './sandboxes.mjs?v=8';
 import { initThemeControls } from './theme.mjs';
 import {
   animateCount,
@@ -77,11 +77,76 @@ const reducedMotionMedia = window.matchMedia('(prefers-reduced-motion: reduce)')
 let historyFromPop = false;
 let flushRecall = null;
 let renderedLesson = null;
+let renderedFileSignature = null;
 
 async function flushPendingRecall() {
   const fn = flushRecall;
   flushRecall = null;
   if (fn) await fn();
+}
+
+/**
+ * Save a notes field as the learner types, and flush it before the view changes.
+ * Returns the save function for an explicit save button.
+ */
+function bindNoteAutosave({ input, status, save, retryHint, failedToast, savedToast, clearedToast }) {
+  if (!input) return async () => {};
+  let timer = null;
+  let lastSaved = input.value;
+  let awarded = Boolean(lastSaved.trim());
+  let queue = Promise.resolve();
+
+  const setStatus = (text) => {
+    if (status) status.textContent = text;
+  };
+  const showSavedState = () => {
+    setStatus(input.value === lastSaved && lastSaved.trim() ? 'Saved' : 'Unsaved');
+  };
+
+  const persist = async (announce) => {
+    clearTimeout(timer);
+    const text = input.value;
+    if (!announce && text === lastSaved) {
+      showSavedState();
+      return;
+    }
+    setStatus('Saving…');
+    try {
+      await save(text);
+      lastSaved = text;
+      if (text.trim() && !awarded) {
+        recordStudyActivity('note');
+        awarded = true;
+      }
+      showSavedState();
+      if (announce) {
+        playSfx('confirm');
+        showToast(text.trim() ? savedToast : clearedToast);
+      }
+    } catch (err) {
+      setStatus(retryHint);
+      if (announce) showToast(err.message || failedToast);
+    }
+  };
+
+  // One save at a time, so an older save can never land on top of a newer one.
+  const queueSave = ({ announce = false } = {}) => {
+    queue = queue.then(() => persist(announce));
+    return queue;
+  };
+
+  input.addEventListener('input', () => {
+    setStatus('Unsaved');
+    clearTimeout(timer);
+    timer = setTimeout(queueSave, 700);
+  });
+  flushRecall = () => queueSave();
+  return queueSave;
+}
+
+/** Start a newly opened view at its top. Back and forward keep the browser's own scroll position. */
+function scrollToTopOfNewView(isNewView) {
+  if (isNewView && !historyFromPop) window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
 let audioCtx = null;
@@ -856,57 +921,16 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
   renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml, subLabel: `Scroll ${lesson.number}` });
   bindTypeScaleControls();
 
-  const recallInput = document.getElementById('recall-answer-input');
-  const recallStatus = document.getElementById('recall-save-status');
-  let recallTimer = null;
-  let recallAwarded = Boolean(savedAnswer.trim());
-
-  let lastSavedAnswer = savedAnswer;
-  let recallDirty = false;
-
-  const persistRecall = async ({ announce = false } = {}) => {
-    const answer = recallInput?.value || '';
-    if (!announce && answer === lastSavedAnswer) {
-      recallDirty = false;
-      if (recallStatus) recallStatus.textContent = answer.trim() ? 'Saved' : 'Unsaved';
-      return;
-    }
-    if (recallStatus) recallStatus.textContent = 'Saving…';
-    try {
-      await api.saveNote(detail.category, detail.slug, { lessonNumber: lesson.number, answer });
-      lastSavedAnswer = answer;
-      recallDirty = false;
-      if (answer.trim() && !recallAwarded) {
-        recordStudyActivity('note');
-        recallAwarded = true;
-      }
-      if (recallStatus) recallStatus.textContent = answer.trim() ? 'Saved' : 'Unsaved';
-      if (announce) {
-        playSfx('confirm');
-        showToast(answer.trim() ? 'Recall note inscribed (+25 XP)' : 'Recall note cleared');
-      }
-    } catch (err) {
-      if (recallStatus) recallStatus.textContent = 'Could not save — try Inscribe again';
-      if (announce) showToast(err.message || 'Could not save recall note');
-    }
-  };
-
-  recallInput?.addEventListener('input', () => {
-    recallDirty = true;
-    if (recallStatus) recallStatus.textContent = 'Unsaved';
-    clearTimeout(recallTimer);
-    recallTimer = setTimeout(() => persistRecall(), 700);
+  const saveRecall = bindNoteAutosave({
+    input: document.getElementById('recall-answer-input'),
+    status: document.getElementById('recall-save-status'),
+    save: (answer) => api.saveNote(detail.category, detail.slug, { lessonNumber: lesson.number, answer }),
+    retryHint: 'Could not save — try Inscribe again',
+    failedToast: 'Could not save recall note',
+    savedToast: 'Recall note inscribed (+25 XP)',
+    clearedToast: 'Recall note cleared',
   });
-
-  flushRecall = async () => {
-    clearTimeout(recallTimer);
-    if (recallDirty) await persistRecall();
-  };
-
-  document.getElementById('btn-save-recall')?.addEventListener('click', async () => {
-    clearTimeout(recallTimer);
-    await persistRecall({ announce: true });
-  });
+  document.getElementById('btn-save-recall')?.addEventListener('click', () => saveRecall({ announce: true }));
 
   document.getElementById('btn-toggle-lesson-done')?.addEventListener('click', async () => {
     const nextDone = !lesson.completed;
@@ -1044,6 +1068,7 @@ function renderFileView(detail, filePath, content) {
         <div class="riddle-actions">
           <button type="button" class="btn btn-crimson" id="btn-save-selftest">${pxIcon('quill')} Save Self-Test</button>
         </div>
+        <p class="recall-save-status" id="selftest-save-status" aria-live="polite">${detail.notes?.selfTest?.trim() ? 'Saved' : 'Unsaved'}</p>
       </section>
     `
       : `
@@ -1063,13 +1088,25 @@ function renderFileView(detail, filePath, content) {
     btn.addEventListener('click', () => selectTopicFile(detail.category, detail.slug, btn.dataset.switchFile));
   }
 
-  document.getElementById('btn-save-selftest')?.addEventListener('click', async () => {
-    const selfTestNote = document.getElementById('selftest-answer-input').value;
-    await api.saveNote(detail.category, detail.slug, { selfTestNote });
-    if (selfTestNote.trim()) recordStudyActivity('note');
-    playSfx('confirm');
-    showToast('Self-test saved (+25 XP)');
+  renderedFileSignature = fileViewSignature(detail, filePath, content);
+
+  const selfTestInput = document.getElementById('selftest-answer-input');
+  if (!selfTestInput) return;
+  const saveSelfTest = bindNoteAutosave({
+    input: selfTestInput,
+    status: document.getElementById('selftest-save-status'),
+    save: (selfTestNote) => api.saveNote(detail.category, detail.slug, { selfTestNote }),
+    retryHint: 'Could not save — try Save Self-Test again',
+    failedToast: 'Could not save self-test',
+    savedToast: 'Self-test saved (+25 XP)',
+    clearedToast: 'Self-test cleared',
   });
+  document.getElementById('btn-save-selftest')?.addEventListener('click', () => saveSelfTest({ announce: true }));
+}
+
+/** Everything a file view shows except the learner's own notes, which are already in its text field. */
+function fileViewSignature(detail, filePath, content) {
+  return JSON.stringify([filePath, content, { ...detail, notes: null }]);
 }
 
 function openNewTomeModal(category = 'system-design', { title = '', scopeNote = '', familiarity = 'new' } = {}) {
@@ -1097,6 +1134,7 @@ function openGenerateModal(category = 'databases', { title = '', scopeHint = '' 
 async function showDashboard({ collapseShelf = true } = {}) {
   await flushPendingRecall();
   unmountReader();
+  const isNewView = state.activeView !== 'dashboard';
   state.activeView = 'dashboard';
   state.selectedCategory = null;
   state.selectedTopic = null;
@@ -1121,6 +1159,7 @@ async function showDashboard({ collapseShelf = true } = {}) {
       openIngest: () => openIngestForTopic(),
     },
   });
+  scrollToTopOfNewView(isNewView);
 }
 
 async function selectTopicSmart(category, topic) {
@@ -1136,6 +1175,7 @@ async function selectTopicSmart(category, topic) {
 async function selectTopic(category, topic, view = 'syllabus') {
   await flushPendingRecall();
   unmountReader();
+  const isNewView = state.activeView !== view || state.selectedCategory !== category || state.selectedTopic !== topic;
   state.selectedCategory = category;
   state.selectedTopic = topic;
   state.activeView = view;
@@ -1148,14 +1188,17 @@ async function selectTopic(category, topic, view = 'syllabus') {
   updateHash();
   renderBookshelf();
   renderSyllabusView(detail);
+  scrollToTopOfNewView(isNewView);
 }
 
 async function selectLesson(category, topic, lessonNumber, { animate = true } = {}) {
   await flushPendingRecall();
-  const isSwitchingLesson =
-    animate &&
+  const isSameLesson =
     state.activeView === 'lesson' &&
-    (state.activeLessonNumber !== lessonNumber || state.selectedTopic !== topic || state.selectedCategory !== category);
+    state.activeLessonNumber === lessonNumber &&
+    state.selectedTopic === topic &&
+    state.selectedCategory === category;
+  const isSwitchingLesson = animate && state.activeView === 'lesson' && !isSameLesson;
 
   if (isSwitchingLesson) {
     await animateScrollClose();
@@ -1213,7 +1256,8 @@ async function selectLesson(category, topic, lessonNumber, { animate = true } = 
     animateScrollOpen();
     window.scrollTo({ top: 0, behavior: 'auto' });
   } else {
-    restoreReadingPosition(category, topic, lessonNumber);
+    const restored = restoreReadingPosition(category, topic, lessonNumber);
+    if (!restored && !isSameLesson) window.scrollTo({ top: 0, behavior: 'auto' });
     requestAnimationFrame(() => restoreReadingPosition(category, topic, lessonNumber));
   }
 }
@@ -1221,6 +1265,11 @@ async function selectLesson(category, topic, lessonNumber, { animate = true } = 
 async function selectTopicFile(category, topic, filePath) {
   await flushPendingRecall();
   unmountReader();
+  const isNewView =
+    state.activeView !== 'file' ||
+    state.activeFilePath !== filePath ||
+    state.selectedCategory !== category ||
+    state.selectedTopic !== topic;
   state.selectedCategory = category;
   state.selectedTopic = topic;
   state.activeView = 'file';
@@ -1234,6 +1283,7 @@ async function selectTopicFile(category, topic, filePath) {
   updateHash();
   renderBookshelf();
   renderFileView(detail, filePath, fileRes.content);
+  scrollToTopOfNewView(isNewView);
 }
 
 async function reloadCurrentTopic() {
@@ -1264,6 +1314,13 @@ async function reloadCurrentTopic() {
     }
     await selectLesson(state.selectedCategory, state.selectedTopic, state.activeLessonNumber, { animate: false });
   } else if (state.activeView === 'file' && state.activeFilePath) {
+    const detail = await api.getTopic(state.selectedCategory, state.selectedTopic);
+    const { content } = await api.getTopicFile(state.selectedCategory, state.selectedTopic, state.activeFilePath);
+    if (fileViewSignature(detail, state.activeFilePath, content) === renderedFileSignature) {
+      state.topicDetail = detail;
+      renderBookshelf();
+      return;
+    }
     await selectTopicFile(state.selectedCategory, state.selectedTopic, state.activeFilePath);
   } else {
     await selectTopic(state.selectedCategory, state.selectedTopic, 'syllabus');
