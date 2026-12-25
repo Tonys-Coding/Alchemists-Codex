@@ -83,3 +83,8 @@ function attend(query, keys, values) {
 
 1. In one sentence each, what are a query, a key, and a value doing during attention?
 2. Why does a transformer need position information in addition to token embeddings?
+
+## Model Answer
+
+1. The **query** is what the current token is looking for. The **key** is what each token offers as a match. The **value** is the information a token passes along when it is matched.
+2. An embedding says which token it is, not where it sits. Without position information, `dog bites man` and `man bites dog` would look like the same set of tokens.

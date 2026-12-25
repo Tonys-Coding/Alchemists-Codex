@@ -1,3 +1,5 @@
+import { isReview } from './review.mjs?v=1';
+
 const STATIC_OVERLAY_KEY = 'codex-static-overlay-v1';
 
 let mode = null; // 'live' | 'static'
@@ -93,6 +95,7 @@ function applyOverlayToTopicDetail(rawDetail, overlay) {
   if (noteOverrides) {
     detail.notes = {
       lessons: { ...(detail.notes?.lessons || {}), ...(noteOverrides.lessons || {}) },
+      reviews: { ...(detail.notes?.reviews || {}), ...(noteOverrides.reviews || {}) },
       selfTest: noteOverrides.selfTest !== undefined ? noteOverrides.selfTest : detail.notes?.selfTest || '',
       selfTestUpdatedAt: noteOverrides.selfTestUpdatedAt || detail.notes?.selfTestUpdatedAt,
     };
@@ -103,7 +106,14 @@ function applyOverlayToTopicDetail(rawDetail, overlay) {
     const ov = statusOverrides[String(l.number)];
     const isDone = typeof ov === 'boolean' ? ov : Boolean(l.completed);
     if (isDone) completed += 1;
-    return { ...l, completed: isDone, status: isDone ? '✅' : '⬜' };
+    const review = detail.notes?.reviews?.[l.number];
+    return {
+      ...l,
+      completed: isDone,
+      status: isDone ? '✅' : '⬜',
+      review: isReview(review) ? review : null,
+      savedAnswer: detail.notes?.lessons?.[l.number]?.answer || '',
+    };
   });
 
   const total = detail.lessons.length;
@@ -359,8 +369,17 @@ export const api = {
       overlay.notes[key].selfTest = payload.selfTestNote;
       overlay.notes[key].selfTestUpdatedAt = now;
     }
+    if (payload.reviews) {
+      overlay.notes[key].reviews = { ...overlay.notes[key].reviews, ...payload.reviews };
+    }
     writeOverlay(overlay);
     return overlay.notes[key];
+  },
+
+  saveReview: async (category, topic, lessonNumber, review) => {
+    const notes = await api.saveNote(category, topic, { reviews: { [lessonNumber]: review } });
+    // A server still running from before reviews existed accepts this request but doesn't store it.
+    if (!notes.reviews?.[lessonNumber]) throw new Error('Restart the Codex server to save reviews.');
   },
 
   generate: async (payload) => {

@@ -79,3 +79,8 @@ The reserved space matters. If the prompt already fills the entire window, the m
 
 1. Why do modern models split text into subword tokens instead of whole words or single characters?
 2. Name three kinds of text that compete for space in the same context window during a chat.
+
+## Model Answer
+
+1. With whole words, the vocabulary would be enormous, and new names or typos would be unknown. With single characters, sequences would get very long and waste the model's budget on spelling. **Subwords** sit in between: common words stay whole, and rare words are built from smaller pieces.
+2. Any three of these: system instructions, earlier turns of the conversation, retrieved documents, tool results, your new question, and the reply being written.

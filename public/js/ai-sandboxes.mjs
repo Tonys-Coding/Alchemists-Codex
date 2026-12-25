@@ -2,7 +2,7 @@ import { pxIcon } from './pixel-icons.mjs';
 
 const LABS_STORAGE_KEY = 'codex-labs-done';
 
-function escapeHtml(text) {
+export function escapeHtml(text) {
   return String(text || '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -19,7 +19,7 @@ function getCompletedLabs() {
   }
 }
 
-function finishExperiment(card, labId, hooks) {
+export function finishExperiment(card, labId, hooks) {
   const set = getCompletedLabs();
   const isNew = !set.has(labId);
   if (isNew) {
@@ -38,7 +38,7 @@ function finishExperiment(card, labId, hooks) {
   const badge = card.querySelector('.sandbox-status-badge');
   if (badge) {
     badge.classList.add('is-done');
-    badge.innerHTML = `${pxIcon('check')} LAB VERIFIED`;
+    badge.innerHTML = `${pxIcon('seal-done')} LAB VERIFIED`;
   }
 }
 

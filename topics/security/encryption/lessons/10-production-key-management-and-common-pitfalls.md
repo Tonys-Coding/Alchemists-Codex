@@ -140,3 +140,8 @@ Your team discovers that an old CI log accidentally printed `APP_MASTER_KEY_V1` 
 
 1. If the app was built with **versioned Envelope Encryption** (`kekVersion` + per-record `encryptedDek`), what exact sequence of steps lets you rotate away from `V1` with **zero downtime**?
 2. What two things would make that incident far worse if the team had skipped `kekVersion` or used `Math.random()` for nonces?
+
+## Model Answer
+
+1. Add `V2` and make it the active key for all new writes, while keeping `V1` available for reads. Each read uses the record's `kekVersion` to pick the right key, so nothing goes offline. In the background, unwrap each `encryptedDek` with `V1`, wrap it again with `V2`, and update `kekVersion`. Once no record uses `V1`, destroy it. Because `V1` leaked, anyone who already copied the table could still open those DEKs, so replace the OAuth tokens as well.
+2. Without `kekVersion`, you can't tell which key a record needs, so rotating means re-encrypting everything at once or breaking old records. With `Math.random()`, nonces are predictable and more likely to repeat, and reusing a nonce under the same key exposes data and lets attackers forge authentication tags.

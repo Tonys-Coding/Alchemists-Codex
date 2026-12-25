@@ -111,3 +111,8 @@ Suppose an attacker compromises your laptop **after** you've sent 50 messages us
 
 1. Can the attacker decrypt **Message #1 through #50** that they recorded off the Wi-Fi earlier? Why or why not?
 2. What about **Message #51** if you only use the symmetric ratchet *without* mixing in a new Diffie-Hellman key pair?
+
+## Model Answer
+
+1. **No.** Each message had its own key, which was wiped after use, and the chain key was overwritten at every step. The step is a one-way function, so the current `chainKey` can't be run backward to recover the earlier keys. That is **forward secrecy**.
+2. **Yes.** The current `chainKey` is exactly what produces the key for Message #51 and every message after it, so the attacker can step the ratchet forward too. Mixing in a new Diffie-Hellman key pair adds a secret the attacker doesn't have, which locks them out again. That is **post-compromise security**.

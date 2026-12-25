@@ -81,3 +81,8 @@ A real eval is larger and more careful, but every case still needs a gold expect
 
 1. What makes an output a hallucination rather than merely a poorly worded answer?
 2. Why should a team rerun old failure cases after a prompt change?
+
+## Model Answer
+
+1. A **hallucination** isn't supported by the prompt, the retrieved evidence, or a tool result. The problem is the missing support, not the writing. A clumsy sentence can be fully supported, and a polished one can be invented.
+2. A change that fixes today's complaint can quietly break something that used to work. Rerunning a **regression set** of past failures catches that before users do.

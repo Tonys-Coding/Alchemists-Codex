@@ -1,0 +1,9 @@
+{
+  "title": "How Databases Work",
+  "category": "databases",
+  "categoryLabel": "Databases",
+  "familiarity": "new",
+  "scopeNote": "13-lesson beginner-to-production arc (🟢 New): the ideas every database shares, how the main families differ, and how to choose between them, with examples from PostgreSQL, MySQL, SQLite, MongoDB, Redis, and Cassandra.",
+  "createdAt": "2026-12-25T18:47:00.000Z",
+  "updatedAt": "2026-12-25T18:47:00.000Z"
+}

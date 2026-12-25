@@ -93,3 +93,8 @@ async function supportAnswer({ user, question }) {
 
 1. Walk through the support feature from the user question to the streamed answer, naming where retrieval, tools, and checks happen.
 2. Which failure should stop the answer even if the model’s draft sounds fluent?
+
+## Model Answer
+
+1. Receive the question and the signed-in user, and reject empty or oversized input. **Retrieve** the policy passages that user is allowed to see. If the question needs live data, the application runs a **tool** such as `lookup_order`. **Generate** an answer from the question, the passages, and the tool result. **Check** it for citations, injection markers, and leaked secrets. Then stream the safe answer and log the trace for evals.
+2. A failed **guardrail check**, such as a missing citation, an injection marker, or a leaked secret. The feature should return a safe refusal instead of the draft.

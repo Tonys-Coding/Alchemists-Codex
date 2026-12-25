@@ -68,3 +68,8 @@ The encoder and the chat model are separate stages. If encoding fails, the chat 
 
 1. How does an image become something a language model can condition on?
 2. Why might a scanned PDF need OCR or page images before a RAG pipeline can use it?
+
+## Model Answer
+
+1. A **vision encoder** splits the image into patches and turns each patch into a vector in the same kind of space as text tokens. The model can then attend to those patches as it does to words. They also use up part of the context window.
+2. A scanned page is a picture, so it contains no text to extract. Chunking and embedding would find nothing to index. **OCR** turns the picture into text, or the page images can go to a model that accepts images.

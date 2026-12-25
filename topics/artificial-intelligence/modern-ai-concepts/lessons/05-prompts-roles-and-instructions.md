@@ -81,3 +81,8 @@ The system message sets the rule. The user message carries both the evidence and
 
 1. What is the usual job of a system message, and how is that different from a user message?
 2. Why can a perfect instruction still fail if the needed fact is not in the context?
+
+## Model Answer
+
+1. A **system message** holds the standing rules: the assistant's job, tone, and limits. A **user message** holds what the person wants right now, sometimes with the evidence to use. The model reads both as text, so the system message steers strongly but isn't locked code.
+2. An instruction changes which replies are likely. It can't supply a fact that isn't there. "Cite the policy" does nothing if the policy was never included, so the model may guess. Put the evidence in the context, and say what to do when it is missing.

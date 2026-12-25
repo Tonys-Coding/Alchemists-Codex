@@ -23,9 +23,10 @@ Never display local filesystem folder paths or internal filenames (such as `topi
 
 Opening the app lands in the **Guild Hall Dashboard**, which brings together:
 - **Continue Where You Left Off**: Resumes your last-opened or next unsealed scroll alongside your Guild Rank (`Apprentice` → `Grand Alchemist`), XP tally, and study streak.
+- **Due Today**: Scrolls that are ready for review. Answer from memory, reveal the model answer, and rate yourself: *Missed it* brings the scroll back tomorrow, *Shaky* repeats the current gap, and *Got it* moves it along 1 → 3 → 7 → 21 → 60 days. Sealing a scroll books its first review for the next day, and missing a quiz question about a studied scroll brings it back tomorrow.
 - **Study Telemetry & Mastery Analytics**: Custom SVG radial mastery ring, difficulty tier breakdown (`Foundational` / `Intermediate` / `Advanced`), and an interactive 14-day study cadence heatmap.
 - **Major Topics (Realms) & Courses**: Filter active courses synced from `topics/` or spin up curated starter blueprints across Security, System Design, Databases, Concurrency & OS, Algorithms, and Frontend Architecture.
-- **Interactive Quiz & Spaced Recall Arena**: Playable multiple-choice Knowledge Blitz with instant explanations + a Spaced Recall Flashcard Deck built dynamically from your scrolls and `notes.json`.
+- **Interactive Quiz & Spaced Recall Arena**: Playable multiple-choice Knowledge Blitz with instant explanations + a deck of every scroll's recall question, model answer, and your own note. Ratings here count toward the same review schedule.
 - **Upcoming Scrolls & Recent Recall Notes**: Live unsealed queue paired with your recent inscribed Active Recall answers.
 - **Future Work & Codex Mission Roadmap**: Filterable upcoming milestones with persistent priority pinning.
 
@@ -61,7 +62,7 @@ topics/
         cheatsheet.md             # Step 7 5-minute cheat-sheet
         self-test.md              # Step 7 synthesis questions
       references/                 # Step 8 durable reference files
-      notes.json                  # Saved Active Recall & self-test answers
+      notes.json                  # Saved Active Recall & self-test answers, review schedule
 ```
 
 ## Filing AI Outputs into Folders
@@ -87,4 +88,10 @@ prompt: Encrypt a real payload with WebCrypto AES-256-GCM, then flip 1 ciphertex
 ```
 ```
 
-All 10 Encryption scrolls ship with live WebCrypto & math sandboxes (`crypto-three-pillars` through `crypto-envelope-kms`), awarding `+15 XP` and updating the Guild Hall Dashboard's `Labs Verified` counter and 14-day heatmap when tested.
+Every written course ships with a lab in every scroll:
+
+- **Encryption (10 labs):** live WebCrypto and math, `crypto-three-pillars` through `crypto-envelope-kms`, in `public/js/sandboxes.mjs`.
+- **Modern AI (15 labs):** small teaching models, in `public/js/ai-sandboxes.mjs`.
+- **How Databases Work (13 labs):** `db-file-vs-database` through `db-choose`. The simulations are in `public/js/database-engine.mjs`, with no page code, so the tests can check each one against what its lesson teaches. The screens are in `public/js/database-sandboxes.mjs`.
+
+Finishing a lab awards `+15 XP` and updates the Guild Hall Dashboard's `Labs Verified` counter and 14-day heatmap.

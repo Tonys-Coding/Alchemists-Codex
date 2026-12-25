@@ -93,3 +93,8 @@ The fallback should still obey the same grounding and safety rules. A cheaper mo
 
 1. Which stages of an AI request can add latency besides token generation?
 2. When should a product fall back to a smaller model, and what rules must the fallback still obey?
+
+## Model Answer
+
+1. **Retrieval**, **tool calls**, the wait before the model starts generating, and any **output checks** before the answer is shown.
+2. When the stronger model times out or fails. The fallback must follow the same **grounding and safety rules**, including citation checks, permissions, and refusing when evidence is missing. If it can't, show a safe apology instead.

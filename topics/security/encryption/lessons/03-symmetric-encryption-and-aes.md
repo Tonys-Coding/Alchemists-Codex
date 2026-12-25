@@ -104,3 +104,8 @@ console.log('CBC Block B:', cbcB); // Completely different across all 32 hex cha
 
 1. Why do modern web servers switch to **symmetric encryption** (like AES-256 or ChaCha20) for streaming video or sending large JSON API responses instead of using slow math?
 2. If you encrypt a 16-byte message with AES-256 and then change **only the very last letter** of the message, what happens to the 16-byte output block—and what is the cryptographic name for that property?
+
+## Model Answer
+
+1. Symmetric encryption is far faster. AES runs directly in CPU hardware at gigabytes per second and handles data of any length. The slow public-key math is only used at the start, to agree on the shared key.
+2. The whole block changes: about half of its 128 output bits flip, and the result looks unrelated to the first one. This is the **avalanche effect**, and it comes from **diffusion**, which spreads every input bit across the entire block.

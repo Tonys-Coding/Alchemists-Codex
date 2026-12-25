@@ -84,3 +84,8 @@ The permission check belongs in `lookupOrder`, using the signed-in user. The mod
 
 1. Who executes a tool, the model or the application, and why does that split matter?
 2. What should the application check before it runs `lookup_order` with arguments the model produced?
+
+## Model Answer
+
+1. The **application** executes it. The model only predicts a structured request. The split matters because the application can check permissions, reject bad arguments, and log what happened. The model's request is input, not approval.
+2. It should check that the arguments have the right shape, that the order exists, and that it belongs to the **signed-in user**. Well-formed JSON can still contain an invented order ID or someone else's.

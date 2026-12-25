@@ -111,3 +111,8 @@ Look closely at `(msg1 ^ pad) ^ (msg2 ^ pad)`: because `pad ^ pad === 0`, the se
 Suppose a startup invents a custom byte-shuffling algorithm for their mobile game's saved-data files, hardcodes the algorithm in the app, and argues: *"Nobody knows how our custom scrambler works, so it's safer than AES."*
 
 Using **Kerckhoffs's Principle** and what you learned about **frequency analysis / key rotation**, give two concrete reasons why this approach is weaker than using a public standard like AES.
+
+## Model Answer
+
+1. **The algorithm won't stay secret, and there is no key to fall back on.** It ships inside the app, so anyone can decompile it. Kerckhoffs's Principle says a system must stay secure when everything except the key is public. A leaked AES key can be rotated in seconds, but replacing a broken algorithm means updating every installed copy of the game.
+2. **Shuffling bytes leaves patterns behind.** Moving bytes around doesn't change how often each one appears, so an attacker can study those frequencies the way they would break a substitution cipher. AES is built to destroy such patterns, and experts have attacked it in public for decades. Nobody outside the startup has tested the scrambler.

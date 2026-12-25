@@ -112,3 +112,8 @@ export function decryptField(packedBase64: string, key: Buffer, userId: string):
 Suppose you are storing encrypted credit-card tokens in PostgreSQL using `encryptField` above:
 1. Why is it safe to store the `nonce` in plaintext right next to the `ciphertext` in the same database column?
 2. What breaks if a developer "optimizes" `encryptField` by hardcoding `const nonce = Buffer.alloc(12, 0)` instead of calling `crypto.randomBytes(12)`?
+
+## Model Answer
+
+1. A nonce has to be **unique**, not secret. Knowing it doesn't help an attacker who lacks the key, and `decryptField` needs the same nonce to decrypt, so storing it beside the ciphertext is normal.
+2. Every record would then use the same key and nonce, so every record gets the same **keystream**. XOR two ciphertexts and the keystream cancels out, which exposes how the two plaintexts relate. That is the two-time pad from Lesson 2. In GCM, nonce reuse also lets an attacker **forge authentication tags**, so you lose tamper detection as well as secrecy.

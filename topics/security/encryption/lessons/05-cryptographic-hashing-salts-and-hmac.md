@@ -107,3 +107,9 @@ Your team is building a file-sharing app and needs two features:
 2. Storing user account passwords in PostgreSQL.
 
 Which hashing algorithm belongs in **(1)** and which belongs in **(2)**—and what breaks if you swap them?
+
+## Model Answer
+
+1. Deduplication: **SHA-256**. It is fast, and the same file always gives the same digest, so matching digests mean matching videos.
+2. Passwords: **Argon2id**, **scrypt**, or **bcrypt**, with a unique salt per user. They are slow on purpose, which makes guessing expensive.
+3. If you swap them, both features break. With SHA-256 on passwords, a GPU can try billions of guesses per second, and without salts, users with the same password share the same hash. With a salted password hasher on videos, each upload gets a different hash, so duplicates never match, and every check wastes CPU and memory.

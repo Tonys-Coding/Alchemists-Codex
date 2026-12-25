@@ -74,3 +74,8 @@ async function runAgent(goal, { maxSteps = 6 } = {}) {
 
 1. What four stages repeat in a simple agent loop?
 2. Why does an agent need a step budget even if each individual tool call is allowed?
+
+## Model Answer
+
+1. **Observe** the goal and current state, **choose** the next action, **act** by having the application run it, and **record** the result for the next step.
+2. Every call can be allowed and the loop can still go nowhere, repeating lookups while time and cost add up. A **step budget** guarantees that it ends, either with an answer or by handing over to a person.

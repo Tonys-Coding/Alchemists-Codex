@@ -1,8 +1,8 @@
-import { api } from './api.mjs';
-import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=9';
-import { extractLessonOutline, renderMarkdown } from './markdown.mjs?v=9';
+import { api } from './api.mjs?v=2';
+import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=11';
+import { extractLessonOutline, renderMarkdown } from './markdown.mjs?v=10';
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { mountSandboxes } from './sandboxes.mjs?v=8';
+import { mountSandboxes } from './sandboxes.mjs?v=9';
 import { initThemeControls } from './theme.mjs';
 import {
   animateCount,
@@ -13,6 +13,8 @@ import {
   restoreReadingPosition,
   unmountReader,
 } from './reader.mjs?v=6';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=1';
+import { dayKey, describeDay, firstReview, rateReview, reviewDay } from './review.mjs?v=1';
 
 const TOME_COLORS = [
   'oklch(34% 0.1 26)',   // Crimson leather
@@ -30,6 +32,7 @@ const state = {
   activeView: 'dashboard', // 'dashboard' | 'syllabus' | 'lesson' | 'file'
   activeLessonNumber: 1,
   activeFilePath: null,
+  answerRevealed: false,
   searchQuery: '',
   shelfCollapsed: true,
   sidebarCollapsed: false,
@@ -321,11 +324,48 @@ function parseHash() {
   return { category, topic, view: 'syllabus' };
 }
 
-function extractRecall(md) {
-  const m = String(md || '').match(
-    /(?:^|\n)(?:#{1,4}\s*|\*\*)?Active Recall Check(?:\*\*|:)?\s*([\s\S]*?)(?=\n#{1,3}\s|\n---\s*$|$)/i
-  );
-  return m ? m[1].trim() : '';
+/** Seal or reopen a scroll. Sealing one books its first review for the next day. */
+async function setLessonSealed(detail, lessonNumber, sealed) {
+  const lesson = detail.lessons.find((l) => l.number === lessonNumber);
+  let reviewNote = '';
+  if (sealed && lesson?.hasContent && !lesson.review?.ratedOn) {
+    // Booked before sealing, so the redraw that sealing triggers already shows it.
+    // If booking fails, the sealed scroll still turns up in today's reviews.
+    reviewNote = await api
+      .saveReview(detail.category, detail.slug, lessonNumber, firstReview(dayKey()))
+      .then(() => '. First review tomorrow', () => '');
+  }
+  await api.setLessonStatus(detail.category, detail.slug, lessonNumber, sealed);
+  if (sealed) recordStudyActivity('seal');
+  playSfx(sealed ? 'seal' : 'select');
+  showToast(sealed ? `Scroll ${lessonNumber} sealed (+50 XP)${reviewNote}` : `Scroll ${lessonNumber} reopened`);
+  await reloadCurrentTopic();
+}
+
+/** Settles once every review given on the dashboard is saved. Replaced each time a new one starts. */
+let reviewSaves = Promise.resolve();
+
+function trackReviewSave(save) {
+  reviewSaves = Promise.allSettled([reviewSaves, save]);
+  return save;
+}
+
+/** Record how well the learner remembered a scroll and book its next review. Resolves to whether it saved. */
+async function rateLesson(category, topic, lesson, rating) {
+  const today = dayKey();
+  const review = rateReview(lesson.review, rating, today);
+  try {
+    await api.saveReview(category, topic, lesson.number, review);
+  } catch (err) {
+    showToast(err.message || 'Could not save your review');
+    return false;
+  }
+  const isFirstToday = lesson.review?.ratedOn !== today;
+  lesson.review = review;
+  if (isFirstToday) recordStudyActivity('review');
+  playSfx(rating === 'solid' ? 'seal' : 'confirm');
+  showToast(`Scroll ${lesson.number} comes back ${describeDay(review.due, today)}${isFirstToday ? ' (+10 XP)' : ''}`);
+  return true;
 }
 
 function renderGlobalMastery() {
@@ -519,15 +559,7 @@ function wireCommonStageControls(detail) {
 
   // Wire direct Quest Log pixel checkboxes
   for (const chk of els.main.querySelectorAll('[data-quest-check]')) {
-    chk.addEventListener('change', async () => {
-      const lessonNum = Number(chk.dataset.questCheck);
-      const nextDone = chk.checked;
-      await api.setLessonStatus(detail.category, detail.slug, lessonNum, nextDone);
-      if (nextDone) recordStudyActivity('seal');
-      playSfx(nextDone ? 'seal' : 'select');
-      showToast(`Chapter ${lessonNum} ${nextDone ? 'sealed (+50 XP)' : 'reopened'}`);
-      await reloadCurrentTopic();
-    });
+    chk.addEventListener('change', () => setLessonSealed(detail, Number(chk.dataset.questCheck), chk.checked));
   }
 }
 
@@ -745,15 +777,9 @@ function renderSyllabusView(detail) {
   }
 
   for (const btn of els.main.querySelectorAll('[data-toggle-status]')) {
-    btn.addEventListener('click', async () => {
-      const num = Number(btn.dataset.toggleStatus);
-      const nextDone = btn.dataset.done !== 'true';
-      await api.setLessonStatus(detail.category, detail.slug, num, nextDone);
-      if (nextDone) recordStudyActivity('seal');
-      playSfx(nextDone ? 'seal' : 'select');
-      showToast(`Chapter ${num} ${nextDone ? 'sealed (+50 XP)' : 'reopened'}`);
-      await reloadCurrentTopic();
-    });
+    btn.addEventListener('click', () =>
+      setLessonSealed(detail, Number(btn.dataset.toggleStatus), btn.dataset.done !== 'true')
+    );
   }
 
   document.getElementById('btn-empty-paste')?.addEventListener('click', () => openIngestForTopic(detail.category, detail.slug));
@@ -832,12 +858,34 @@ function wrapInParchmentScroll(innerHtml, badgeHtml = '', startRolled = false) {
   `;
 }
 
+/** The part of the riddle panel where the learner checks their answer and rates how well they remembered. */
+function renderRecallCheck(lesson) {
+  const today = dayKey();
+  const day = reviewDay(lesson, today);
+  let status = 'Write your own answer first, then check it.';
+  if (day) status = day <= today ? 'Due for review today.' : `Next review ${describeDay(day, today)}.`;
+  const statusHtml = `<p class="recall-save-status">${status}</p>`;
+
+  if (!state.answerRevealed) {
+    return `
+      <button type="button" class="btn btn-brass" id="btn-reveal-answer">${pxIcon('spark')} Reveal Model Answer</button>
+      ${statusHtml}
+    `;
+  }
+  return `
+    <h3 tabindex="-1">Model Answer</h3>
+    ${renderModelAnswer(lesson)}
+    <p class="recall-question">How well did you remember it?</p>
+    ${renderRatings(lesson)}
+    ${statusHtml}
+  `;
+}
+
 function renderLessonView(detail, lesson, markdownContent, { startRolled = false } = {}) {
   const total = detail.lessons.length || lesson.number;
   const savedAnswer = detail.notes?.lessons?.[String(lesson.number)]?.answer || '';
   const prevLesson = detail.lessons.find((l) => l.number === lesson.number - 1);
   const nextLesson = detail.lessons.find((l) => l.number === lesson.number + 1);
-  const recallPrompt = extractRecall(markdownContent);
   const outline = extractLessonOutline(markdownContent, { excludeActiveRecall: true });
 
   const tocHtml = outline.sections.length
@@ -896,7 +944,7 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
     <section class="sage-riddle" aria-labelledby="riddle-heading">
       <h2 id="riddle-heading">${pxIcon('quill')} Sage's Active Recall Riddle</h2>
       <div class="prose" style="font-size:0.9375rem;margin-bottom:12px;">
-        ${renderMarkdown(recallPrompt || 'Explain this scroll’s core mental model and one gotcha in your own words.')}
+        ${renderMarkdown(lesson.activeRecallPrompt || 'Explain this scroll’s core mental model and one gotcha in your own words.')}
       </div>
       <label for="recall-answer-input" class="visually-hidden">Your Active Recall Answer</label>
       <textarea id="recall-answer-input" rows="6" placeholder="Inscribe your answer onto the parchment...">${escapeHtml(savedAnswer)}</textarea>
@@ -907,6 +955,7 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
         </button>
       </div>
       <p class="recall-save-status" id="recall-save-status" aria-live="polite">${savedAnswer ? 'Saved' : 'Unsaved'}</p>
+      ${lesson.hasContent ? `<div class="recall-check" id="recall-check">${renderRecallCheck(lesson)}</div>` : ''}
     </section>
 
     <section class="margin-card">
@@ -932,13 +981,21 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
   });
   document.getElementById('btn-save-recall')?.addEventListener('click', () => saveRecall({ announce: true }));
 
-  document.getElementById('btn-toggle-lesson-done')?.addEventListener('click', async () => {
-    const nextDone = !lesson.completed;
-    await api.setLessonStatus(detail.category, detail.slug, lesson.number, nextDone);
-    if (nextDone) recordStudyActivity('seal');
-    playSfx(nextDone ? 'seal' : 'select');
-    showToast(nextDone ? `Scroll ${lesson.number} sealed (+50 XP)` : `Scroll ${lesson.number} reopened`);
-    await reloadCurrentTopic();
+  document.getElementById('btn-toggle-lesson-done')?.addEventListener('click', () =>
+    setLessonSealed(detail, lesson.number, !lesson.completed)
+  );
+
+  const recallCheck = document.getElementById('recall-check');
+  recallCheck?.addEventListener('click', async (event) => {
+    const rating = event.target.closest('[data-recall-rating]')?.dataset.recallRating;
+    if (event.target.closest('#btn-reveal-answer')) {
+      playSfx('scroll');
+      state.answerRevealed = true;
+    } else if (!rating || !(await rateLesson(detail.category, detail.slug, lesson, rating))) {
+      return;
+    }
+    recallCheck.innerHTML = renderRecallCheck(lesson);
+    recallCheck.querySelector(rating ? `[data-recall-rating="${rating}"]` : 'h3').focus({ preventScroll: true });
   });
 
   document.getElementById('btn-paste-this-lesson')?.addEventListener('click', () => {
@@ -1135,6 +1192,8 @@ async function showDashboard({ collapseShelf = true } = {}) {
   await flushPendingRecall();
   unmountReader();
   const isNewView = state.activeView !== 'dashboard';
+  // Notes, ratings, and seals from the view being left may be newer than the loaded workspace.
+  if (isNewView) state.workspace = await api.getWorkspace().catch(() => state.workspace);
   state.activeView = 'dashboard';
   state.selectedCategory = null;
   state.selectedTopic = null;
@@ -1157,6 +1216,8 @@ async function showDashboard({ collapseShelf = true } = {}) {
       openNewTome: (cat, opts) => openNewTomeModal(cat, opts),
       openGenerate: (cat, opts) => openGenerateModal(cat, opts),
       openIngest: () => openIngestForTopic(),
+      rateLesson: (...args) => trackReviewSave(rateLesson(...args)),
+      saveReview: (...args) => trackReviewSave(api.saveReview(...args)),
     },
   });
   scrollToTopOfNewView(isNewView);
@@ -1203,6 +1264,7 @@ async function selectLesson(category, topic, lessonNumber, { animate = true } = 
   if (isSwitchingLesson) {
     await animateScrollClose();
   }
+  if (!isSameLesson) state.answerRevealed = false;
 
   state.selectedCategory = category;
   state.selectedTopic = topic;
@@ -1286,8 +1348,25 @@ async function selectTopicFile(category, topic, filePath) {
   scrollToTopOfNewView(isNewView);
 }
 
+/** Load the library again. Resolves to whether anything in it changed. */
+async function refreshWorkspace() {
+  while (true) {
+    const saves = reviewSaves;
+    await saves;
+    const latest = await api.getWorkspace();
+    // A review given during the load may be missing from it, so load again.
+    if (saves !== reviewSaves) continue;
+    // The dashboard writes reviews into the copy it was drawn from, so keep that copy unless it is out of date.
+    if (JSON.stringify(latest) === JSON.stringify(state.workspace)) return false;
+    state.workspace = latest;
+    return true;
+  }
+}
+
 async function reloadCurrentTopic() {
-  state.workspace = await api.getWorkspace();
+  const changed = await refreshWorkspace();
+  // Saving a review from the dashboard echoes back as a file change. Redrawing for it would drop focus.
+  if (state.activeView === 'dashboard' && !changed) return;
   if (state.activeView === 'dashboard' || !state.selectedCategory || !state.selectedTopic) {
     await showDashboard({ collapseShelf: false });
     return;
