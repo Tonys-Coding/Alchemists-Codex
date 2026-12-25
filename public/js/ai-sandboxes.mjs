@@ -113,16 +113,40 @@ function embed(text) {
 }
 
 const CORPUS = [
-  { id: 'refunds', text: 'Refunds are issued within 14 days if the item is unused.' },
-  { id: 'shipping', text: 'Standard shipping takes 3 to 5 business days.' },
-  { id: 'hours', text: 'Support chat is open from 9am to 6pm Central.' },
-  { id: 'warranty', text: 'Hardware warranty lasts 12 months from delivery.' },
+  { id: 'refunds', tags: 'refund return money back', text: 'Refunds are issued within 14 days if the item is unused.' },
+  { id: 'shipping', tags: 'ship deliver delivery arrive package order', text: 'Standard shipping takes 3 to 5 business days.' },
+  { id: 'hours', tags: 'contact call time close', text: 'Support chat is open from 9am to 6pm Central.' },
+  { id: 'warranty', tags: 'guarantee broken defect repair', text: 'Hardware warranty lasts 12 months from delivery.' },
 ];
 
-function retrieve(query) {
-  const q = embed(query);
+const STOP_WORDS = new Set(
+  'a an and any are at be can could did do does for from get got have how i if in is it its long many me much my of on or our should some the their there they this to was we what when where which who why will with would you your'.split(' ')
+);
+
+function keywordsOf(text) {
+  const words = String(text || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  return words
+    .filter((word) => !STOP_WORDS.has(word))
+    .map((word) => (word.length > 3 && /[^s]s$/.test(word) ? word.slice(0, -1) : word));
+}
+
+const CORPUS_TERMS = CORPUS.map((doc) => new Set(keywordsOf(`${doc.id} ${doc.tags} ${doc.text}`)));
+const VOCABULARY = [...new Set(CORPUS_TERMS.flatMap((terms) => [...terms]))];
+// Words that appear in fewer notes say more about which note you want.
+const TERM_WEIGHTS = VOCABULARY.map((term) => {
+  const notesWithTerm = CORPUS_TERMS.filter((terms) => terms.has(term)).length;
+  return Math.log(1 + CORPUS.length / notesWithTerm);
+});
+
+function keywordVector(terms) {
+  return VOCABULARY.map((term, i) => (terms.has(term) ? TERM_WEIGHTS[i] : 0));
+}
+
+/** Rank the lab's notes by weighted keyword overlap. A score of 0 means nothing matched. */
+export function retrieve(query) {
+  const q = keywordVector(new Set(keywordsOf(query)));
   return CORPUS
-    .map((doc) => ({ ...doc, score: cosine(q, embed(doc.text)) }))
+    .map(({ id, text }, i) => ({ id, text, score: cosine(q, keywordVector(CORPUS_TERMS[i])) }))
     .sort((a, b) => b.score - a.score);
 }
 
@@ -315,14 +339,18 @@ function mountRag(card, hooks) {
       </div>
       <button type="button" class="btn btn-crimson" data-run>Retrieve, then answer</button>
     </div>
+    <p class="sb-hint">The library holds four notes: refunds, shipping, support hours, and warranty. This small index matches keywords. A production one usually compares embeddings, so it can also match rephrased questions.</p>
     <output class="sb-code-out" data-out></output>
   `;
   body.querySelector('[data-run]').addEventListener('click', () => {
     const query = body.querySelector('#ai-rag-q').value;
     const hits = retrieve(query).slice(0, 2);
+    const answer = hits[0].score > 0
+      ? hits[0].text
+      : 'None of the notes cover that, so I can’t answer it from this library.';
     body.querySelector('[data-out]').textContent =
       hits.map((hit, i) => `${i + 1}. (${hit.score.toFixed(2)}) ${hit.text}`).join('\n')
-      + `\nGrounded answer: ${hits[0].text}`;
+      + `\nGrounded answer: ${answer}`;
     finishExperiment(card, labId, hooks);
   });
 }

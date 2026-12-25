@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { after, before, describe, test } from 'node:test';
+import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
 import {
+  getTopicDetail,
+  ingestAiOutput,
   inspectAiOutput,
   parseLessonMarkdown,
   parseSyllabusMarkdown,
@@ -154,6 +157,102 @@ Familiarity: 🟢 New
       assert.ok(data.stats.lessons >= 10);
     } finally {
       await new Promise((resolve) => starterServer.close(resolve));
+    }
+  });
+});
+
+describe('Pasting into an existing course', () => {
+  let topicsDir;
+  const course = { category: 'databases', topic: 'pg-mvcc' };
+  const syllabus = (rows, heading = '# PostgreSQL MVCC & Isolation\nFamiliarity: 🔴 Advanced\n') => `${heading}
+| # | Title | Covers | Level | Status |
+|---|---|---|---|---|
+${rows.map(([number, title, status]) => `| ${number} | ${title} | Basics | 🟢 | ${status} |`).join('\n')}`;
+
+  const paste = (rawText, extra = {}) => ingestAiOutput(topicsDir, { ...course, rawText, ...extra });
+  const load = () => getTopicDetail(topicsDir, course.category, course.topic);
+
+  beforeEach(async () => {
+    topicsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'concept-atelier-paste-'));
+    await paste(syllabus([[1, 'Tuple Versions', '✅'], [2, 'Vacuum', '⬜']]));
+  });
+  afterEach(() => fs.rm(topicsDir, { recursive: true, force: true }));
+
+  test('a lesson, capstone, or reference note keeps the course title and difficulty', async () => {
+    await paste('📍 Lesson 1 of 2 — Tuple Versions\n\nEach row keeps versions.');
+    await paste('# 🎓 Curriculum Complete: Something Else\n\n## Cheat Sheet\n- One\n\n## Self-test\n1. Why?');
+    await paste('# Lock Modes\n\nA reference note.');
+    const detail = await load();
+    assert.equal(detail.title, 'PostgreSQL MVCC & Isolation');
+    assert.equal(detail.familiarity.key, 'advanced');
+  });
+
+  test('a revised syllabus keeps finished lessons finished, even when they move', async () => {
+    await paste(syllabus([[1, 'Why MVCC', '⬜'], [2, 'Tuple  versions', '⬜'], [3, 'Vacuum', '⬜']]));
+    const { lessons } = await load();
+    assert.deepEqual(lessons.map((l) => [l.title, l.completed]), [
+      ['Why MVCC', false],
+      ['Tuple  versions', true],
+      ['Vacuum', false],
+    ]);
+  });
+
+  test('a syllabus that states no difficulty keeps the current one, and a stated one wins', async () => {
+    const rows = [[1, 'Tuple Versions', '⬜'], [2, 'Vacuum', '⬜']];
+    await paste(syllabus(rows, '# PostgreSQL MVCC & Isolation\n'));
+    assert.equal((await load()).familiarity.key, 'advanced');
+    await paste(syllabus(rows, '# PostgreSQL MVCC & Isolation\nFamiliarity: 🟡 Familiar\n'));
+    assert.equal((await load()).familiarity.key, 'familiar');
+  });
+
+  test('a difficulty sent with its badge is stored, not reset to New', async () => {
+    await paste('📍 Lesson 2 of 2 — Vacuum\n\nDead rows.', { familiarity: '🟡 Familiar' });
+    assert.equal((await load()).familiarity.key, 'familiar');
+  });
+
+  test('a real title replaces a placeholder made from the folder name', async () => {
+    const fresh = { category: 'databases', topic: 'wal-basics' };
+    await paste('📍 Lesson 1 of 2 — Log Records\n\nAppend only.', fresh);
+    await paste(syllabus([[1, 'Log Records', '⬜'], [2, 'Checkpoints', '⬜']], '# Write-Ahead Logging\n'), fresh);
+    assert.equal((await getTopicDetail(topicsDir, fresh.category, fresh.topic)).title, 'Write-Ahead Logging');
+  });
+});
+
+describe('Malformed requests', () => {
+  test('a bad URL gets a 400 and the server keeps running', async () => {
+    const topicsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'concept-atelier-url-'));
+    const server = createAppServer({ topicsDir });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address();
+    // Before the fix each of these was an unhandled rejection, which ends a Node process.
+    const unhandled = [];
+    const onUnhandled = (err) => unhandled.push(err);
+    process.on('unhandledRejection', onUnhandled);
+
+    // fetch() tidies URLs before sending them, so write the raw request.
+    const statusLine = (target) =>
+      new Promise((resolve, reject) => {
+        const socket = net.connect(port, '127.0.0.1', () => {
+          socket.write(`GET ${target} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n`);
+        });
+        let data = '';
+        socket.setTimeout(3000, () => socket.destroy(new Error(`No reply to GET ${target}`)));
+        socket.on('data', (chunk) => (data += chunk));
+        socket.on('end', () => resolve(data.split('\r\n')[0]));
+        socket.on('error', reject);
+      });
+
+    try {
+      for (const target of ['/%E0%A4%A', '//']) {
+        assert.match(await statusLine(target), /^HTTP\/1\.1 400 /, target);
+      }
+      assert.match(await statusLine('/api/workspace'), /^HTTP\/1\.1 200 /);
+      assert.deepEqual(unhandled, []);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+      await fs.rm(topicsDir, { recursive: true, force: true });
     }
   });
 });

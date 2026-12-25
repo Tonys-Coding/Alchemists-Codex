@@ -420,7 +420,8 @@ export function renderMarkdown(markdown, { skipFirstHeading = false, stripActive
   if (stripActiveRecall) {
     sourceText = sourceText.replace(/\n##\s+Active Recall Check[\s\S]*$/i, '').trim();
   }
-  const lines = sourceText.split(/\r?\n/);
+  // Includes U+2028/2029 and lone CR: "." in the block patterns below stops at them too.
+  const lines = sourceText.split(/\r\n|[\n\r\u2028\u2029]/);
   const html = [];
   let i = 0;
   let skippedTopHeading = false;
@@ -502,7 +503,7 @@ export function renderMarkdown(markdown, { skipFirstHeading = false, stripActive
     if (
       trimmed.startsWith('|') &&
       i + 1 < lines.length &&
-      /^\|(?:\s*:?-{2,}:?\s*\|)+$/.test(lines[i + 1].trim())
+      /^\|(?:\s*:?-+:?\s*\|)+$/.test(lines[i + 1].trim())
     ) {
       const tableLines = [lines[i], lines[i + 1]];
       i += 2;
@@ -541,8 +542,10 @@ export function renderMarkdown(markdown, { skipFirstHeading = false, stripActive
       continue;
     }
 
-    // Paragraph
-    const paraLines = [];
+    // Paragraph. Always take the first line: it may look like a block ("#hashtag", a lone
+    // "| row |") that no branch above accepted, and leaving it unread would loop forever.
+    const paraLines = [trimmed];
+    i += 1;
     while (i < lines.length) {
       const cur = lines[i].trim();
       if (
