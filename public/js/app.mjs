@@ -3,6 +3,7 @@ import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited }
 import { extractLessonOutline, renderMarkdown } from './markdown.mjs?v=10';
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
 import { mountSandboxes } from './sandboxes.mjs?v=9';
+import { isHomeScreenApp, openUpdate, startOfflineCopy } from './offline.mjs?v=1';
 import { initThemeControls } from './theme.mjs';
 import {
   animateCount,
@@ -1425,12 +1426,42 @@ function openIngestForTopic(category = '', topic = '') {
   openDialog('modal-ingest');
 }
 
+const OFFLINE_STATUS = {
+  checking: { label: 'Checking', text: 'Checking the copy on this device.' },
+  saving: { label: 'Saving copy', text: 'Saving a copy to this device. Keep the Codex open for a moment.' },
+  ready: { label: 'Offline ready', text: 'The whole Codex is saved on this device, so it opens with no connection.' },
+  failed: { label: 'Online only', text: 'Not fully saved yet. It tries again the next time you open the Codex with a good connection.' },
+  unsupported: { label: 'Online only', text: 'This browser can’t save the Codex. A private window is a common reason.' },
+};
+
+/** The published site has no server to sync with. It keeps a copy of itself on the device instead. */
+function keepOfflineCopy() {
+  document.getElementById('settings-offline').hidden = false;
+  document.getElementById('offline-install-hint').hidden = isHomeScreenApp();
+  document.getElementById('library-sync-title').textContent = 'Your Progress:';
+  document.getElementById('library-sync-text').textContent =
+    'Seals, recall notes, and quiz XP are saved in this browser, on this device only.';
+
+  let wasSaving = false;
+  startOfflineCopy({
+    onStatus: (status) => {
+      const { label, text } = OFFLINE_STATUS[status];
+      els.syncStatus.dataset.offline = status;
+      els.syncStatus.title = text;
+      els.syncStatus.querySelector('.sync-label').textContent = label;
+      document.getElementById('offline-status-text').textContent = text;
+      if (status === 'ready' && wasSaving) showToast('Saved to this device. The Codex now opens with no connection.');
+      wasSaving = status === 'saving';
+    },
+    onUpdate: () => {
+      document.getElementById('update-notice').hidden = false;
+    },
+  });
+}
+
 function connectSSE() {
   if (api.isStaticMode()) {
-    els.syncStatus.classList.remove('is-offline');
-    const lbl = els.syncStatus.querySelector('.sync-label');
-    if (lbl) lbl.textContent = 'Offline Ready';
-    els.syncStatus.title = 'Static Web App mode (progress saved in browser storage)';
+    keepOfflineCopy();
     return;
   }
   const source = new EventSource('/api/events');
@@ -1604,6 +1635,15 @@ function bindEvents() {
   document.getElementById('btn-open-settings').addEventListener('click', async () => {
     await loadSettings();
     openDialog('modal-settings');
+  });
+
+  document.getElementById('btn-update-now').addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    await flushPendingRecall();
+    openUpdate();
+  });
+  document.getElementById('btn-update-later').addEventListener('click', () => {
+    document.getElementById('update-notice').hidden = true;
   });
 
   let inspectTimer = null;

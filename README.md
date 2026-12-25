@@ -46,6 +46,16 @@ npm test
 npm run check:impeccable
 ```
 
+## Offline Access (Published Site)
+
+The published site keeps a full copy of itself on the device, so it opens with no connection after one visit.
+
+- `npm run build:pages` writes `sw.js` from `scripts/service-worker.js`, with a hash of every file in the bundle. The browser saves each file under its hash, so an update downloads only what changed.
+- `public/js/offline.mjs` registers it and reports the real state. **Offline ready** appears only once every file is saved. On phones, the state is in Settings.
+- An update never replaces the open page. A notice offers **Refresh**, which saves any note being typed first.
+- Fonts are served from `public/fonts/` (SIL Open Font License), so nothing on the page comes from another site.
+- `npm start` doesn't use any of this. The local app already works with no connection, apart from Gemini generation.
+
 ## Organized Folder Structure for AI Outputs
 
 Every topic lives in its own organized folder under `concept-atelier/topics/<category-slug>/<topic-slug>/`:

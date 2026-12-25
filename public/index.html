@@ -28,12 +28,10 @@
     }
   </script>
   <title>Alchemist's Codex | Illuminated Engineering Grimoire</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles/fonts.css?v=1">
   <link rel="stylesheet" href="./styles/tokens.css?v=12">
   <link rel="stylesheet" href="./styles/layout.css?v=12">
-  <link rel="stylesheet" href="./styles/components.css?v=12">
+  <link rel="stylesheet" href="./styles/components.css?v=13">
 </head>
 <body>
   <a href="#main-content" class="skip-link visually-hidden">Skip to grimoire workspace</a>
@@ -422,9 +420,15 @@
         <input id="settings-model" name="model" type="text" value="gemini-2.5-flash">
       </div>
 
+      <div class="settings-tip" id="settings-offline" hidden>
+        <strong>Offline Access:</strong>
+        <p id="offline-status-text" role="status"></p>
+        <p id="offline-install-hint">To open it like an app, choose Add to Home Screen in your browser’s share or menu button.</p>
+      </div>
+
       <div class="settings-tip">
-        <strong>Library Sync:</strong>
-        <p>Your courses, wax seals, recall notes, and quiz XP sync automatically across sessions. Explore UI &amp; typography prototypes in the <a href="./prototypes/fonts.html">Font Studio</a> or <a href="./prototypes/">Prototype Gallery</a>.</p>
+        <strong id="library-sync-title">Library Sync:</strong>
+        <p><span id="library-sync-text">Your courses, wax seals, recall notes, and quiz XP sync automatically across sessions.</span> Explore UI &amp; typography prototypes in the <a href="./prototypes/fonts.html">Font Studio</a> or <a href="./prototypes/">Prototype Gallery</a>.</p>
       </div>
 
       <footer class="dialog-footer">
@@ -524,8 +528,17 @@
     </div>
   </dialog>
 
-  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+  <div class="notice-stack">
+    <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+    <div role="status">
+      <div class="update-notice" id="update-notice" hidden>
+        <p>A newer Codex is ready.</p>
+        <button type="button" class="btn btn-crimson" id="btn-update-now">Refresh</button>
+        <button type="button" class="btn btn-parchment" id="btn-update-later">Later</button>
+      </div>
+    </div>
+  </div>
 
-  <script type="module" src="./js/app.mjs?v=11"></script>
+  <script type="module" src="./js/app.mjs?v=12"></script>
 </body>
 </html>

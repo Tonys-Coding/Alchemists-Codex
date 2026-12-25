@@ -89,8 +89,9 @@ export async function launchChrome() {
         }
         throw new Error(`Timed out waiting for: ${fn}`);
       };
+      const navigate = (address) => send('Page.navigate', { url: address }, sessionId);
       const close = () => send('Target.disposeBrowserContext', { browserContextId });
-      return { evaluate, waitFor, close };
+      return { evaluate, waitFor, navigate, close };
     };
 
     return {

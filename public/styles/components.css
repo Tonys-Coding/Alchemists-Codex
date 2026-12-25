@@ -294,6 +294,11 @@
   background-color: oklch(60% 0.18 28);
 }
 
+/* The published site: green only once the whole copy is saved. */
+.sync-pill[data-offline]:not([data-offline="ready"]) .sync-dot {
+  background-color: oklch(76% 0.14 80);
+}
+
 .mana-bar-wrap {
   display: inline-flex;
   align-items: center;
@@ -1321,11 +1326,38 @@
   border-block-start: 2px solid var(--border-parchment);
 }
 
-.toast-region {
+.notice-stack {
   position: fixed;
   inset-block-end: var(--space-4);
   inset-inline-end: var(--space-4);
   z-index: 80;
+  display: grid;
+  gap: var(--space-2);
+  justify-items: end;
+  pointer-events: none; /* The stack is always there. Only the notice inside it takes clicks. */
+}
+
+.update-notice {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background-color: var(--page-right);
+  color: var(--ink-page);
+  border: 3px solid var(--border-brass);
+  font-size: var(--text-sm);
+  box-shadow: 0 6px 18px oklch(10% 0.02 48 / 0.4);
+
+  &[hidden] {
+    display: none;
+  }
+
+  p {
+    margin: 0;
+    margin-inline-end: auto;
+  }
 }
 
 .toast {
@@ -3670,9 +3702,10 @@ dialog.lightbox-dialog {
     color: var(--ink-lantern);
   }
 
-  .toast-region {
+  .notice-stack {
     inset-block-end: calc(4.75rem + env(safe-area-inset-bottom));
     inset-inline: 0.75rem;
+    justify-items: stretch;
   }
 
   .toast {
@@ -4293,9 +4326,10 @@ mark.codex-highlight {
     color: var(--ink-lantern);
   }
 
-  .toast-region {
+  .notice-stack {
     inset-block-end: calc(4.75rem + env(safe-area-inset-bottom));
     inset-inline: 0.75rem;
+    justify-items: stretch;
   }
 }
 
