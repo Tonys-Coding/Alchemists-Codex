@@ -89,3 +89,8 @@ Always embed the query and the passages with the same model and the same normali
 
 1. Why can semantic search retrieve a refund policy when the user asked about “getting money back”?
 2. What goes wrong if the documents and the question are embedded with two different models?
+
+## Model Answer
+
+1. An **embedding** represents meaning rather than exact words. "Getting money back" and "refund" land close together in that space, so the passage scores as similar even though the wording differs.
+2. Each model builds its own vector space, so positions in one mean nothing in the other. The similarity scores become meaningless and the wrong passages rank first. Embed the documents and the question with the same model, and embed the documents again if you change it.

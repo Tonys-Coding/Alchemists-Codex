@@ -1,5 +1,6 @@
 import { pxIcon, pxStatusIcon } from './pixel-icons.mjs';
-import { AI_SANDBOX_REGISTRY } from './ai-sandboxes.mjs?v=8';
+import { AI_SANDBOX_REGISTRY } from './ai-sandboxes.mjs?v=9';
+import { DATABASE_SANDBOX_REGISTRY } from './database-sandboxes.mjs?v=1';
 
 const LABS_STORAGE_KEY = 'codex-labs-done';
 const textEncoder = new TextEncoder();
@@ -1348,7 +1349,10 @@ const SANDBOX_REGISTRY = {
   'crypto-ratchet-pfs': mountRatchetPfs,
   'crypto-envelope-kms': mountEnvelopeKms,
   ...AI_SANDBOX_REGISTRY,
+  ...DATABASE_SANDBOX_REGISTRY,
 };
+
+export const LAB_COUNT = Object.keys(SANDBOX_REGISTRY).length;
 
 /**
  * Hydrate all declarative ```sandbox blocks inside a rendered scroll or page.

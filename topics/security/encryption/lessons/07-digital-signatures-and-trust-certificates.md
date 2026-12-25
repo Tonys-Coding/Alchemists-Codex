@@ -111,3 +111,8 @@ Suppose an attacker on a public coffee-shop router intercepts your browser's req
 
 1. Will your browser accept the certificate's CA signature as valid?
 2. Why will the attacker *still* fail to impersonate `github.com` during the handshake?
+
+## Model Answer
+
+1. **Yes.** It is GitHub's genuine certificate, so the CA's signature on it is valid. A certificate is public, so having a copy proves nothing about who sent it.
+2. The server must also prove that it holds the **private key** that matches the certificate, by signing data from this particular handshake. The browser checks that signature with the public key inside the certificate. The attacker has no private key, so they can't produce a valid signature and the browser ends the connection. Putting their own public key in the certificate would break the CA's signature.

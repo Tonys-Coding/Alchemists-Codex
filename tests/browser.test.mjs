@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
+import { addDays, dayKey } from '../public/js/review.mjs';
 import { createAppServer } from '../server.mjs';
 import { chromePath, launchChrome } from './chrome.mjs';
 
@@ -208,5 +209,258 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
     await page.waitFor(() => document.querySelector('#recall-save-status').textContent === 'Saved');
     const notes = JSON.parse(await fs.readFile(path.join(courseDir, 'notes.json'), 'utf8'));
     assert.equal(notes.lessons['1'].answer, 'Recalled');
+  });
+
+  describe('reviews', () => {
+    const today = dayKey();
+    const readNotes = async (dir = courseDir) => JSON.parse(await fs.readFile(path.join(dir, 'notes.json'), 'utf8'));
+    const bonusXp = () => JSON.parse(localStorage.getItem('codex-activity') || '{}').xpBonus || 0;
+    const click = (selector) => page.evaluate((target) => document.querySelector(target).click(), selector);
+    const dueText = () => document.querySelector('#dash-due-heading').closest('section').textContent.replace(/\s+/g, ' ');
+
+    beforeEach(async () => {
+      for (const [number, name] of [[1, '01-part-1'], [2, '02-part-2']]) {
+        await fs.appendFile(
+          path.join(courseDir, `lessons/${name}.md`),
+          `## Active Recall Check\n\nQuestion ${number}?\n\n## Model Answer\n\nSecret ${number}.\n`
+        );
+      }
+    });
+
+    test('a lesson hides its model answer until asked, and rating keeps the written note', async () => {
+      page = await chrome.openPage(`${baseUrl}#/databases/test-course/lesson/1`);
+      await page.waitFor(() => Boolean(document.querySelector('#btn-reveal-answer')));
+      const mainText = () => document.querySelector('#main-content').textContent;
+      assert.match(await page.evaluate(mainText), /Question 1\?/);
+      assert.doesNotMatch(await page.evaluate(mainText), /Secret 1|Model Answer\s*Secret/);
+
+      await typeInto('#recall-answer-input', 'My own words');
+      await click('#btn-reveal-answer');
+      assert.match(await page.evaluate(mainText), /Secret 1/);
+      await click('[data-recall-rating="solid"]');
+      await page.waitFor(() => document.querySelector('[data-recall-rating="solid"]').getAttribute('aria-pressed') === 'true');
+      assert.equal(await page.evaluate(() => document.activeElement.dataset.recallRating), 'solid');
+      assert.match(await page.evaluate(mainText), /Next review in 3 days/);
+      await page.waitFor(() => document.querySelector('#recall-save-status').textContent === 'Saved');
+
+      const notes = await readNotes();
+      assert.equal(notes.lessons['1'].answer, 'My own words');
+      assert.equal(notes.reviews['1'].due, addDays(today, 3));
+
+      const xp = await page.evaluate(bonusXp);
+      await click('[data-recall-rating="missed"]');
+      await page.waitFor(() => document.querySelector('[data-recall-rating="missed"]').getAttribute('aria-pressed') === 'true');
+      assert.equal((await readNotes()).reviews['1'].due, addDays(today, 1), 'a second rating replaces the first');
+      assert.equal(await page.evaluate(bonusXp), xp, 'and earns no more XP');
+
+      await click('[data-jump-lesson="2"]');
+      await page.waitFor(() => document.querySelector('.sage-riddle').textContent.includes('Question 2?'));
+      assert.doesNotMatch(await page.evaluate(mainText), /Secret 2/, 'the next lesson starts hidden');
+    });
+
+    test('the dashboard shows a rating given a moment ago in the lesson', async () => {
+      page = await chrome.openPage(`${baseUrl}#/databases/test-course/lesson/1`);
+      await page.waitFor(() => Boolean(document.querySelector('#btn-reveal-answer')));
+      const text = await page.evaluate(async () => {
+        const until = async (selector) => {
+          while (!document.querySelector(selector)) await new Promise((resolve) => setTimeout(resolve, 5));
+          return document.querySelector(selector);
+        };
+        document.querySelector('#btn-reveal-answer').click();
+        document.querySelector('[data-recall-rating="solid"]').click();
+        await until('[data-recall-rating="solid"][aria-pressed="true"]');
+        document.querySelector('#btn-open-dashboard').click();
+        return (await until('#dash-due-heading')).closest('section').textContent;
+      });
+      assert.match(text, /1 scroll comes back in 3 days/);
+    });
+
+    test('sealing a lesson books its first review for tomorrow', async () => {
+      page = await chrome.openPage(`${baseUrl}#/databases/test-course/lesson/1`);
+      await page.waitFor(() => Boolean(document.querySelector('#btn-toggle-lesson-done')));
+      await click('#btn-toggle-lesson-done');
+      await page.waitFor(() => document.querySelector('#recall-check').textContent.includes('Next review tomorrow'));
+      assert.deepEqual((await readNotes()).reviews['1'], { step: 0, due: addDays(today, 1) });
+      await click('#btn-open-dashboard');
+      await page.waitFor(() => Boolean(document.querySelector('#dash-due-heading')));
+      assert.match(await page.evaluate(dueText), /All caught up\. 1 scroll comes back tomorrow/);
+    });
+
+    test('the dashboard works through what is due and remembers it', async () => {
+      const reviews = {
+        1: { step: 0, due: today },
+        2: { step: 1, due: addDays(today, -2), rating: 'solid', ratedOn: addDays(today, -5), previous: null },
+      };
+      await fs.writeFile(path.join(courseDir, 'notes.json'), JSON.stringify({ lessons: { 2: { answer: 'Note two' } }, reviews }));
+      const syllabus = path.join(courseDir, 'syllabus.md');
+      await fs.writeFile(syllabus, (await fs.readFile(syllabus, 'utf8')).replaceAll('⬜', '✅'));
+
+      await openDashboard();
+      assert.match(await page.evaluate(dueText), /Due Today \(2\).*Question 2\?/, 'longest overdue first');
+      assert.doesNotMatch(await page.evaluate(dueText), /Secret 2|Note two/);
+      await click('[data-recall-deck="due"] [data-reveal-card]');
+      assert.match(await page.evaluate(dueText), /Secret 2\..*Note two/);
+
+      await click('[data-recall-deck="due"] [data-recall-rating="solid"]');
+      await page.waitFor(() => document.querySelector('#dash-due-heading').textContent.includes('(1)'));
+      assert.match(await page.evaluate(dueText), /Question 1\?/);
+      assert.doesNotMatch(await page.evaluate(dueText), /Secret 1/);
+
+      // The save comes back as a file change, which must not redraw the page under the learner.
+      await page.evaluate(async () => {
+        window.shell = document.querySelector('.dashboard-shell');
+        await new Promise((resolve) => setTimeout(resolve, 700));
+      });
+      assert.equal(await page.evaluate(() => window.shell.isConnected), true);
+      assert.equal(await page.evaluate(() => document.activeElement.hasAttribute('data-reveal-card')), true);
+
+      await click('[data-recall-deck="due"] [data-reveal-card]');
+      await click('[data-recall-deck="due"] [data-recall-rating="missed"]');
+      await page.waitFor(() => !document.querySelector('[data-recall-deck="due"]'));
+      assert.match(await page.evaluate(dueText), /All caught up\. 1 scroll comes back tomorrow/);
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'dash-due-heading');
+
+      const saved = (await readNotes()).reviews;
+      assert.deepEqual([saved['1'].due, saved['2'].due], [addDays(today, 1), addDays(today, 7)]);
+      assert.equal((await readNotes()).lessons['2'].answer, 'Note two');
+
+      // The second save echoes back too, and must leave the page alone just like the first.
+      await page.evaluate(async () => {
+        window.shell = document.querySelector('.dashboard-shell');
+        await new Promise((resolve) => setTimeout(resolve, 700));
+      });
+      assert.equal(await page.evaluate(() => window.shell.isConnected), true);
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'dash-due-heading');
+    });
+
+    test('a rating given while a file change is loading is not undone by it', async () => {
+      const notesFile = path.join(courseDir, 'notes.json');
+      const notes = JSON.stringify({ lessons: {}, reviews: { 1: { step: 0, due: today }, 2: { step: 0, due: addDays(today, -1) } } });
+      await fs.writeFile(notesFile, notes);
+      const syllabus = path.join(courseDir, 'syllabus.md');
+      await fs.writeFile(syllabus, (await fs.readFile(syllabus, 'utf8')).replaceAll('⬜', '✅'));
+      await openDashboard();
+      assert.match(await page.evaluate(dueText), /Due Today \(2\)/);
+
+      // Hold the next library load after the server has answered it, so its copy predates the rating.
+      await page.evaluate(() => {
+        const realFetch = window.fetch;
+        window.fetch = async (url, ...rest) => {
+          const response = await realFetch(url, ...rest);
+          if (String(url).endsWith('/api/workspace') && !window.releaseLoad) {
+            await new Promise((resolve) => { window.releaseLoad = resolve; });
+          }
+          return response;
+        };
+      });
+      await fs.writeFile(notesFile, notes);
+      await page.waitFor(() => Boolean(window.releaseLoad));
+      await click('[data-recall-deck="due"] [data-reveal-card]');
+      await click('[data-recall-deck="due"] [data-recall-rating="solid"]');
+      await page.waitFor(() => document.querySelector('#dash-due-heading').textContent.includes('(1)'));
+      await page.evaluate(async () => {
+        window.shell = document.querySelector('.dashboard-shell');
+        window.releaseLoad();
+        await new Promise((resolve) => setTimeout(resolve, 900));
+      });
+      assert.match(await page.evaluate(dueText), /Due Today \(1\).*Question 1\?/);
+      assert.equal(await page.evaluate(() => window.shell.isConnected), true, 'the page was not redrawn');
+    });
+
+    test('a missed quiz question brings a studied lesson back tomorrow', async () => {
+      const quizCourse = path.join(topicsDir, 'artificial-intelligence/modern-ai-concepts');
+      const numbers = Array.from({ length: 15 }, (_, i) => i + 1);
+      const later = { step: 3, due: addDays(today, 15), rating: 'solid', ratedOn: addDays(today, -6), previous: null };
+      await fs.mkdir(path.join(quizCourse, 'lessons'), { recursive: true });
+      for (const n of numbers) {
+        await fs.writeFile(path.join(quizCourse, `lessons/${String(n).padStart(2, '0')}-part.md`), `📍 Lesson ${n} of 15 — Part ${n}\n\nText.\n`);
+      }
+      await fs.writeFile(
+        path.join(quizCourse, 'notes.json'),
+        JSON.stringify({ lessons: {}, reviews: Object.fromEntries(numbers.map((n) => [n, later])) })
+      );
+
+      await openDashboard();
+      await openQuizFold();
+      const wrong = await page.evaluate(() => {
+        while (true) {
+          document.querySelector('[data-quiz-option]').click();
+          if (document.querySelector('.quiz-feedback.is-wrong')) return document.querySelector('.quiz-feedback').textContent;
+          document.querySelector('#btn-quiz-next').click();
+        }
+      });
+      const [, number] = wrong.match(/Scroll (\d+) comes back for review tomorrow/);
+      await page.waitFor(() => Boolean(document.querySelector('#btn-quiz-next')));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const { reviews } = await readNotes(quizCourse);
+      assert.deepEqual([reviews[number].step, reviews[number].due], [0, addDays(today, 1)]);
+      assert.equal(Object.values(reviews).filter((review) => review.due === later.due).length, 14, 'the others are untouched');
+    });
+  });
+
+  describe('the database labs', () => {
+    /**
+     * How a learner finishes each lab, in lesson order.
+     * "a=b" picks a choice, "~a" flips a checkbox, "a:b" types or slides, and anything else presses a button.
+     */
+    const WALKTHROUGHS = {
+      'db-file-vs-database': 'run storage=database run storage=file accident=crash run accident=bad run',
+      'db-family-match': 'family=document family=key-value question=history family=graph question=similar',
+      'db-normalize': 'email cancel kind=separate email cancel',
+      'db-query-builder': '~lisbon ~group join=left ~sort',
+      'db-page-reader': 'run run layout=column run question=average run layout=row run',
+      'db-btree-walk': 'scan index range key:743 add key:744 add key:745 add',
+      'db-lsm-lab': 'save order=1002 save order=1003 save order=1004 save order=1005 save order=1006 save order=1001 find merge find',
+      'db-query-planner': '~hasIndex match:90 refresh',
+      'db-wal-crash': 'step cut restart reset step step step cut restart log=off step step step cut restart',
+      'db-last-item': 'ana ben ana ben ana ben strategy=lock ana ben ana ana ana ben strategy=deadlock ana ben ana ben',
+      'db-isolation-levels': 'play situation=lost play situation=skew play level=Serializable play level=Repeatable+Read situation=twice play situation=lost play',
+      'db-replicas-shards': 'place read network read policy=answer read tab=splits key=customer',
+      'db-choose': '#1 next #3 next #0 next #2 next #1 next #3',
+    };
+
+    test('all 13 can be finished, and finishing is what marks them verified', async () => {
+      const course = new URL('../topics/databases/how-databases-work', import.meta.url);
+      await fs.cp(course, path.join(topicsDir, 'databases/how-databases-work'), { recursive: true });
+      page = await chrome.openPage(`${baseUrl}#/databases/how-databases-work/lesson/1`);
+      for (const [index, [lab, walkthrough]] of Object.entries(WALKTHROUGHS).entries()) {
+        const lesson = index + 1;
+        await page.evaluate((n) => { location.hash = `#/databases/how-databases-work/lesson/${n}`; }, lesson);
+        await page.waitFor((type) => Boolean(document.querySelector(`[data-sandbox-type="${type}"] .sb-goals`)), lab);
+        const seen = await page.evaluate((steps) => {
+          const card = document.querySelector('[data-sandbox-type]');
+          const badge = card.querySelector('.sandbox-status-badge');
+          const log = [];
+          const find = (selector) => {
+            const el = card.querySelector(selector);
+            if (!el || el.disabled) throw new Error(`cannot use ${selector}`);
+            return el;
+          };
+          for (const step of steps) {
+            log.push(badge.classList.contains('is-done'));
+            const [, name, kind, value] = step.match(/^([^=:]*)([=:]?)(.*)$/);
+            if (kind === '=') find(`[data-set="${name}"][data-value="${value.replace('+', ' ')}"]`).click();
+            else if (kind === ':') {
+              const input = find(`[data-input="${name}"]`);
+              input.value = value;
+              input.dispatchEvent(new Event('input', { bubbles: true }));
+            } else if (step.startsWith('~')) find(`[data-toggle="${step.slice(1)}"]`).click();
+            else if (step.startsWith('#')) find(`[data-option="${step.slice(1)}"]`).click();
+            else find(`[data-do="${step}"]`).click();
+          }
+          return {
+            early: log.includes(true),
+            done: badge.classList.contains('is-done'),
+            goals: [...card.querySelectorAll('.sb-goals li')].map((li) => li.classList.contains('is-done')),
+            blankCells: [...card.querySelectorAll('td')].filter((td) => !td.textContent.trim()).length,
+          };
+        }, walkthrough.split(' '));
+        assert.deepEqual(seen, { early: false, done: true, goals: seen.goals.map(() => true), blankCells: 0 }, lab);
+      }
+      await page.evaluate(() => { location.hash = '#/'; });
+      await page.waitFor(() => Boolean(document.querySelector('.ring-kpi-list')));
+      const count = await page.evaluate(() => document.querySelector('.ring-kpi-list').textContent.match(/Labs Verified\s*(\S+)/)[1]);
+      assert.equal(count, '13/38');
+    });
   });
 });

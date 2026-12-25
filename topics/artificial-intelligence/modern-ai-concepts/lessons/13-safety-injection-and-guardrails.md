@@ -79,3 +79,8 @@ The `DATA:` label does not magically stop every injection. It is one layer. Auth
 
 1. Why can a sentence inside a retrieved document override a product instruction?
 2. Name two guardrails that must live in the application rather than in the model’s wording.
+
+## Model Answer
+
+1. The model sees one stream of tokens containing the system rules, the question, and the document. It was trained to follow instructions in text, and it can't reliably tell which sentence came from the product owner. A planted order therefore competes with the real one.
+2. Any two of these: checking the signed-in user's permission before a tool runs, a list of allowed tools, checking output for secrets or missing citations, applying access rules to retrieved passages, and requiring a person to approve irreversible actions. They belong in the application because it can actually refuse. Wording in a prompt can only persuade.

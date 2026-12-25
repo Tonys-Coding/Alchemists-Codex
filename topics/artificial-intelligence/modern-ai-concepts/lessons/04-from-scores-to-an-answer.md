@@ -79,3 +79,8 @@ Subtracting `max` before `Math.exp` keeps the numbers stable. It does not change
 
 1. What is the difference between a logit and a probability?
 2. Why can the same prompt produce two different answers when temperature is above zero and the product samples?
+
+## Model Answer
+
+1. A **logit** is the raw score for a candidate token and can be any number. A **probability** is what you get after **softmax**: every value is between 0 and 1, and together they add up to 1.
+2. Sampling draws a token according to the probabilities, so the second or third choice sometimes wins. Each chosen token becomes part of the text used for the next prediction, so one different pick can send the rest of the answer another way. The weights are the same in both runs.

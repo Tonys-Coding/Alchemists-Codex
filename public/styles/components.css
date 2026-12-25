@@ -2295,12 +2295,6 @@
   color: var(--ink-heading);
 }
 
-.flashcard-prompt {
-  margin: 0;
-  font-size: var(--text-reading);
-  line-height: 1.6;
-}
-
 .flashcard-answer-block {
   display: flex;
   flex-direction: column;
@@ -2322,6 +2316,7 @@
 }
 
 .flashcard-saved-note {
+  white-space: pre-line;
   font-family: var(--font-mono);
   font-size: 0.84rem !important;
   color: var(--ink-page);
@@ -2332,6 +2327,87 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-block-start: var(--space-1);
+}
+
+/* Recall check: model answer and self-rating, shared by scrolls and dashboard cards */
+.recall-check {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-4);
+  border-block-start: 2px solid var(--border-parchment);
+}
+
+.recall-check h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  color: var(--ink-heading);
+}
+
+/* Focus lands here after a reveal so screen readers read on from it. These aren't controls, so no ring. */
+.recall-check h3:focus,
+.flashcard-answer-block:focus,
+#dash-due-heading:focus {
+  outline: none;
+}
+
+.recall-prose {
+  inline-size: 100%;
+}
+
+.recall-prose > :last-child {
+  margin-block-end: 0;
+}
+
+.recall-check .recall-prose,
+.flashcard-answer-block .recall-prose {
+  font-size: 0.9375rem;
+}
+
+.recall-prose ul,
+.recall-prose ol {
+  padding-inline-start: 1.25rem;
+}
+
+.recall-answer-missing,
+.recall-question {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.recall-question {
+  font-weight: 600;
+  color: var(--ink-heading);
+}
+
+.recall-ratings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  inline-size: 100%;
+  max-inline-size: 30rem;
+}
+
+.recall-rating {
+  flex-direction: column;
+  gap: 2px;
+  min-block-size: 3rem;
+  padding-inline: var(--space-1);
+  letter-spacing: 0;
+}
+
+.recall-rating[aria-pressed="true"] {
+  background-color: var(--moss);
+  color: var(--moss-ink);
+}
+
+.recall-rating-due {
+  font-size: 0.68rem;
+  font-weight: 500;
+  text-transform: none;
 }
 
 /* 5. Upcoming Scrolls & Recent Notes */
@@ -2639,7 +2715,7 @@
 }
 
 .sandbox-status-badge.is-done {
-  background-color: var(--moss);
+  background-color: light-dark(var(--moss), oklch(42% 0.1 148));
   color: var(--moss-ink);
   border-color: oklch(26% 0.08 148);
 }
@@ -2709,6 +2785,7 @@
 }
 
 .sb-field input[type="range"] {
+  min-block-size: 2rem;
   accent-color: var(--crimson);
   inline-size: 100%;
   cursor: pointer;
@@ -3045,6 +3122,337 @@ button.sb-px-cell.is-on {
 
 .sb-ratchet-row.is-exposed {
   border-inline-start-color: var(--crimson);
+}
+
+/* Database labs: goals, choices, tables, and small pictures of data */
+.sb-goals {
+  padding: 10px 12px;
+  background-color: var(--page-right);
+  border: 2px solid var(--border-brass);
+}
+
+.sb-goals strong {
+  font-family: var(--font-display);
+  color: var(--ink-heading);
+}
+
+.sb-goals ul {
+  list-style: none;
+  margin: 6px 0 0 !important;
+  padding: 0 !important;
+  display: grid;
+  gap: 6px;
+}
+
+.sb-goals li {
+  display: grid;
+  grid-template-columns: 1.15rem 1fr;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.sb-goal-mark {
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+  margin-block-start: 0.1rem;
+  border: 2px solid var(--border-parchment-strong);
+}
+
+.sb-goals li.is-done .sb-goal-mark {
+  border: 0;
+}
+
+.sb-goal-mark .px-icon {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.sb-controls,
+.sb-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.sb-controls:empty,
+.sb-view:empty,
+.sb-controls[hidden] {
+  display: none;
+}
+
+.sb-choice-label {
+  display: block;
+  margin-block-end: 5px;
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  color: var(--ink-heading);
+}
+
+.sb-choice-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sb-subtab[aria-pressed="true"] {
+  background-color: var(--bg-timber);
+  color: var(--ink-lantern);
+  border-color: var(--border-brass);
+}
+
+.sandbox-card .btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sb-table-wrap {
+  overflow-x: auto;
+  background-color: var(--page-right);
+  border: 2px solid var(--border-parchment-strong);
+}
+
+.sb-table caption {
+  padding: 7px 10px;
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  text-align: start;
+  color: var(--ink-heading);
+}
+
+.sandbox-card .sb-table th,
+.sandbox-card .sb-table td {
+  padding: 6px 10px;
+  font-size: var(--text-xs);
+}
+
+.sb-table tr.is-marked td {
+  background-color: color-mix(in oklab, var(--border-brass) 28%, transparent);
+  font-weight: 700;
+}
+
+.sb-story {
+  margin: 0 !important;
+  padding-inline-start: 1.6rem !important;
+  display: grid;
+  gap: 5px;
+}
+
+.sb-story li {
+  margin: 0;
+  padding: 5px 9px;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  background-color: var(--page-right);
+  border-inline-start: 4px solid var(--border-parchment-strong);
+  overflow-wrap: anywhere;
+}
+
+.sb-story li.is-bad { border-inline-start-color: var(--crimson); }
+.sb-story li.is-stopped { border-inline-start-color: var(--border-brass); }
+.sb-story li.is-next { color: var(--ink-page-secondary); border-inline-start-style: dotted; }
+
+.sb-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 6px;
+  margin: 0;
+}
+
+.sb-facts > div {
+  padding: 7px 10px;
+  background-color: var(--page-right);
+  border: 1px solid var(--border-parchment-strong);
+}
+
+.sb-facts dt {
+  font-size: var(--text-xs);
+  color: var(--ink-page-secondary);
+}
+
+.sb-facts dd {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.sb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.sb-chips span {
+  padding: 2px 7px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  background-color: var(--page-right);
+  border: 1px solid var(--border-parchment-strong);
+}
+
+.sb-chips .is-new {
+  background-color: var(--crimson);
+  border-color: var(--crimson-dark);
+  color: var(--crimson-ink);
+}
+
+.sb-pages {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+  max-inline-size: 30rem;
+}
+
+.sb-pages span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  background-color: var(--page-right);
+  border: 1px solid var(--border-parchment-strong);
+}
+
+.sb-pages .is-disk { background-color: var(--crimson); color: var(--crimson-ink); }
+.sb-pages .is-memory { background-color: var(--moss-wash); color: var(--ink-page); border-color: var(--moss); }
+
+.sb-tree-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 5px;
+}
+
+.sb-node {
+  position: relative;
+  padding: 5px 8px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  background-color: var(--page-right);
+  border: 2px solid var(--border-parchment-strong);
+}
+
+.sb-node.is-visited { border-color: var(--crimson); }
+.sb-node.is-split { border-color: var(--moss); background-color: var(--moss-wash); }
+
+.sb-node mark {
+  padding-inline: 3px;
+  background-color: var(--border-brass);
+  color: oklch(20% 0.03 50);
+}
+
+.sb-node-step {
+  margin-inline-end: 6px;
+  padding-inline: 5px;
+  background-color: var(--crimson);
+  color: var(--crimson-ink);
+}
+
+.sb-entries {
+  list-style: none;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.sb-entries li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 10px;
+  margin: 0;
+  padding-block: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  border-block-end: 1px solid var(--border-parchment);
+}
+
+/* Lists in a lab fill their panel. The reading width is only for lesson text. */
+.sandbox-card :is(.sb-story, .sb-entries, .sb-goals ul),
+.sandbox-card :is(.sb-story, .sb-entries, .sb-goals) li { max-inline-size: none; }
+
+.sb-panel.is-checked { border-color: var(--crimson); }
+
+.sb-cost-list {
+  display: grid;
+  gap: 7px;
+}
+
+.sb-cost {
+  display: grid;
+  grid-template-columns: 7.2rem minmax(0, 1fr) 4.4rem;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+}
+
+.sb-cost > :last-child { text-align: end; }
+.sb-cost .sb-freq-track,
+.sb-cost .sb-freq-fill { display: block; }
+.sb-cost .is-guess { background-color: var(--border-brass); }
+
+/* Focus moves here so the new problem is read aloud. It isn't a control, so it needs no ring. */
+[data-round-title]:focus { outline: none; }
+
+.sb-round-text {
+  margin: 0 !important;
+  font-size: var(--text-sm) !important;
+}
+
+.sb-options {
+  display: grid;
+  gap: 7px;
+}
+
+.sb-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-block-size: 2.75rem;
+  padding: 8px 12px;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  text-align: start;
+  color: var(--ink-page);
+  background-color: var(--page-inset);
+  border: 2px solid var(--border-parchment-strong);
+  cursor: pointer;
+}
+
+.sb-option:hover:not(:disabled) { border-color: var(--border-brass); }
+.sb-option:disabled { cursor: default; }
+.sb-option:disabled:not(.is-right, .is-wrong) { opacity: 0.6; }
+.sb-option.is-right { border-color: var(--moss); background-color: var(--moss-wash); }
+.sb-option.is-wrong { border-color: var(--crimson); }
+.sb-option .px-icon { flex: none; inline-size: 1.1rem; block-size: 1.1rem; }
+
+/* On a phone, short choices share a line instead of taking one each. */
+@media (max-width: 768px) {
+  .sb-choice-options .sb-subtab { inline-size: auto; }
+
+  .sb-controls .sb-btn-group,
+  .sb-view > .sb-btn-group { flex-direction: row; }
+
+  .sb-controls .sb-btn-group > .btn {
+    flex: 1 1 8rem;
+    inline-size: auto;
+  }
+}
+
+@media (forced-colors: active) {
+  .sb-subtab[aria-pressed="true"],
+  .sb-pages .is-disk,
+  .sb-freq-fill {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    color: HighlightText;
+  }
 }
 
 /* ==========================================================================
@@ -3720,7 +4128,7 @@ mark.codex-highlight {
     animation: count-pop 0.32s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .flashcard-box.is-flipped {
+  .flashcard-answer-block {
     animation: card-reveal 0.28s cubic-bezier(0.22, 1, 0.36, 1);
   }
 

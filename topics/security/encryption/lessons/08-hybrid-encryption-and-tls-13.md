@@ -115,3 +115,8 @@ console.log({ keysMatch: clientAesKey.equals(serverAesKey), plaintext });
 Walk through what happens during a TLS 1.3 connection to `https://api.myapp.com`:
 1. Why does the protocol run **HKDF** after X25519 key agreement instead of using the raw shared secret directly?
 2. Which specific piece of the TLS 1.3 handshake stops a coffee-shop attacker from performing an active **Man-in-the-Middle** attack on the X25519 key exchange?
+
+## Model Answer
+
+1. The raw X25519 output isn't uniformly random, so it makes a poor key by itself. **HKDF** turns it into strong key material and expands it into separate keys for each direction.
+2. The **CertificateVerify** signature. The server signs the whole handshake so far, including both X25519 public keys, with the private key that matches its certificate. An attacker who swaps in their own X25519 key changes what was signed and can't create a new signature. The certificate alone isn't enough, because anyone can copy it.

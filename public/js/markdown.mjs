@@ -384,11 +384,19 @@ function renderTable(tableLines) {
   return `<div class="table-scroll" tabindex="0" aria-label="Scrollable comparison table"><table class="atelier-table">${thead}${tbody}</table></div>`;
 }
 
+/** Remove the model answer, so it only appears when the learner asks for it. Matches curriculum.mjs. */
+function withoutModelAnswer(text) {
+  return text.replace(
+    /(^|\n)(?:#{1,4}[ \t]*Model Answer\b[^\n]*|\*\*Model Answer:?\*\*:?|Model Answer:)[\s\S]*?(?=\n##\s|\n---\s*$|$)/i,
+    '$1'
+  );
+}
+
 /**
  * Extract top-level H2 section metadata and estimated reading time from lesson markdown.
  */
 export function extractLessonOutline(markdown, { excludeActiveRecall = true } = {}) {
-  const text = String(markdown || '');
+  const text = withoutModelAnswer(String(markdown || ''));
   const words = text.replace(/```[\s\S]*?```/g, ' ').trim().split(/\s+/).filter(Boolean).length;
   const minutes = Math.max(2, Math.round(words / 185));
   const sections = [];
@@ -418,7 +426,7 @@ export function extractLessonOutline(markdown, { excludeActiveRecall = true } = 
 export function renderMarkdown(markdown, { skipFirstHeading = false, stripActiveRecall = false, assetBaseUrl = '' } = {}) {
   let sourceText = String(markdown || '');
   if (stripActiveRecall) {
-    sourceText = sourceText.replace(/\n##\s+Active Recall Check[\s\S]*$/i, '').trim();
+    sourceText = withoutModelAnswer(sourceText).replace(/\n##\s+Active Recall Check[\s\S]*$/i, '').trim();
   }
   // Includes U+2028/2029 and lone CR: "." in the block patterns below stops at them too.
   const lines = sourceText.split(/\r\n|[\n\r\u2028\u2029]/);

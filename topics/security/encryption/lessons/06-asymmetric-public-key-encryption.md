@@ -109,3 +109,8 @@ console.log('Session key matched:', aesSessionKey.equals(recoveredKey)); // true
 
 1. Why can a developer safely upload their `~/.ssh/id_ed25519.pub` file to a public GitHub profile without compromising their account, while leaking `~/.ssh/id_ed25519` is an immediate emergency?
 2. Why does modern TLS prefer **256-bit ECC** over **3072-bit RSA** for mobile browsers?
+
+## Model Answer
+
+1. The `.pub` file is the **public key**, which is made to be shared. GitHub uses it to check that you hold the matching private key, and nobody can work backward from it to that private key. The other file **is** the private key. Anyone who has it can sign in as you until you remove the key from your account.
+2. A 256-bit ECC key gives roughly the same security as a 3,072-bit RSA key and is 12 times smaller. The handshake sends less data and needs less computation, so pages connect faster and use less battery.

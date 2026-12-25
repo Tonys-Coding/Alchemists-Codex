@@ -73,3 +73,8 @@ The model call is ordinary generation. The new engineering is the search, the ch
 
 1. What are the two main steps of RAG, and which step usually causes a missing fact?
 2. Why should a RAG prompt say what to do when the retrieved passages do not contain the answer?
+
+## Model Answer
+
+1. **Retrieve** the relevant passages, then **generate** an answer from them. A missing fact is usually a retrieval failure: the right passage never reached the context window, so the model had nothing to work from.
+2. Without that instruction, the model tends to fill the gap with a fluent guess. Telling it to say the notes don't cover the question turns a made-up answer into an honest one.

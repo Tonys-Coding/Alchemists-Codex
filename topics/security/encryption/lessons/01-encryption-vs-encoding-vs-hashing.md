@@ -116,3 +116,8 @@ A junior teammate builds an Express endpoint that stores a user's **login passwo
 
 1. Which two concepts did they mix up?
 2. What should they use for the **password**, and what should they use for the **GitHub OAuth token**—and *why*?
+
+## Model Answer
+
+1. They used **encoding** where they needed **hashing**, and **hashing** where they needed **encryption**.
+2. The password should be **hashed** with a slow password hasher such as **Argon2** or **bcrypt**. The app only has to check whether a login matches, so nobody should ever be able to turn the stored value back into the password. Base64 has no key, so anyone who reads the table can decode it. The GitHub token should be **encrypted** with **AES-256-GCM**. The backend has to send the real token to GitHub later, so it must be able to get it back with a key. A SHA-256 digest is one-way, so the original token would be lost for good.

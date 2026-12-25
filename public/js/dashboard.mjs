@@ -1,5 +1,8 @@
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { getCompletedLabs } from './sandboxes.mjs?v=8';
+import { LAB_COUNT, getCompletedLabs } from './sandboxes.mjs?v=9';
+import { renderMarkdown } from './markdown.mjs?v=10';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=1';
+import { buildReviewQueue, dayKey, describeDay, reviewAfterQuizMiss, reviewDay } from './review.mjs?v=1';
 
 const STORAGE_KEYS = {
   lastVisited: 'codex-last-visited',
@@ -85,7 +88,7 @@ const ENCRYPTION_QUIZ_BANK = [
   {
     id: 'enc-q1',
     topicSlug: 'encryption',
-    lessonNumber: 1,
+    lessonNumber: 2,
     question: 'According to Kerckhoffs’s Principle, what should the security of a modern encryption system depend on?',
     options: [
       'Keeping the encryption algorithm secret so attackers cannot reverse-engineer it.',
@@ -99,7 +102,7 @@ const ENCRYPTION_QUIZ_BANK = [
   {
     id: 'enc-q2',
     topicSlug: 'encryption',
-    lessonNumber: 3,
+    lessonNumber: 4,
     question: 'Why does encrypting an image in AES-ECB mode famously still reveal the silhouette of the ECB Penguin?',
     options: [
       'ECB uses a key that is too short for modern CPUs.',
@@ -155,7 +158,7 @@ const ENCRYPTION_QUIZ_BANK = [
   {
     id: 'enc-q6',
     topicSlug: 'encryption',
-    lessonNumber: 8,
+    lessonNumber: 7,
     question: 'When Alice creates a digital signature on a software release using Ed25519, which key signs and which key verifies?',
     options: [
       'Alice signs with her public key; everyone verifies with her private key.',
@@ -319,7 +322,205 @@ const AI_QUIZ_BANK = [
   },
 ];
 
-const QUIZ_BANKS = {
+const DATABASE_QUIZ_BANK = [
+  {
+    id: 'db-q1',
+    category: 'databases',
+    topicSlug: 'how-databases-work',
+    lessonNumber: 1,
+    question: 'Two checkouts save orders to the same JSON file at the same moment. What is the most likely result?',
+    options: [
+      'Both orders are saved, because the second write waits for the first one.',
+      'One order quietly disappears, because each checkout wrote back its own copy.',
+      'The file system notices the clash and merges the two versions of the file.',
+      'Both checkouts fail and show an error to the shopper.',
+    ],
+    correctIndex: 1,
+    explanation: 'Each program read the old file, added its own order, and wrote the whole file back. The second write replaces the first, and nothing reports an error.',
+  },
+  {
+    id: 'db-q2',
+    category: 'databases',
+    topicSlug: 'how-databases-work',
+    lessonNumber: 2,
+    question: 'A page always loads one complete order by its ID, and orders vary a lot in shape. Which family is the most natural fit?',
+    options: [
+      'A graph database, because orders connect to products.',
+      'A wide-column database, because it handles many writes.',
+      'A document database, because one read returns the whole order.',
+      'A column store, because it reads only a few columns.',
+    ],
+    correctIndex: 2,
+    explanation: 'A document keeps the order and its items together, so one read by ID returns everything, and two orders don’t have to have the same fields.',
+  },
+  {
+    id: 'db-q3',
+    category: 'databases',
+    topicSlug: 'how-databases-work',
+    lessonNumber: 3,
+    question: 'In one big orders table, a customer’s email is repeated on every row. What is the main danger?',
+    options: [
+      'Updating some rows and missing others leaves two different emails.',
+      'The table can’t have a primary key any more.',
+      'Reading one order becomes impossible without a join.',
+      'The database refuses to store repeated values.',
+    ],
+    correctIndex: 0,
+    explanation: 'This is an update anomaly. Storing the email once in a customers table means there is only one place to change it.',
+  },
+  {
+    id: 'db-q4',
+    category: 'databases',
+    topicSlug: 'how-databases-work',
+    lessonNumber: 4,
+    question: 'You list every customer with their order count, but customers with no orders are missing. What should you change?',
+    options: [
+      'Add ORDER BY, so that the empty rows are sorted in.',
+      'Replace COUNT with SUM, so that zero is included.',
+      'Put the filter in HAVING instead of WHERE.',
+      'Use LEFT JOIN, so that customers without a match are kept.',
+    ],
+    correctIndex: 3,
+    explanation: 'A plain JOIN keeps only rows that have a match on both sides. LEFT JOIN keeps every row from the left table and fills the gaps with NULL.',
+  },
+  {
+    id: 'db-q5',
+    category: 'databases',
+    topicSlug: 'how-databases-work',
+    lessonNumber: 5,
+    question: 'Why does a column store calculate an average over millions of rows so quickly?',
+    options: [
+      'It keeps every table entirely in memory, even huge ones.',
+      'It reads only the pages of the one column it needs.',
+      'It updates the average each time a row is added.',
+      'It reads random pages faster than a row store does.',
+    ],
+    correctIndex: 1,
+    explanation: 'A row store has to read whole rows, including columns nobody asked for. A column store reads one column, and similar values also compress well.',
+  },
+  {
+    id: 'db-q6',
+    category: 'databases',
+    topicSlug: 'how-databases-work',
+    lessonNumber: 6,
+    question: 'There is an index on (customer_id, placed_at). Which query can’t use it to jump straight to the right rows?',
+    options: [
+      'All orders for customer 7.',
+      'The orders for customer 7 in March.',
+      'The newest order for customer 7.',
+      'All orders placed on 4 March, for any customer.',
+    ],
+    correctIndex: 3,
+    explanation: 'The index is sorted by customer first, then by date. Without a customer, one day’s orders are scattered all through it, like looking for every “Ana” in a phone book sorted by last name.',
+  },
+  {
+    id: 'db-q7',
+    category: 'databases',
+    topicSlug: 'how-databases-work',
+    lessonNumber: 7,
+    question: 'What does an LSM-tree do when you change a value that is already in a file on disk?',
+    options: [
+      'It adds a new entry and leaves the old one until a later merge.',
+      'It finds the old value and edits that file in place.',
+      'It locks the file until every reader has finished.',
+      'It rebuilds all of its files so that they stay sorted.',
+    ],
+    correctIndex: 0,
+    explanation: 'Files are never edited after they are written. Reads use the newest entry, and compaction removes the old ones later. That is what makes writes cheap.',
+  },
+  {
+    id: 'db-q8',
+    category: 'databases',
+    topicSlug: 'how-databases-work',
+    lessonNumber: 8,
+    question: 'A column has an index, but the plan shows a full scan for a status that 99% of orders have. What is going on?',
+    options: [
+      'The index was damaged by all those updates and has to be rebuilt.',
+      'The planner never uses an index on a column that stores text.',
+      'Reading everything in order is cheaper than jumping around for almost every row.',
+      'The query needs a LIMIT before an index can be used.',
+    ],
+    correctIndex: 2,
+    explanation: 'An index saves work only when it skips most of the table. When nearly every row matches, a full scan is the right choice.',
+  },
+  {
+    id: 'db-q9',
+    category: 'databases',
+    topicSlug: 'how-databases-work',
+    lessonNumber: 9,
+    question: 'The power fails right after a customer sees “order confirmed”, before the table’s pages reach the disk. Why is the order safe?',
+    options: [
+      'The customer’s browser sees the failure and sends the order again.',
+      'Every database keeps a second machine with a full copy of its memory.',
+      'The database finishes writing before the power is lost.',
+      'The change was already saved in the write-ahead log, so it can be replayed.',
+    ],
+    correctIndex: 3,
+    explanation: 'The log reaches the disk before the database says “confirmed”. After a restart, committed changes in the log are applied again.',
+  },
+  {
+    id: 'db-q10',
+    category: 'databases',
+    topicSlug: 'how-databases-work',
+    lessonNumber: 10,
+    question: 'Which change stops two shoppers from both buying the last lamp?',
+    options: [
+      'Put the read and the write in the same transaction, with default settings.',
+      'Read the stock twice before saving the new number.',
+      'UPDATE … SET stock = stock - 1 WHERE stock > 0, then check how many rows changed.',
+      'Add an index to the stock column to make the update faster.',
+    ],
+    correctIndex: 2,
+    explanation: 'The check and the change happen in one step, so the second shopper’s update changes 0 rows. A transaction at the default level can still lose an update.',
+  },
+  {
+    id: 'db-q11',
+    category: 'databases',
+    topicSlug: 'how-databases-work',
+    lessonNumber: 11,
+    question: 'Two people each check that someone else is on shift, and then both leave. They changed different rows. Which level is guaranteed to stop this?',
+    options: [
+      'Read Committed',
+      'Serializable',
+      'Repeatable Read',
+      'Read Uncommitted',
+    ],
+    correctIndex: 1,
+    explanation: 'This is write skew. Only Serializable promises a result that matches the transactions running one at a time. One of them is stopped and has to be run again.',
+  },
+  {
+    id: 'db-q12',
+    category: 'databases',
+    topicSlug: 'how-databases-work',
+    lessonNumber: 12,
+    question: 'What does the CAP theorem ask you to decide?',
+    options: [
+      'What to do while a broken network keeps machines apart: refuse, or answer with possibly old data.',
+      'Which two of speed, cost, and safety matter most to you when you first set up the database.',
+      'Whether to use replicas or shards as your data grows.',
+      'How many copies of the data you need to restore it safely after a disaster.',
+    ],
+    correctIndex: 0,
+    explanation: 'Networks do break, so that part isn’t a choice. While machines can’t talk, each one either refuses to answer or risks being out of date.',
+  },
+  {
+    id: 'db-q13',
+    category: 'databases',
+    topicSlug: 'how-databases-work',
+    lessonNumber: 13,
+    question: 'You save an order in PostgreSQL and then update a search engine. How do you make sure the search engine always catches up?',
+    options: [
+      'Update the search engine first, and save the order only if that worked.',
+      'Wrap both updates in one PostgreSQL transaction, so that they commit together.',
+      'Save an outbox row in the order’s transaction, and let a worker retry until it is done.',
+      'Rebuild the search engine after every order.',
+    ],
+    correctIndex: 2,
+    explanation: 'One transaction can’t cover two separate systems. The outbox row is saved with the order or not at all, so the update can’t be forgotten.',
+  },
+];
+
+export const QUIZ_BANKS = {
   encryption: {
     id: 'encryption',
     title: 'Encryption & Applied Cryptography',
@@ -334,6 +535,13 @@ const QUIZ_BANKS = {
     topicSlug: 'modern-ai-concepts',
     questions: AI_QUIZ_BANK,
   },
+  databases: {
+    id: 'databases',
+    title: 'How Databases Work',
+    category: 'databases',
+    topicSlug: 'how-databases-work',
+    questions: DATABASE_QUIZ_BANK,
+  },
 };
 
 function activeQuizBank() {
@@ -343,12 +551,12 @@ function activeQuizBank() {
 const FUTURE_ROADMAP = [
   {
     id: 'sm2-spaced-rep',
-    title: 'SM-2 Spaced-Repetition Scheduler',
-    status: 'next-up',
-    statusLabel: 'Next Up',
+    title: 'Spaced Review Schedule',
+    status: 'live',
+    statusLabel: 'Live',
     pillar: 'Retention Engine',
     icon: 'flame',
-    summary: 'Automatically resurfaces sealed scrolls and active-recall riddles on adaptive forgetting-curve intervals (1d, 3d, 7d, 21d) driven by your flashcard confidence ratings.',
+    summary: 'Sealed scrolls come back after 1, 3, 7, 21, and 60 days. Your rating against the model answer decides whether the gap grows, repeats, or starts over, and a missed quiz question brings its scroll back sooner.',
     impact: 'Prevents post-course decay so concepts stay interview- and production-ready months later.',
   },
   {
@@ -358,7 +566,7 @@ const FUTURE_ROADMAP = [
     statusLabel: 'Live · Expanding',
     pillar: 'Hands-On Mastery',
     icon: 'bolt',
-    summary: 'Client-side labs sit inside the scrolls: Encryption experiments such as AES-GCM and TLS, plus Modern AI labs for tokens, attention, retrieval, tools, and guardrails.',
+    summary: 'Client-side labs sit inside the scrolls: Encryption experiments such as AES-GCM and TLS, Modern AI labs for tokens, retrieval, and guardrails, and Databases labs for indexes, crashes, and shoppers who race for the last lamp.',
     impact: 'Bridges reading theory and a live experiment without leaving the scroll.',
   },
   {
@@ -436,13 +644,6 @@ function writeJsonStorage(key, value) {
   }
 }
 
-function todayKey(date = new Date()) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 export function saveLastVisited(category, topic, lessonNumber = null, view = 'lesson') {
   if (!category || !topic) return;
   writeJsonStorage(STORAGE_KEYS.lastVisited, {
@@ -459,7 +660,7 @@ export function getLastVisited() {
 }
 
 export function recordStudyActivity(kind, meta = {}) {
-  const day = todayKey();
+  const day = dayKey();
   const activity = readJsonStorage(STORAGE_KEYS.activity, { days: {}, xpBonus: 0 });
   activity.days = activity.days || {};
   activity.days[day] = (activity.days[day] || 0) + 1;
@@ -469,7 +670,7 @@ export function recordStudyActivity(kind, meta = {}) {
     note: 25,
     'quiz-hit': 20,
     sandbox: 15,
-    flashcard: 10,
+    review: 10,
     visit: 5,
   };
   activity.xpBonus = (activity.xpBonus || 0) + (xpMap[kind] || 5);
@@ -519,7 +720,7 @@ function computeTelemetry(workspace) {
   const dayCounts = { ...(activity.days || {}) };
   for (const note of workspace.recentNotes || []) {
     if (note.updatedAt) {
-      const k = todayKey(new Date(note.updatedAt));
+      const k = dayKey(new Date(note.updatedAt));
       dayCounts[k] = Math.max(dayCounts[k] || 0, 1);
     }
   }
@@ -530,7 +731,7 @@ function computeTelemetry(workspace) {
   for (let i = 13; i >= 0; i--) {
     const dt = new Date(now);
     dt.setDate(now.getDate() - i);
-    const key = todayKey(dt);
+    const key = dayKey(dt);
     const count = dayCounts[key] || 0;
     const level = count === 0 ? 0 : count === 1 ? 1 : count <= 3 ? 2 : count <= 6 ? 3 : 4;
     heatmapDays.push({
@@ -611,33 +812,27 @@ function resolveContinueTarget(workspace) {
   };
 }
 
-function buildFlashcards(workspace) {
-  const cards = [];
-  const notesLookup = new Map();
-  for (const n of workspace.recentNotes || []) {
-    notesLookup.set(`${n.category}/${n.topic}/${n.lessonNumber}`, n.answer);
-  }
-  for (const cat of workspace.categories || []) {
-    for (const topic of cat.topics || []) {
-      for (const lesson of topic.lessons || []) {
-        const prompt = (lesson.activeRecallPrompt || '').trim();
-        if (!prompt && !lesson.covers) continue;
-        cards.push({
-          category: topic.category,
-          topicSlug: topic.slug,
-          topicTitle: topic.title,
-          lessonNumber: lesson.number,
-          lessonTitle: lesson.title,
-          level: lesson.level,
-          completed: lesson.completed,
-          prompt: prompt || `Explain the core mental model behind "${lesson.title}" and one real-world gotcha in your own words.`,
-          hint: lesson.covers || 'Review this scroll to verify your explanation.',
-          savedNote: notesLookup.get(`${topic.category}/${topic.slug}/${lesson.number}`) || '',
-        });
-      }
-    }
-  }
-  return cards;
+/** Every lesson with something to recall, whether or not it is due. */
+function buildFlashcards(topics) {
+  return topics.flatMap((topic) =>
+    topic.lessons.filter((lesson) => lesson.activeRecallPrompt || lesson.covers).map((lesson) => ({ topic, lesson }))
+  );
+}
+
+/** A lesson's address, as the "open lesson" buttons use it. */
+function lessonPath({ topic, lesson }) {
+  return `${topic.category}/${topic.slug}/${lesson.number}`;
+}
+
+function currentCard(cards, deck) {
+  return cards[deck][dashUiState.cardIndex[deck] % cards[deck].length];
+}
+
+/** The lesson a quiz question is about, or null if that course isn't in this library. */
+function findQuizLesson(workspace, question) {
+  const { category, topicSlug } = activeQuizBank();
+  const topic = workspace.categories.flatMap((c) => c.topics).find((t) => t.category === category && t.slug === topicSlug);
+  return topic?.lessons.find((lesson) => lesson.number === question.lessonNumber) || null;
 }
 
 function buildRealmCatalog(workspace) {
@@ -688,8 +883,9 @@ const dashUiState = {
   quizSelectedOption: null,
   quizScore: 0,
   quizFinished: false,
-  cardIndex: 0,
-  cardFlipped: false,
+  // Two decks: 'due' is today's reviews, 'all' is every lesson.
+  cardIndex: { due: 0, all: 0 },
+  revealedCard: { due: null, all: null }, // the lesson path of the card showing its answer
   roadmapFilter: 'all', // 'all' | 'next-up' | 'planned' | 'exploratory'
   selectedHeatDay: null,
   openFolds: new Set(), // labels of the folds the learner has open
@@ -699,10 +895,11 @@ export function renderDashboard({ container, workspace, handlers }) {
   const telemetry = computeTelemetry(workspace);
   const continueTarget = resolveContinueTarget(workspace);
   const realms = buildRealmCatalog(workspace);
-  const flashcards = buildFlashcards(workspace);
   const roadmapPins = getRoadmapPins();
 
   const allTopics = (workspace.categories || []).flatMap((c) => c.topics || []);
+  const reviewQueue = buildReviewQueue(allTopics, dayKey());
+  const cards = { due: reviewQueue.due, all: buildFlashcards(allTopics) };
   const unsealedQueue = [];
   for (const topic of allTopics) {
     for (const l of topic.lessons || []) {
@@ -857,7 +1054,7 @@ export function renderDashboard({ container, workspace, handlers }) {
             </svg>
             <dl class="ring-kpi-list">
               <div><dt>Active Realms</dt><dd>${telemetry.stats.categories}</dd></div>
-              <div><dt>Labs Verified</dt><dd>${getCompletedLabs().size}/10</dd></div>
+              <div><dt>Labs Verified</dt><dd>${getCompletedLabs().size}/${LAB_COUNT}</dd></div>
               <div><dt>Recall Notes</dt><dd>${telemetry.stats.totalNotes || 0}</dd></div>
               <div><dt>Quiz Hits</dt><dd>${telemetry.quizStats.correct}/${telemetry.quizStats.answered}</dd></div>
             </dl>
@@ -1056,7 +1253,7 @@ export function renderDashboard({ container, workspace, handlers }) {
   `;
 
   // Build Interactive Quiz & Spaced Recall Arena
-  const arenaHtml = renderArenaSection(flashcards);
+  const arenaHtml = renderArenaSection(workspace, cards);
 
   // Build Study Queue & Recent Recall Notes
   const ledgerHtml = `
@@ -1162,6 +1359,7 @@ export function renderDashboard({ container, workspace, handlers }) {
             { key: 'planned', label: 'Planned' },
             { key: 'exploratory', label: 'Exploratory' },
           ]
+            .filter((f) => f.key === 'all' || FUTURE_ROADMAP.some((item) => item.status === f.key))
             .map(
               (f) =>
                 `<button type="button" class="roadmap-filter-btn" aria-pressed="${dashUiState.roadmapFilter === f.key}" data-roadmap-filter="${f.key}">${f.label}</button>`
@@ -1199,6 +1397,7 @@ export function renderDashboard({ container, workspace, handlers }) {
   container.innerHTML = `
     <div class="dashboard-shell">
       ${heroHtml}
+      ${allTopics.length ? renderDueSection(cards, reviewQueue) : ''}
       ${realmsHtml}
       ${analyticsHtml}
       ${arenaHtml}
@@ -1208,7 +1407,7 @@ export function renderDashboard({ container, workspace, handlers }) {
   `;
 
   foldDashboardSections(container);
-  bindDashboardEvents({ container, workspace, flashcards, handlers });
+  bindDashboardEvents({ container, workspace, cards, handlers });
 }
 
 function foldDashboardSections(container) {
@@ -1237,7 +1436,72 @@ function foldDashboardSections(container) {
   }
 }
 
-function renderArenaSection(flashcards) {
+/** One recall card: the question, then on request the model answer, the learner's own note, and the ratings. */
+function renderRecallCard(cards, deck) {
+  const card = currentCard(cards, deck);
+  const { topic, lesson } = card;
+  const total = cards[deck].length;
+  const isRevealed = dashUiState.revealedCard[deck] === lessonPath(card);
+  const prompt = lesson.activeRecallPrompt || `Explain the core mental model behind "${lesson.title}" and one real-world gotcha in your own words.`;
+
+  return `
+    <div class="flashcard-stage" data-recall-deck="${deck}">
+      <div class="quiz-top-meta">
+        <span class="quiz-topic-pill">${pxGemForLevel(lesson.level?.key)} ${escapeHtml(topic.title)} &middot; Scroll ${lesson.number}</span>
+        <span class="quiz-counter">Card ${(dashUiState.cardIndex[deck] % total) + 1} of ${total}</span>
+      </div>
+
+      <div class="flashcard-box">
+        <div class="flashcard-kicker">${isRevealed ? 'CHECK YOUR ANSWER' : 'ACTIVE RECALL PROMPT'}</div>
+        <h3 class="flashcard-heading">Ch.${lesson.number} — ${escapeHtml(lesson.title)}</h3>
+        <div class="prose recall-prose">${renderMarkdown(prompt)}</div>
+        ${
+          isRevealed
+            ? `
+            <div class="flashcard-answer-block" tabindex="-1">
+              <div class="flashcard-sublabel">Model Answer</div>
+              ${renderModelAnswer(lesson)}
+              <div class="flashcard-sublabel">Your Inscribed Note</div>
+              <p class="flashcard-saved-note">${lesson.savedAnswer?.trim() ? escapeHtml(lesson.savedAnswer) : '<em>No note inscribed yet. Open the scroll to write your answer.</em>'}</p>
+            </div>
+            <p class="recall-question">How well did you remember it?</p>
+            ${renderRatings(lesson)}
+          `
+            : ''
+        }
+        <div class="flashcard-actions">
+          ${isRevealed ? '' : `<button type="button" class="btn btn-brass" data-reveal-card>${pxIcon('spark')} Reveal Answer</button>`}
+          ${total > 1 ? '<button type="button" class="btn btn-parchment" data-skip-card>Skip Card &rarr;</button>' : ''}
+          <button type="button" class="btn btn-parchment" data-dash-open-lesson="${escapeHtml(lessonPath(card))}">
+            ${pxIcon('scroll')} Open Scroll ${lesson.number}
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderDueSection(cards, { due, nextDay, nextCount }) {
+  let lead = "Nothing to review yet. Stamp a scroll's seal when you finish it, and it comes back here the next day.";
+  if (due.length) {
+    lead = 'Answer from memory, reveal the model answer, then rate yourself. The better you remember a scroll, the longer until it returns.';
+  } else if (nextDay) {
+    lead = `All caught up. ${nextCount === 1 ? '1 scroll comes' : `${nextCount} scrolls come`} back ${describeDay(nextDay, dayKey())}.`;
+  }
+  return `
+    <section class="dash-section" aria-labelledby="dash-due-heading">
+      <div class="dash-section-head">
+        <div>
+          <h2 id="dash-due-heading" class="dash-section-title" tabindex="-1">${pxIcon('flame')} Due Today${due.length ? ` (${due.length})` : ''}</h2>
+          <p class="dash-section-sub">${lead}</p>
+        </div>
+      </div>
+      ${due.length ? `<div class="dash-card">${renderRecallCard(cards, 'due')}</div>` : ''}
+    </section>
+  `;
+}
+
+function renderArenaSection(workspace, cards) {
   const isQuiz = dashUiState.arenaTab === 'quiz';
   const bank = activeQuizBank();
   const questions = bank.questions;
@@ -1263,6 +1527,9 @@ function renderArenaSection(flashcards) {
   } else {
     const answered = dashUiState.quizSelectedOption !== null;
     const isRight = answered && dashUiState.quizSelectedOption === q.correctIndex;
+    const today = dayKey();
+    const missedLesson = answered && !isRight ? findQuizLesson(workspace, q) : null;
+    const missedDay = missedLesson && reviewDay(missedLesson, today);
     quizBodyHtml = `
       <div class="quiz-stage">
         <div class="arena-mode-tabs" role="tablist" aria-label="Quiz course">
@@ -1319,6 +1586,7 @@ function renderArenaSection(flashcards) {
                 </button>
               </div>
               <p>${escapeHtml(q.explanation)}</p>
+              ${missedDay ? `<p class="quiz-review-note">${pxIcon('flame')} Scroll ${q.lessonNumber} comes back for review ${describeDay(missedDay, today)}.</p>` : ''}
               <div class="quiz-next-wrap">
                 <button type="button" class="btn btn-crimson" id="btn-quiz-next">
                   ${dashUiState.quizIndex + 1 < totalQ ? 'Next Question &rarr;' : 'Finish Trial &amp; Claim Rank XP'}
@@ -1332,51 +1600,9 @@ function renderArenaSection(flashcards) {
     `;
   }
 
-  let flashcardBodyHtml = '';
-  if (flashcards.length === 0) {
-    flashcardBodyHtml = `<p class="dash-empty-note">Add a course with lessons to populate your Spaced Recall Flashcard Deck.</p>`;
-  } else {
-    const safeIdx = dashUiState.cardIndex % flashcards.length;
-    const card = flashcards[safeIdx];
-    flashcardBodyHtml = `
-      <div class="flashcard-stage">
-        <div class="quiz-top-meta">
-          <span class="quiz-topic-pill">${pxGemForLevel(card.level?.key)} ${escapeHtml(card.topicTitle)} &middot; Scroll ${card.lessonNumber}</span>
-          <span class="quiz-counter">Card ${safeIdx + 1} of ${flashcards.length}</span>
-        </div>
-
-        <div class="flashcard-box ${dashUiState.cardFlipped ? 'is-flipped' : ''}">
-          <div class="flashcard-kicker">${dashUiState.cardFlipped ? 'YOUR SAVED NOTE &amp; SCROLL GUIDE' : 'ACTIVE RECALL PROMPT'}</div>
-          <h3 class="flashcard-heading">Ch.${card.lessonNumber} — ${escapeHtml(card.lessonTitle)}</h3>
-          ${
-            !dashUiState.cardFlipped
-              ? `
-              <p class="flashcard-prompt">${escapeHtml(card.prompt)}</p>
-              <div class="flashcard-actions">
-                <button type="button" class="btn btn-brass" id="btn-flip-card">${pxIcon('spark')} Reveal Saved Note &amp; Hint</button>
-                <button type="button" class="btn btn-parchment" id="btn-card-next-skip">Skip Card &rarr;</button>
-              </div>
-            `
-              : `
-              <div class="flashcard-answer-block">
-                <div class="flashcard-sublabel">What This Scroll Covers:</div>
-                <p>${escapeHtml(card.hint)}</p>
-                <div class="flashcard-sublabel">Your Inscribed Note:</div>
-                <p class="flashcard-saved-note">${card.savedNote ? escapeHtml(card.savedNote) : '<em>No note inscribed yet — jump to the scroll to write your answer.</em>'}</p>
-              </div>
-              <div class="flashcard-actions">
-                <button type="button" class="btn btn-parchment" id="btn-card-review">Needs Review (Next)</button>
-                <button type="button" class="btn btn-moss" id="btn-card-solid">${pxStatusIcon(true)} Solid Recall (+10 XP)</button>
-                <button type="button" class="btn btn-crimson" data-dash-open-lesson="${escapeHtml(card.category)}/${escapeHtml(card.topicSlug)}/${card.lessonNumber}">
-                  ${pxIcon('scroll')} Open Scroll ${card.lessonNumber}
-                </button>
-              </div>
-            `
-          }
-        </div>
-      </div>
-    `;
-  }
+  const flashcardBodyHtml = cards.all.length
+    ? renderRecallCard(cards, 'all')
+    : '<p class="dash-empty-note">Add a course with lessons to fill your recall deck.</p>';
 
   return `
     <section class="dash-section" id="dash-quiz-arena" aria-labelledby="dash-arena-heading">
@@ -1390,7 +1616,7 @@ function renderArenaSection(flashcards) {
             ${pxIcon('bolt')} Knowledge Blitz (Quiz)
           </button>
           <button type="button" class="arena-tab-btn" role="tab" aria-selected="${!isQuiz}" data-arena-tab="flashcards">
-            ${pxIcon('scroll')} Spaced Recall Deck (${flashcards.length})
+            ${pxIcon('scroll')} All Recall Cards (${cards.all.length})
           </button>
         </div>
       </div>
@@ -1402,7 +1628,23 @@ function renderArenaSection(flashcards) {
   `;
 }
 
-function bindDashboardEvents({ container, workspace, flashcards, handlers }) {
+/** Missing a quiz question about a studied lesson moves that lesson's next review up to tomorrow. */
+function bringBackMissedLesson(workspace, question, handlers) {
+  const today = dayKey();
+  const lesson = findQuizLesson(workspace, question);
+  const day = lesson && reviewDay(lesson, today);
+  if (!day || day <= today) return; // Not studied yet, or already in today's reviews.
+
+  const { category, topicSlug } = activeQuizBank();
+  const previous = lesson.review;
+  lesson.review = reviewAfterQuizMiss(previous, today);
+  handlers.saveReview(category, topicSlug, lesson.number, lesson.review).catch((err) => {
+    lesson.review = previous;
+    handlers.showToast(err.message || 'Could not save your review');
+  });
+}
+
+function bindDashboardEvents({ container, workspace, cards, handlers }) {
   const rerender = () => renderDashboard({ container, workspace, handlers });
 
   // Open lesson / syllabus buttons
@@ -1522,6 +1764,7 @@ function bindDashboardEvents({ container, workspace, flashcards, handlers }) {
       } else {
         recordStudyActivity('quiz-miss', { finishedRound: dashUiState.quizIndex + 1 === questions.length });
         handlers.playSfx('select');
+        bringBackMissedLesson(workspace, q, handlers);
       }
       rerender();
       container.querySelector('#btn-quiz-next')?.focus({ preventScroll: true });
@@ -1549,42 +1792,40 @@ function bindDashboardEvents({ container, workspace, flashcards, handlers }) {
     rerender();
   });
 
-  // Flashcard controls
-  container.querySelector('#btn-flip-card')?.addEventListener('click', () => {
-    handlers.playSfx('scroll');
-    dashUiState.cardFlipped = true;
-    rerender();
-  });
+  // Recall cards, in today's reviews and in the full deck
+  for (const stage of container.querySelectorAll('[data-recall-deck]')) {
+    const deck = stage.dataset.recallDeck;
+    const card = currentCard(cards, deck);
+    const redrawAndFocus = (selector) => {
+      rerender();
+      const target = container.querySelector(`[data-recall-deck="${deck}"] ${selector}`);
+      (target || container.querySelector('#dash-due-heading'))?.focus({ preventScroll: true });
+    };
 
-  container.querySelector('#btn-card-next-skip')?.addEventListener('click', () => {
-    handlers.playSfx('select');
-    if (flashcards.length) {
-      dashUiState.cardIndex = (dashUiState.cardIndex + 1) % flashcards.length;
-      dashUiState.cardFlipped = false;
-    }
-    rerender();
-  });
+    stage.querySelector('[data-reveal-card]')?.addEventListener('click', () => {
+      handlers.playSfx('scroll');
+      dashUiState.revealedCard[deck] = lessonPath(card);
+      redrawAndFocus('.flashcard-answer-block');
+    });
 
-  container.querySelector('#btn-card-review')?.addEventListener('click', () => {
-    handlers.playSfx('select');
-    if (flashcards.length) {
-      dashUiState.cardIndex = (dashUiState.cardIndex + 1) % flashcards.length;
-      dashUiState.cardFlipped = false;
-    }
-    handlers.showToast('Marked for future review');
-    rerender();
-  });
+    stage.querySelector('[data-skip-card]')?.addEventListener('click', () => {
+      handlers.playSfx('select');
+      dashUiState.cardIndex[deck] += 1;
+      dashUiState.revealedCard[deck] = null;
+      redrawAndFocus('[data-reveal-card]');
+    });
 
-  container.querySelector('#btn-card-solid')?.addEventListener('click', () => {
-    recordStudyActivity('flashcard');
-    handlers.playSfx('seal');
-    if (flashcards.length) {
-      dashUiState.cardIndex = (dashUiState.cardIndex + 1) % flashcards.length;
-      dashUiState.cardFlipped = false;
+    for (const btn of stage.querySelectorAll('[data-recall-rating]')) {
+      btn.addEventListener('click', async () => {
+        const { topic, lesson } = card;
+        if (!(await handlers.rateLesson(topic.category, topic.slug, lesson, btn.dataset.recallRating))) return;
+        dashUiState.revealedCard[deck] = null;
+        // A rated card leaves today's reviews by itself. The full deck has to move on.
+        if (deck === 'all') dashUiState.cardIndex.all += 1;
+        redrawAndFocus('[data-reveal-card]');
+      });
     }
-    handlers.showToast('Solid recall logged! +10 XP');
-    rerender();
-  });
+  }
 
   // Roadmap filter & pin priority
   for (const btn of container.querySelectorAll('[data-roadmap-filter]')) {

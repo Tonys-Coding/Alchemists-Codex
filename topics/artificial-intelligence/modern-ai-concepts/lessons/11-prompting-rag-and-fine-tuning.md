@@ -81,3 +81,8 @@ Real decisions can combine levers. A fine-tuned model can still receive a system
 
 1. Which lever should you use for a refund policy that legal edits every month, and why?
 2. What is overfitting in a fine-tune, and how can it show up in a support assistant?
+
+## Model Answer
+
+1. **RAG**. The current policy is looked up when the question is asked, so each edit only means updating the document and the index. With fine-tuning, every monthly edit would need another training run and another evaluation.
+2. **Overfitting** is when the model learns the quirks of a small set of examples instead of the real task. A support assistant might handle questions like its training examples perfectly, then do worse on ordinary ones, such as answering a shipping question as if it were about a refund.

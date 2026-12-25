@@ -98,3 +98,8 @@ The important line is `scoreNextPieces(text)`. Everything the model “knows” 
 
 1. What is the difference between training and inference, and which one happens when you send a chat message?
 2. Why can a model write a confident sentence about a company policy it was never shown?
+
+## Model Answer
+
+1. **Training** adjusts the model's weights by having it predict huge amounts of text and correcting its mistakes. **Inference** uses those fixed weights to predict the next piece of text. Sending a chat message is inference, so it doesn't change the weights.
+2. The model picks words that are likely to come next, not words that have been checked. It has seen plenty of text that sounds like a company policy, so it can write a convincing one without ever seeing yours. Fluent wording tells you nothing about whether the claim is true.
