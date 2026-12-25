@@ -1,8 +1,8 @@
 import { api } from './api.mjs';
-import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs';
+import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=8';
 import { extractLessonOutline, renderMarkdown } from './markdown.mjs';
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { mountSandboxes } from './sandboxes.mjs';
+import { mountSandboxes } from './sandboxes.mjs?v=7';
 import { initThemeControls } from './theme.mjs';
 import {
   animateCount,

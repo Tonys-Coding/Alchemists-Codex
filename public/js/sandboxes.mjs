@@ -1,4 +1,5 @@
 import { pxIcon, pxStatusIcon } from './pixel-icons.mjs';
+import { AI_SANDBOX_REGISTRY } from './ai-sandboxes.mjs?v=7';
 
 const LABS_STORAGE_KEY = 'codex-labs-done';
 const textEncoder = new TextEncoder();
@@ -1346,6 +1347,7 @@ const SANDBOX_REGISTRY = {
   'crypto-tls-handshake': mountTlsHandshake,
   'crypto-ratchet-pfs': mountRatchetPfs,
   'crypto-envelope-kms': mountEnvelopeKms,
+  ...AI_SANDBOX_REGISTRY,
 };
 
 /**

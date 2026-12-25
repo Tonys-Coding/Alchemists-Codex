@@ -316,7 +316,7 @@ function renderSandboxBlock(raw) {
           <span class="sandbox-status-badge">${pxIcon('bolt')} LIVE SANDBOX</span>
           <h3 id="${headingId}" class="sandbox-title">${escapeHtml(title)}</h3>
         </div>
-        <span class="sandbox-runtime-tag">WebCrypto · Local</span>
+        <span class="sandbox-runtime-tag">Local · Browser</span>
       </header>
       <p class="sandbox-prompt">${renderInline(prompt)}</p>
       <div class="sandbox-body"></div>
