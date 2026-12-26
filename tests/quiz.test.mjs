@@ -23,3 +23,8 @@ test('the databases quiz covers every lesson once', () => {
   const lessons = QUIZ_BANKS.databases.questions.map((q) => q.lessonNumber);
   assert.deepEqual(lessons, Array.from({ length: 13 }, (_, i) => i + 1));
 });
+
+test('the shipping quiz covers every lesson once', () => {
+  const lessons = QUIZ_BANKS.shipping.questions.map((q) => q.lessonNumber);
+  assert.deepEqual(lessons, Array.from({ length: 12 }, (_, i) => i + 1));
+});

@@ -1,6 +1,7 @@
 import { pxIcon, pxStatusIcon } from './pixel-icons.mjs';
 import { AI_SANDBOX_REGISTRY } from './ai-sandboxes.mjs?v=9';
-import { DATABASE_SANDBOX_REGISTRY } from './database-sandboxes.mjs?v=1';
+import { DATABASE_SANDBOX_REGISTRY } from './database-sandboxes.mjs?v=2';
+import { SHIPPING_SANDBOX_REGISTRY } from './shipping-sandboxes.mjs?v=1';
 
 const LABS_STORAGE_KEY = 'codex-labs-done';
 const textEncoder = new TextEncoder();
@@ -1350,6 +1351,7 @@ const SANDBOX_REGISTRY = {
   'crypto-envelope-kms': mountEnvelopeKms,
   ...AI_SANDBOX_REGISTRY,
   ...DATABASE_SANDBOX_REGISTRY,
+  ...SHIPPING_SANDBOX_REGISTRY,
 };
 
 export const LAB_COUNT = Object.keys(SANDBOX_REGISTRY).length;
