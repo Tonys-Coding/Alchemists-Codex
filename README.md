@@ -103,5 +103,8 @@ Every written course ships with a lab in every scroll:
 - **Encryption (10 labs):** live WebCrypto and math, `crypto-three-pillars` through `crypto-envelope-kms`, in `public/js/sandboxes.mjs`.
 - **Modern AI (15 labs):** small teaching models, in `public/js/ai-sandboxes.mjs`.
 - **How Databases Work (13 labs):** `db-file-vs-database` through `db-choose`. The simulations are in `public/js/database-engine.mjs`, with no page code, so the tests can check each one against what its lesson teaches. The screens are in `public/js/database-sandboxes.mjs`.
+- **Shipping Code Safely (12 labs):** `ship-bug-path` through `ship-safety-net`, split the same way: `public/js/shipping-engine.mjs` and `public/js/shipping-sandboxes.mjs`.
+
+The databases and shipping labs share their controls, tables, and goal list from `public/js/lab-kit.mjs`.
 
 Finishing a lab awards `+15 XP` and updates the Guild Hall Dashboard's `Labs Verified` counter and 14-day heatmap.

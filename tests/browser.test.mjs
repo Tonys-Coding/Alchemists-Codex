@@ -398,12 +398,13 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
     });
   });
 
-  describe('the database labs', () => {
-    /**
-     * How a learner finishes each lab, in lesson order.
-     * "a=b" picks a choice, "~a" flips a checkbox, "a:b" types or slides, and anything else presses a button.
-     */
-    const WALKTHROUGHS = {
+  /**
+   * How a learner finishes each lab, in lesson order.
+   * "a=b" picks a choice, "~a" flips a checkbox, "a:b" types, slides, or picks from a menu, "#a" presses an
+   * option, and anything else presses a button. "+" stands for a space.
+   */
+  const WALKTHROUGHS = {
+    'databases/how-databases-work': {
       'db-file-vs-database': 'run storage=database run storage=file accident=crash run accident=bad run',
       'db-family-match': 'family=document family=key-value question=history family=graph question=similar',
       'db-normalize': 'email cancel kind=separate email cancel',
@@ -417,15 +418,31 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
       'db-isolation-levels': 'play situation=lost play situation=skew play level=Serializable play level=Repeatable+Read situation=twice play situation=lost play',
       'db-replicas-shards': 'place read network read policy=answer read tab=splits key=customer',
       'db-choose': '#1 next #3 next #0 next #2 next #1 next #3',
-    };
+    },
+    'software-engineering/shipping-code-safely': {
+      'ship-bug-path': 'send bug=rule ~tests ~review send ~staging ~gradual bug=slow send',
+      'ship-pick-inputs': 'run total:20 run total:25.55 code:+save10+ run code:HELLO run',
+      'ship-test-budget': '~unit-percent ~unit-minimum ~unit-expiry ~unit-percent ~unit-minimum ~unit-expiry ~web-buy ~web-rules ~web-rules ~unit-minimum ~unit-expiry ~db-once',
+      'ship-fakes': 'test release payments=strict test ~skipZero test clock=last test clock=after test',
+      'ship-flaky': 'once many test=lamp fix=retry many fix=app many test=shared fix=data many test=apply fix=wait many',
+      'ship-split-pr': 'check format:2 column:3 rules:4 check save:5 box:5 check',
+      'ship-review': 'line2:must send line4:must line5:must line7:must line9:must send line9:suggest send',
+      'ship-pipeline': 'send gate=all send change=good order=quick ~parallel ~cache send',
+      'ship-gradual': 'release=C watch watch stop release=A percent=5 watch watch watch stop release=B percent=25 watch percent=100 watch',
+      'ship-ai-review': '#0 #fix next #0 #accept next #0 #reject next #1 #fix next #2 #reject next #1 #accept',
+      'ship-incident': 'switch id=rename rollback forward ~safeSteps rollback',
+      'ship-safety-net':
+        '~tests ~ci ~rollback ~backups team=store ~tests ~ci ~review ~gradual ~alerts ~rollback ~backups team=bank ~tests ~ci ~review ~staging ~gradual ~alerts ~rollback ~backups ~approval',
+    },
+  };
 
-    test('all 13 can be finished, and finishing is what marks them verified', async () => {
-      const course = new URL('../topics/databases/how-databases-work', import.meta.url);
-      await fs.cp(course, path.join(topicsDir, 'databases/how-databases-work'), { recursive: true });
-      page = await chrome.openPage(`${baseUrl}#/databases/how-databases-work/lesson/1`);
-      for (const [index, [lab, walkthrough]] of Object.entries(WALKTHROUGHS).entries()) {
-        const lesson = index + 1;
-        await page.evaluate((n) => { location.hash = `#/databases/how-databases-work/lesson/${n}`; }, lesson);
+  for (const [course, labs] of Object.entries(WALKTHROUGHS)) {
+    const total = Object.keys(labs).length;
+    test(`all ${total} labs in ${course} can be finished, and finishing is what marks them verified`, async () => {
+      await fs.cp(new URL(`../topics/${course}`, import.meta.url), path.join(topicsDir, course), { recursive: true });
+      page = await chrome.openPage(`${baseUrl}#/${course}/lesson/1`);
+      for (const [index, [lab, walkthrough]] of Object.entries(labs).entries()) {
+        await page.evaluate((hash) => { location.hash = hash; }, `#/${course}/lesson/${index + 1}`);
         await page.waitFor((type) => Boolean(document.querySelector(`[data-sandbox-type="${type}"] .sb-goals`)), lab);
         const seen = await page.evaluate((steps) => {
           const card = document.querySelector('[data-sandbox-type]');
@@ -438,8 +455,9 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
           };
           for (const step of steps) {
             log.push(badge.classList.contains('is-done'));
-            const [, name, kind, value] = step.match(/^([^=:]*)([=:]?)(.*)$/);
-            if (kind === '=') find(`[data-set="${name}"][data-value="${value.replace('+', ' ')}"]`).click();
+            const [, name, kind, text] = step.match(/^([^=:]*)([=:]?)(.*)$/);
+            const value = text.replaceAll('+', ' ');
+            if (kind === '=') find(`[data-set="${name}"][data-value="${value}"]`).click();
             else if (kind === ':') {
               const input = find(`[data-input="${name}"]`);
               input.value = value;
@@ -460,7 +478,7 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
       await page.evaluate(() => { location.hash = '#/'; });
       await page.waitFor(() => Boolean(document.querySelector('.ring-kpi-list')));
       const count = await page.evaluate(() => document.querySelector('.ring-kpi-list').textContent.match(/Labs Verified\s*(\S+)/)[1]);
-      assert.equal(count, '13/38');
+      assert.equal(count, `${total}/50`);
     });
-  });
+  }
 });

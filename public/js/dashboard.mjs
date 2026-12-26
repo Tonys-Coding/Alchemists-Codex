@@ -1,5 +1,5 @@
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { LAB_COUNT, getCompletedLabs } from './sandboxes.mjs?v=9';
+import { LAB_COUNT, getCompletedLabs } from './sandboxes.mjs?v=10';
 import { renderMarkdown } from './markdown.mjs?v=10';
 import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=1';
 import { buildReviewQueue, dayKey, describeDay, reviewAfterQuizMiss, reviewDay } from './review.mjs?v=1';
@@ -53,6 +53,15 @@ const CURATED_REALMS = [
     blueprints: [
       { title: 'PostgreSQL MVCC & Isolation Levels', familiarity: 'familiar', scope: 'Snapshots, phantom reads, VACUUM, and write skew.' },
       { title: 'B-Trees vs LSM-Trees Internals', familiarity: 'new', scope: 'Write amplification, compaction, WAL durability.' },
+    ],
+  },
+  {
+    slug: 'software-engineering',
+    label: 'Software Engineering',
+    tagline: 'Testing, code review, automatic checks, safe releases, and recovering when something breaks.',
+    blueprints: [
+      { title: 'Finding and Fixing Bugs', familiarity: 'new', scope: 'Reading errors, reproducing problems, debuggers, logs, and narrowing down a cause.' },
+      { title: 'Changing Old Code Safely', familiarity: 'familiar', scope: 'Tests around code you did not write, small steps, and removing what nobody uses.' },
     ],
   },
   {
@@ -520,6 +529,184 @@ const DATABASE_QUIZ_BANK = [
   },
 ];
 
+const SHIPPING_QUIZ_BANK = [
+  {
+    id: 'ship-q1',
+    category: 'software-engineering',
+    topicSlug: 'shipping-code-safely',
+    lessonNumber: 1,
+    question: 'A release with 40 changes in it breaks the checkout. Why is that harder to deal with than a release with one change?',
+    options: [
+      'Large releases take longer to copy to the servers.',
+      'There are 40 suspects, and undoing the release removes the 39 good changes too.',
+      'Tests can’t run on more than one change at a time.',
+      'Shoppers notice large releases more than small ones.',
+    ],
+    correctIndex: 1,
+    explanation: 'A small release tells you where to look, and you can undo it without taking away anyone else’s work.',
+  },
+  {
+    id: 'ship-q2',
+    category: 'software-engineering',
+    topicSlug: 'shipping-code-safely',
+    lessonNumber: 2,
+    question: 'The rule is “10% off orders of $20 or more”. Which order total would expose code that says “more than $20” by mistake?',
+    options: ['$19.99', '$64.00', '$100.00', 'Exactly $20.00'],
+    correctIndex: 3,
+    explanation: 'Both versions agree on every other amount. Only an order of exactly $20 can tell “more than” and “or more” apart.',
+  },
+  {
+    id: 'ship-q3',
+    category: 'software-engineering',
+    topicSlug: 'shipping-code-safely',
+    lessonNumber: 3,
+    question: 'Every unit test passes, but orders are saved with the full price instead of the discounted one. Which test is the smallest one that would catch this?',
+    options: [
+      'An integration test that saves an order in a real database and reads it back.',
+      'Another unit test for the discount rule.',
+      'A browser test that checks the discount shown on the page.',
+      'A unit test with a pretend database that always says yes.',
+    ],
+    correctIndex: 0,
+    explanation: 'The discount rule and the database each work. The mistake is in how they are connected, so the test has to use both.',
+  },
+  {
+    id: 'ship-q4',
+    category: 'software-engineering',
+    topicSlug: 'shipping-code-safely',
+    lessonNumber: 4,
+    question: 'Your payment fake always says yes. The tests are green, and the first shopper with a 100%-off code gets an error. What is the lesson?',
+    options: [
+      'Fakes should never be used for payments.',
+      'The test should have been run more often.',
+      'A fake must copy the real rules that matter, and it needs checking against the real service now and then.',
+      'Payment errors can only be found by real shoppers.',
+    ],
+    correctIndex: 2,
+    explanation: 'The real service refuses very small charges and the fake didn’t, so the fake hid the bug. Give it the same rule, or try the service’s test mode.',
+  },
+  {
+    id: 'ship-q5',
+    category: 'software-engineering',
+    topicSlug: 'shipping-code-safely',
+    lessonNumber: 5,
+    question: 'A test for “the last lamp is only sold once” fails about one time in ten. What should you do first?',
+    options: [
+      'Set it to try again up to three times.',
+      'Find out why it fails, because the store itself may be wrong.',
+      'Make every wait in the test longer.',
+      'Delete it, because a flaky test is worse than none.',
+    ],
+    correctIndex: 1,
+    explanation: 'It may have found a real problem that happens to one shopper in ten. Trying again would turn the screen green and leave the bug in the store.',
+  },
+  {
+    id: 'ship-q6',
+    category: 'software-engineering',
+    topicSlug: 'shipping-code-safely',
+    lessonNumber: 6,
+    question: 'A change renames a word in 31 files and adds a new discount rule. What is the best way to send it for review?',
+    options: [
+      'As one pull request, so that everything arrives together.',
+      'As one pull request, with a long description.',
+      'As 31 pull requests, one for each file.',
+      'As two pull requests: the rename alone, and then the rule with its tests.',
+    ],
+    correctIndex: 3,
+    explanation: 'The rename is safe and dull, and it would bury the few lines that matter. Separated, each one is quick to read and easy to undo.',
+  },
+  {
+    id: 'ship-q7',
+    category: 'software-engineering',
+    topicSlug: 'shipping-code-safely',
+    lessonNumber: 7,
+    question: 'Which of these should be marked “Must fix” in a review?',
+    options: [
+      'The total to charge is read from the cart that the browser sent.',
+      'A variable uses let although it never changes.',
+      'A comment has a spelling mistake.',
+      'A function could be written in two lines instead of three.',
+    ],
+    correctIndex: 0,
+    explanation: 'A shopper can change anything their browser sends, including the price. The others are matters of taste, or work for a tool.',
+  },
+  {
+    id: 'ship-q8',
+    category: 'software-engineering',
+    topicSlug: 'shipping-code-safely',
+    lessonNumber: 8,
+    question: 'The tests run on every change. A change with a failing test still went live. What is the most likely reason?',
+    options: [
+      'The tests ran on a different computer from the build.',
+      'The packages were kept in a cache.',
+      'The release started without waiting for the tests to pass.',
+      'The unit tests ran before the browser tests.',
+    ],
+    correctIndex: 2,
+    explanation: 'Running checks isn’t enough. The release has to depend on them, so that a red check stops it from starting.',
+  },
+  {
+    id: 'ship-q9',
+    category: 'software-engineering',
+    topicSlug: 'shipping-code-safely',
+    lessonNumber: 9,
+    question: 'A new version goes to 1% of shoppers. Twenty reach the checkout and ten finish, where you would expect twelve. What should you do?',
+    options: [
+      'Release it to everyone, because ten is close to twelve.',
+      'Wait for more shoppers, because luck could explain a difference this small.',
+      'Roll it back, because sales have fallen by a sixth.',
+      'Compare it with the same day last year.',
+    ],
+    correctIndex: 1,
+    explanation: 'With 20 people, two fewer proves nothing. A few hundred would show whether the drop is real. A wave of crashes would be different: stop right away.',
+  },
+  {
+    id: 'ship-q10',
+    category: 'software-engineering',
+    topicSlug: 'shipping-code-safely',
+    lessonNumber: 10,
+    question: 'An AI assistant wrote a feature and its tests, and every test passes. What is the best next step?',
+    options: [
+      'Merge it, because the tests prove that it works.',
+      'Ask the assistant whether it is sure.',
+      'Ask for more tests until there are at least fifty.',
+      'Work out a few answers from the request yourself, and check that the code agrees.',
+    ],
+    correctIndex: 3,
+    explanation: 'The code and its tests can share the same misunderstanding. The right answers have to come from the request, not from the code.',
+  },
+  {
+    id: 'ship-q11',
+    category: 'software-engineering',
+    topicSlug: 'shipping-code-safely',
+    lessonNumber: 11,
+    question: 'A release renamed a database column and has a bug. Why might rolling back the code make things worse?',
+    options: [
+      'The old code asks for a column that no longer exists.',
+      'Rolling back always deletes the newest orders.',
+      'The new code would keep running next to the old code.',
+      'A rollback takes longer than writing a fix.',
+    ],
+    correctIndex: 0,
+    explanation: 'A rollback changes the code and not the database. Adding the new column first, using both, and removing the old one much later keeps the way back open.',
+  },
+  {
+    id: 'ship-q12',
+    category: 'software-engineering',
+    topicSlug: 'shipping-code-safely',
+    lessonNumber: 12,
+    question: 'You run a small recipe site alone, with about 200 visitors a day. Which set of checks fits best?',
+    options: [
+      'Signed approvals, a test site, and gradual releases.',
+      'None, because small sites don’t break.',
+      'A few automatic tests, a practiced rollback, and backups you have restored.',
+      'Every check a bank uses, because safety always comes first.',
+    ],
+    correctIndex: 2,
+    explanation: 'Those three cover what could really hurt this site. A gradual release to 5% would be ten people, and there is nobody to sign an approval.',
+  },
+];
+
 export const QUIZ_BANKS = {
   encryption: {
     id: 'encryption',
@@ -541,6 +728,13 @@ export const QUIZ_BANKS = {
     category: 'databases',
     topicSlug: 'how-databases-work',
     questions: DATABASE_QUIZ_BANK,
+  },
+  shipping: {
+    id: 'shipping',
+    title: 'Shipping Code Safely',
+    category: 'software-engineering',
+    topicSlug: 'shipping-code-safely',
+    questions: SHIPPING_QUIZ_BANK,
   },
 };
 
@@ -566,7 +760,7 @@ const FUTURE_ROADMAP = [
     statusLabel: 'Live · Expanding',
     pillar: 'Hands-On Mastery',
     icon: 'bolt',
-    summary: 'Client-side labs sit inside the scrolls: Encryption experiments such as AES-GCM and TLS, Modern AI labs for tokens, retrieval, and guardrails, and Databases labs for indexes, crashes, and shoppers who race for the last lamp.',
+    summary: 'Client-side labs sit inside the scrolls: Encryption experiments such as AES-GCM and TLS, Modern AI labs for tokens, retrieval, and guardrails, Databases labs for indexes, crashes, and shoppers who race for the last lamp, and Shipping Code Safely labs for flaky tests, code reviews, and releases that go wrong.',
     impact: 'Bridges reading theory and a live experiment without leaving the scroll.',
   },
   {

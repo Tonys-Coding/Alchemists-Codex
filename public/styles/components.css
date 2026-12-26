@@ -3457,12 +3457,177 @@ button.sb-px-cell.is-on {
   cursor: pointer;
 }
 
+.sb-options-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+.sb-options-row .sb-option { justify-content: center; font-weight: 700; }
+
 .sb-option:hover:not(:disabled) { border-color: var(--border-brass); }
 .sb-option:disabled { cursor: default; }
-.sb-option:disabled:not(.is-right, .is-wrong) { opacity: 0.6; }
+.sb-option:disabled:not(.is-right, .is-wrong, .is-read) { opacity: 0.6; }
 .sb-option.is-right { border-color: var(--moss); background-color: var(--moss-wash); }
 .sb-option.is-wrong { border-color: var(--crimson); }
 .sb-option .px-icon { flex: none; inline-size: 1.1rem; block-size: 1.1rem; }
+
+/* Shipping labs: checklists, pull request rows, a diff to review, a timeline, and a graph */
+.sb-checklist {
+  display: grid;
+  gap: 4px;
+}
+
+.sb-checklist .sb-choice-label { margin-block-end: 1px; }
+.sb-checklist .sb-toggle-label { min-block-size: 2rem; line-height: 1.35; }
+
+.sb-select {
+  min-block-size: 2.4rem;
+  max-inline-size: 100%;
+  padding: 5px 8px;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--ink-page);
+  background-color: var(--page-input);
+  border: 2px solid var(--border-parchment-strong);
+}
+
+.sb-rows {
+  display: grid;
+  gap: 6px;
+}
+
+.sb-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 12px;
+  padding: 6px 10px;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  background-color: var(--page-right);
+  border: 1px solid var(--border-parchment-strong);
+}
+
+.sb-row > span { flex: 1 1 14rem; }
+.sb-row small { color: var(--ink-page-secondary); white-space: nowrap; }
+
+.sandbox-card .sb-diff {
+  max-inline-size: none;
+  margin: 0 !important;
+  padding: 0 0 0 2.1rem !important;
+  background-color: var(--code-bg);
+  border: 2px solid var(--code-border);
+}
+
+.sandbox-card .sb-diff li {
+  max-inline-size: none;
+  margin: 0;
+  padding: 4px 8px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--code-ink);
+}
+
+.sb-diff li::marker { font-size: 0.7rem; }
+
+.sandbox-card .sb-diff code {
+  display: block;
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sb-diff code > [aria-hidden] {
+  display: inline-block;
+  inline-size: 1.3em;
+}
+
+.sandbox-card .sb-diff .is-new { background-color: color-mix(in oklab, var(--moss) 26%, var(--code-bg)); }
+.sandbox-card .sb-diff .is-old { background-color: color-mix(in oklab, var(--crimson) 30%, var(--code-bg)); }
+.sb-diff .sb-select { margin-block: 4px 3px; }
+
+.sandbox-card .sb-risks li {
+  flex-wrap: nowrap;
+  align-items: center;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.sb-risks .sb-tag { flex: none; }
+
+.sb-runs { grid-template-columns: repeat(10, minmax(0, 1fr)); max-inline-size: 25rem; }
+.sb-pages .is-retried { background-color: var(--border-brass); color: oklch(20% 0.03 50); }
+
+.sb-budget {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+}
+
+.sb-budget .sb-freq-track { position: relative; }
+.sb-budget .sb-freq-fill { display: block; }
+.sb-budget .is-calm { background-color: var(--moss); }
+
+.sb-budget i {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 3px;
+  background-color: var(--ink-page);
+}
+
+.sb-timeline {
+  display: grid;
+  gap: 6px;
+}
+
+.sb-timeline > div {
+  display: grid;
+  grid-template-columns: 8.4rem minmax(0, 1fr) 6.4rem;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+}
+
+.sb-timeline > div > :last-child { text-align: end; }
+.sb-timeline .sb-freq-track { position: relative; display: block; }
+
+.sb-timeline .sb-freq-track > span {
+  position: absolute;
+  inset-block: 0;
+  min-inline-size: 3px;
+  background-color: var(--moss);
+}
+
+.sb-timeline .is-failed .sb-freq-track > span { background-color: var(--crimson); }
+.sb-timeline .is-failed > :last-child { font-weight: 700; }
+.sb-timeline .is-skipped { color: var(--ink-page-secondary); }
+
+.sb-graph {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 38rem;
+  block-size: auto;
+  background-color: var(--page-right);
+  border: 2px solid var(--border-parchment-strong);
+}
+
+.sb-graph text { font-family: var(--font-body); font-size: 14px; fill: var(--ink-page); }
+.sb-graph path { fill: none; }
+.sb-graph .is-grid { stroke: var(--border-parchment-strong); stroke-width: 1; }
+.sb-graph .is-release { stroke: var(--border-brass); stroke-width: 2; stroke-dasharray: 5 4; }
+.sb-graph .is-line { stroke: var(--crimson); stroke-width: 4; stroke-linejoin: round; }
+
+@media (max-width: 480px) {
+  .sb-timeline > div { grid-template-columns: minmax(0, 1fr) auto; }
+  .sb-timeline .sb-freq-track { grid-column: 1 / -1; grid-row: 2; }
+  .sb-graph text { font-size: 20px; }
+}
 
 /* On a phone, short choices share a line instead of taking one each. */
 @media (max-width: 768px) {
@@ -3480,7 +3645,8 @@ button.sb-px-cell.is-on {
 @media (forced-colors: active) {
   .sb-subtab[aria-pressed="true"],
   .sb-pages .is-disk,
-  .sb-freq-fill {
+  .sb-freq-fill,
+  .sb-timeline .sb-freq-track > span {
     forced-color-adjust: none;
     background-color: Highlight;
     color: HighlightText;
