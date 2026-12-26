@@ -100,7 +100,7 @@ describe('with no connection', { skip: chromePath ? false : 'Chrome not found (s
   const goOnline = async () => {
     server = http.createServer(async (req, res) => {
       const { pathname } = new URL(req.url, 'http://localhost');
-      const file = pathname.startsWith(BASE) ? decodeURIComponent(pathname.slice(BASE.length)) || 'index.html' : '';
+      const file = pathname.startsWith(BASE) ? decodeURIComponent(pathname.slice(BASE.length)).replace(/(^|\/)$/, '$1index.html') : '';
       requested.push(file);
       const content = file && !broken.has(file) && (await fs.readFile(path.join(distDir, file)).catch(() => null));
       // Nothing may come from the browser's ordinary cache, or these tests would prove nothing.
@@ -165,6 +165,24 @@ describe('with no connection', { skip: chromePath ? false : 'Chrome not found (s
     });
     assert.equal(fonts.length, 12);
     assert.ok(fonts.every((status) => status === 'loaded'));
+  });
+
+  test('the prototype gallery opens from Settings, with its lesson and picture, online and later offline', async () => {
+    const galleryWorks = async () => {
+      await page.waitFor(() => document.querySelector('#proto-stage').textContent.includes('Original text 1.'));
+      await page.waitFor(() => document.querySelector('#proto-stage img[src*="picture-1"]')?.naturalWidth > 0);
+      assert.notEqual(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgba(0, 0, 0, 0)', 'styled');
+    };
+    await open();
+    await waitForStatus('ready');
+    const link = await page.evaluate(() => document.querySelector('#modal-settings a[href$="prototypes/"]').getAttribute('href'));
+    await open(link);
+    await galleryWorks();
+    assert.equal(await page.evaluate(() => new URL(document.querySelector('.pixel-link').href).pathname), BASE);
+
+    await goOffline();
+    await open(link);
+    await galleryWorks();
   });
 
   test('an update waits for the learner, downloads only what changed, and keeps their notes', async () => {

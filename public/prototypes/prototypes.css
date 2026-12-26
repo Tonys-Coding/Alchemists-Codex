@@ -166,6 +166,20 @@ body[data-crt="on"]::after {
   transform: translateY(2px);
 }
 
+.proto-stage figure {
+  margin-inline: 0;
+}
+
+/* Lesson pictures have dark lines on a clear background, so every design gives them a light one. */
+.proto-stage img {
+  display: block;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  block-size: auto;
+  padding: 8px;
+  background-color: oklch(96% 0.02 88);
+}
+
 /* ============================================================
    PROTOTYPE 1: ARCADE CARTRIDGE LIBRARY (NES / FAMICOM 1986)
    ============================================================ */
