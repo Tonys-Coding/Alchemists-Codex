@@ -1,4 +1,4 @@
-import { api } from './api.mjs?v=2';
+import { api } from './api.mjs?v=3';
 import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=11';
 import { extractLessonOutline, renderMarkdown } from './markdown.mjs?v=10';
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';

@@ -1,6 +1,8 @@
 import { isReview } from './review.mjs?v=1';
 
 const STATIC_OVERLAY_KEY = 'codex-static-overlay-v1';
+// Found from this file, not from the page, because the prototype gallery sits in a folder of its own.
+const STATIC_DATA_URL = new URL('../static-data', import.meta.url).href;
 
 let mode = null; // 'live' | 'static'
 let staticBundlePromise = null;
@@ -45,7 +47,7 @@ async function requestJson(url, options = {}) {
 
 async function loadStaticBundle() {
   if (!staticBundlePromise) {
-    staticBundlePromise = fetch('./static-data/bundle.json').then(async (res) => {
+    staticBundlePromise = fetch(`${STATIC_DATA_URL}/bundle.json`).then(async (res) => {
       if (!res.ok) throw new Error(`Failed to load static bundle (${res.status})`);
       return res.json();
     });
@@ -212,7 +214,7 @@ export const api = {
 
   getAssetBaseUrl: (category, slug) => {
     if (mode === 'static') {
-      return `./static-data/assets/${encodeURIComponent(category)}/${encodeURIComponent(slug)}`;
+      return `${STATIC_DATA_URL}/assets/${encodeURIComponent(category)}/${encodeURIComponent(slug)}`;
     }
     return `/api/topics/${encodeURIComponent(category)}/${encodeURIComponent(slug)}/asset`;
   },

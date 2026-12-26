@@ -89,6 +89,12 @@ function extractRecall(md) {
   return m ? m[1].trim() : 'Explain this lesson in your own words to clear the stage.';
 }
 
+function renderLesson() {
+  if (!state.topicDetail) return ''; // An empty library.
+  const { category, slug } = state.topicDetail;
+  return renderMarkdown(state.lessonMarkdown, { skipFirstHeading: true, assetBaseUrl: api.getAssetBaseUrl(category, slug) });
+}
+
 async function selectTopic(category, slug, lessonNum = 1) {
   state.selectedTopicKey = `${category}/${slug}`;
   state.topicDetail = await api.getTopic(category, slug);
@@ -222,7 +228,7 @@ function renderArcade() {
           <article class="arcade-screen">
             <div class="arcade-prose">
               <h2>STAGE 0${state.lessonNumber} — ${escapeHtml(lesson?.title || detail.title)}</h2>
-              ${renderMarkdown(state.lessonMarkdown, { skipFirstHeading: true })}
+              ${renderLesson()}
             </div>
 
             <div class="arcade-boss-box">
@@ -325,7 +331,7 @@ function renderGrimoire() {
           <article class="grimoire-right-page">
             <h2 class="page-heading">Scroll ${state.lessonNumber}: ${escapeHtml(lesson?.title || detail.title)}</h2>
             <div class="grimoire-prose">
-              ${renderMarkdown(state.lessonMarkdown, { skipFirstHeading: true })}
+              ${renderLesson()}
             </div>
 
             <div class="sage-riddle">
@@ -402,7 +408,7 @@ function renderPocket() {
 
             <article class="lcd-main">
               <h2>${escapeHtml(detail?.title || 'SELECT CARTRIDGE')} · L0${state.lessonNumber}</h2>
-              <div>${renderMarkdown(state.lessonMarkdown, { skipFirstHeading: true })}</div>
+              <div>${renderLesson()}</div>
               <div class="lcd-recall">
                 <div><strong>RECALL CHECK:</strong> ${escapeHtml(extractRecall(state.lessonMarkdown))}</div>
                 <label for="proto-recall-input" class="visually-hidden">Pocket recall answer</label>
@@ -569,7 +575,7 @@ function renderCassette() {
             <p class="deck-label">Liner Notes · Track ${String(state.lessonNumber).padStart(2, '0')}</p>
             <div class="deck-prose">
               <h2>${escapeHtml(lesson?.title || detail.title)}</h2>
-              ${renderMarkdown(state.lessonMarkdown, { skipFirstHeading: true })}
+              ${renderLesson()}
             </div>
           </article>
 
@@ -667,7 +673,7 @@ function renderObservatory() {
             <div class="obs-page-strip">${pageStrip}</div>
             <div class="deck-prose">
               <h2>${escapeHtml(lesson?.title || detail.title)}</h2>
-              ${renderMarkdown(state.lessonMarkdown, { skipFirstHeading: true })}
+              ${renderLesson()}
             </div>
           </article>
 
@@ -767,7 +773,7 @@ function renderMicrofiche() {
             <p class="call-number" style="margin:0 0 8px;">REEL: ${escapeHtml(detail.title.toUpperCase())} · SLIDE ${String(state.lessonNumber).padStart(2, '0')}</p>
             <div class="vault-prose">
               <h2>${escapeHtml(lesson?.title || detail.title)}</h2>
-              ${renderMarkdown(state.lessonMarkdown, { skipFirstHeading: true })}
+              ${renderLesson()}
             </div>
           </article>
 
