@@ -46,12 +46,22 @@ npm test
 npm run check:impeccable
 ```
 
+## Phone Version
+
+Phones, and windows up to 768 pixels wide, get their own screens: four tabs (**Today**, **Courses**, **Review**, **You**), lessons with nothing around the text, and labs that open full screen and show one goal at a time.
+
+- A script in the head of `public/index.html` chooses the version by setting `data-ui` on the page, before anything is drawn. Resizing or turning the screen swaps versions and keeps what was typed.
+- `public/js/phone.mjs` runs the screens. `phone-screens.mjs` and `phone-lesson.mjs` draw them, `phone-lab.mjs` wraps the labs, and `public/styles/phone.css` styles all of it.
+- Progress, notes, reviews, quizzes, and the labs themselves are the same code and the same saved data as on desktop.
+- Dialogs are shared too. `data-phone-text` and `data-phone-placeholder` in `index.html` hold their plainer phone wording.
+- A lab without a list of goals gets one in `phone-lab-goals.mjs`. `tests/phone.test.mjs` checks that every one of those goals can be reached.
+
 ## Offline Access (Published Site)
 
 The published site keeps a full copy of itself on the device, so it opens with no connection after one visit.
 
 - `npm run build:pages` writes `sw.js` from `scripts/service-worker.js`, with a hash of every file in the bundle. The browser saves each file under its hash, so an update downloads only what changed.
-- `public/js/offline.mjs` registers it and reports the real state. **Offline ready** appears only once every file is saved. On phones, the state is in Settings.
+- `public/js/offline.mjs` registers it and reports the real state. **Offline ready** appears only once every file is saved. On phones, the state is on the **You** tab.
 - An update never replaces the open page. A notice offers **Refresh**, which saves any note being typed first.
 - Fonts are served from `public/fonts/` (SIL Open Font License), so nothing on the page comes from another site.
 - `npm start` doesn't use any of this. The local app already works with no connection, apart from Gemini generation.

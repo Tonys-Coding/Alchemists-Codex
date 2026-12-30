@@ -422,8 +422,12 @@ export function extractLessonOutline(markdown, { excludeActiveRecall = true } = 
 
 /**
  * Render Concept Learner markdown safely into structured semantic HTML.
+ * `keepListNumbers` numbers each list as it was written, so a list that is split by blank lines counts on.
  */
-export function renderMarkdown(markdown, { skipFirstHeading = false, stripActiveRecall = false, assetBaseUrl = '' } = {}) {
+export function renderMarkdown(
+  markdown,
+  { skipFirstHeading = false, stripActiveRecall = false, keepListNumbers = false, assetBaseUrl = '' } = {}
+) {
   let sourceText = String(markdown || '');
   if (stripActiveRecall) {
     sourceText = withoutModelAnswer(sourceText).replace(/\n##\s+Active Recall Check[\s\S]*$/i, '').trim();
@@ -546,7 +550,8 @@ export function renderMarkdown(markdown, { skipFirstHeading = false, stripActive
         items.push(`<li>${renderInline(itemMatch[1])}</li>`);
         i += 1;
       }
-      html.push(`<${tag}>${items.join('')}</${tag}>`);
+      const first = keepListNumbers && isOrdered ? Number.parseInt(trimmed, 10) : 1;
+      html.push(`<${tag}${first > 1 ? ` start="${first}"` : ''}>${items.join('')}</${tag}>`);
       continue;
     }
 

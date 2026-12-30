@@ -6,7 +6,6 @@ const TYPE_STEPS = [0.9, 1, 1.12, 1.24, 1.38, 1.5];
 let spyObserver = null;
 let progressHandler = null;
 let highlightLayer = null;
-let activeLessonKey = null;
 let spyLockedUntil = 0;
 
 function prefersReducedMotion() {
@@ -90,7 +89,7 @@ function syncTypeScaleControls(scale) {
   if (status) status.textContent = `Text size ${Math.round(nearestTypeStep(scale) * 100)} percent`;
 }
 
-function stepTypeScale(delta) {
+export function stepTypeScale(delta) {
   const current = readTypeScale();
   const index = TYPE_STEPS.indexOf(current);
   const nextIndex = Math.min(TYPE_STEPS.length - 1, Math.max(0, index + delta));
@@ -248,6 +247,41 @@ function jumpToSection(id) {
   target.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
 }
 
+/**
+ * Show the learner's highlights in a lesson, and offer to add one when they select text.
+ * `event` is how a finished selection announces itself. Touch screens have no "mouseup" for it.
+ */
+export function mountHighlights(prose, category, topic, lessonNumber, { event = 'mouseup', signal } = {}) {
+  const key = lessonStorageKey(category, topic, lessonNumber);
+  applyStoredHighlights(prose, readHighlights(key));
+  const target = event === 'selectionchange' ? document : prose;
+  let waiting = null;
+  const check = () => {
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed || !selection.rangeCount) {
+      hideHighlightLayer();
+      return;
+    }
+    const range = selection.getRangeAt(0);
+    if (!prose.contains(range.commonAncestorContainer)) return;
+    showHighlightLayer(range, key, prose);
+  };
+  const listener = () => {
+    if (event === 'mouseup') {
+      check();
+      return;
+    }
+    // The selection changes many times while a finger is moving, so wait until it rests.
+    clearTimeout(waiting);
+    waiting = setTimeout(check, 300);
+  };
+  target.addEventListener(event, listener, { signal });
+  signal?.addEventListener('abort', () => {
+    clearTimeout(waiting);
+    hideHighlightLayer();
+  });
+}
+
 export function unmountReader() {
   spyObserver?.disconnect();
   spyObserver = null;
@@ -260,7 +294,6 @@ export function unmountReader() {
   if (bar) bar.hidden = true;
   document.getElementById('reader-recall-pill')?.remove();
   document.body.classList.remove('is-reader-lesson');
-  activeLessonKey = null;
 }
 
 export function mountReader({
@@ -277,7 +310,6 @@ export function mountReader({
   const toc = document.querySelector('.scroll-toc-bar');
   if (!prose || !lessonNumber) return;
 
-  activeLessonKey = lessonStorageKey(category, topic, lessonNumber);
   document.body.classList.add('is-reader-lesson');
 
   const headings = [...prose.querySelectorAll('h2[id], h3[id]')];
@@ -307,17 +339,7 @@ export function mountReader({
   window.addEventListener('scroll', progressHandler, { passive: true });
   updateProgress();
 
-  applyStoredHighlights(prose, readHighlights(activeLessonKey));
-  prose.addEventListener('mouseup', () => {
-    const selection = window.getSelection();
-    if (!selection || selection.isCollapsed || !selection.rangeCount) {
-      hideHighlightLayer();
-      return;
-    }
-    const range = selection.getRangeAt(0);
-    if (!prose.contains(range.commonAncestorContainer)) return;
-    showHighlightLayer(range, activeLessonKey, prose);
-  });
+  mountHighlights(prose, category, topic, lessonNumber);
 
   if (!document.getElementById('reader-recall-pill') && document.getElementById('recall-answer-input')) {
     const pill = document.createElement('button');
