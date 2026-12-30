@@ -5,9 +5,9 @@
 import { escapeHtml } from './ai-sandboxes.mjs?v=9';
 import { api } from './api.mjs?v=3';
 import { QUIZ_BANKS, saveLastVisited, scoreQuizAnswer } from './dashboard.mjs?v=13';
-import { showLab, tuckLabsAway } from './phone-lab.mjs?v=1';
-import { comparePart, fileScreen, finishPart, finishedSheet, lessonScreen, liftTitle, listSections, tidyHeadings } from './phone-lesson.mjs?v=1';
-import { ICONS, plainSubject, row } from './phone-parts.mjs?v=1';
+import { showLab, tuckLabsAway } from './phone-lab.mjs?v=2';
+import { comparePart, fileScreen, finishPart, finishedSheet, lessonScreen, liftTitle, listSections, tidyHeadings } from './phone-lesson.mjs?v=2';
+import { ICONS, plainSubject, row } from './phone-parts.mjs?v=2';
 import {
   cardsScreen,
   courseHref,
@@ -26,7 +26,7 @@ import {
   searchScreen,
   todayScreen,
   youScreen,
-} from './phone-screens.mjs?v=1';
+} from './phone-screens.mjs?v=2';
 import { closeSheet, dropSheets, makeDraggable, openSheet } from './phone-sheet.mjs?v=1';
 import {
   bindTypeScaleControls,
@@ -41,7 +41,7 @@ import { chooseScheme, getRenderedScheme, readStoredScheme } from './theme.mjs?v
 const TABS = [
   { id: 'today', href: '#/', label: 'Today', icon: ICONS.today },
   { id: 'courses', href: '#/courses', label: 'Courses', icon: ICONS.courses },
-  { id: 'review', href: '#/review', label: 'Review', icon: ICONS.cards },
+  { id: 'review', href: '#/review', label: 'Review', icon: ICONS.review },
   { id: 'you', href: '#/you', label: 'You', icon: ICONS.you },
 ];
 const TAB_OF_SCREEN = {
@@ -55,7 +55,7 @@ const TAB_OF_SCREEN = {
   history: 'you',
 };
 const PAGES = { '': 'today', courses: 'courses', search: 'search', ideas: 'ideas', review: 'review', quiz: 'quizzes', cards: 'cards', you: 'you', notes: 'notes', history: 'history' };
-const BROWSER_BAR = { light: '#faf6ec', dark: '#17110c' };
+const BROWSER_BAR = { light: '#412a1c', dark: '#20120a' };
 
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -621,7 +621,7 @@ export function createPhoneUi(app) {
     showSearchResults();
   }
 
-  /** The bar around the page takes the page's own color, also when the learner overrides the device's setting. */
+  /** The bar around the page is timber too, also when the learner overrides the device's setting. */
   function paintBrowserBar() {
     for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.content = BROWSER_BAR[getRenderedScheme()];
   }

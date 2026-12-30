@@ -4,7 +4,7 @@ import { extractLessonOutline, renderMarkdown } from './markdown.mjs?v=11';
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
 import { mountSandboxes } from './sandboxes.mjs?v=10';
 import { isHomeScreenApp, openUpdate, startOfflineCopy } from './offline.mjs?v=1';
-import { createPhoneUi } from './phone.mjs?v=1';
+import { createPhoneUi } from './phone.mjs?v=2';
 import { initThemeControls } from './theme.mjs?v=2';
 import {
   animateCount,

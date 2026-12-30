@@ -11,7 +11,7 @@ import {
   resolveContinueTarget,
 } from './dashboard.mjs?v=13';
 import { renderMarkdown } from './markdown.mjs?v=11';
-import { DONE_SEAL, ICONS, WAX_SEAL, bar, beads, group, row, tile, titleHtml } from './phone-parts.mjs?v=1';
+import { DONE_SEAL, EMBLEM, ICONS, WAX_SEAL, bar, beads, group, row, tile, titleHtml } from './phone-parts.mjs?v=2';
 import { renderRatings } from './recall-card.mjs?v=2';
 import { buildReviewQueue, dayKey, describeDay, reviewDay } from './review.mjs?v=1';
 import { LAB_COUNT, getCompletedLabs } from './sandboxes.mjs?v=10';
@@ -29,8 +29,9 @@ const nextLesson = (topic, after = 0) => {
   return open.find((lesson) => lesson.number > after) || open[0] || null;
 };
 
-const tabHead = (title, { above = '', below = '', actions = '' } = {}) => `
+const tabHead = (title, { emblem = '', above = '', below = '', actions = '' } = {}) => `
   <header class="ph-head">
+    ${emblem}
     <div>
       ${above ? `<p class="ph-small">${escapeHtml(above)}</p>` : ''}
       <h1 class="ph-title" tabindex="-1">${escapeHtml(title)}</h1>
@@ -73,6 +74,7 @@ function upNextCard({ topic, lesson }, buttonText) {
   const position = topic.lessons.indexOf(lesson);
   return `
     <section class="ph-card ph-next">
+      <p class="ph-ribbon">Your next quest</p>
       <p class="ph-next-course">${tile(topic.category)}<span>${escapeHtml(topic.title)}</span></p>
       <div class="ph-stack">
         <h2 class="ph-heading">${titleHtml(lesson.title)}</h2>
@@ -86,7 +88,7 @@ function upNextCard({ topic, lesson }, buttonText) {
 function reviewRow(workspace) {
   const { due, nextDay } = buildReviewQueue(allTopics(workspace), dayKey());
   if (!due.length && !nextDay) return '';
-  const lead = `<span class="ph-tile is-brass">${ICONS.cards}</span>`;
+  const lead = `<span class="ph-tile">${ICONS.review}</span>`;
   const text = due.length
     ? { title: `${count(due.length, 'lesson')} to review`, detail: 'Answer from memory, then check' }
     : { title: 'All caught up', detail: `Next review ${describeDay(nextDay, dayKey())}` };
@@ -121,7 +123,7 @@ export function todayScreen(workspace) {
       });
     });
   const elsewhere = isFirstVisit && topics.length > 1 ? `<div class="ph-list">${row({ href: '#/courses', title: 'Or pick another course' })}</div>` : '';
-  return `<div class="ph-page">${tabHead('Today', { above: date })}${main}${reviewRow(workspace)}${group('Also started', others)}${elsewhere}</div>`;
+  return `<div class="ph-page">${tabHead('Today', { emblem: EMBLEM, above: date })}${main}${reviewRow(workspace)}${group('Also started', others)}${elsewhere}</div>`;
 }
 
 /* ---------- Courses ---------- */
@@ -407,7 +409,8 @@ export function youScreen(workspace, { scheme, sound, offline }) {
         <div class="ph-rank-line">
           ${WAX_SEAL}
           <div class="ph-stack">
-            <p><strong class="ph-rank-name">${escapeHtml(rankObj.name)}</strong> <span class="ph-small">${rankObj === nextRank ? `${xp} XP` : `${xp} of ${rankObj.maxXp.toLocaleString()} XP`}</span></p>
+            <p class="ph-group-title">Guild rank</p>
+            <p class="ph-rank-facts"><strong class="ph-rank-name">${escapeHtml(rankObj.name)}</strong> <span class="ph-small">${rankObj === nextRank ? `${xp} XP` : `${xp} of ${rankObj.maxXp.toLocaleString()} XP`}</span></p>
             ${bar(rankPct / 100)}
           </div>
         </div>
