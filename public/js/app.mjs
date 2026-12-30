@@ -1,10 +1,11 @@
 import { api } from './api.mjs?v=3';
-import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=12';
-import { extractLessonOutline, renderMarkdown } from './markdown.mjs?v=10';
+import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=13';
+import { extractLessonOutline, renderMarkdown } from './markdown.mjs?v=11';
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
 import { mountSandboxes } from './sandboxes.mjs?v=10';
 import { isHomeScreenApp, openUpdate, startOfflineCopy } from './offline.mjs?v=1';
-import { initThemeControls } from './theme.mjs';
+import { createPhoneUi } from './phone.mjs?v=1';
+import { initThemeControls } from './theme.mjs?v=2';
 import {
   animateCount,
   bindReaderKeys,
@@ -13,8 +14,8 @@ import {
   mountReader,
   restoreReadingPosition,
   unmountReader,
-} from './reader.mjs?v=6';
-import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=1';
+} from './reader.mjs?v=7';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=2';
 import { dayKey, describeDay, firstReview, rateReview, reviewDay } from './review.mjs?v=1';
 
 const TOME_COLORS = [
@@ -40,6 +41,7 @@ const state = {
   focusMode: false,
   topbarLocked: true,
   sfxEnabled: false,
+  offline: null, // on the published site: { short, text, isHomeScreenApp }
   settings: { hasGeminiKey: false, model: 'gemini-2.5-flash' },
 };
 
@@ -78,6 +80,13 @@ const els = {
 };
 
 const reducedMotionMedia = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+/** Phones get their own screens (phone.mjs). The page's head decides this before anything is drawn. */
+const isPhone = () => document.documentElement.dataset.ui === 'phone';
+/** Phones use plainer words. */
+const say = (desktopText, phoneText) => (isPhone() ? phoneText : desktopText);
+let phone = null;
+
 let historyFromPop = false;
 let flushRecall = null;
 let renderedLesson = null;
@@ -216,10 +225,15 @@ function showToast(message) {
   const toast = document.createElement('div');
   toast.className = 'toast';
   toast.textContent = message;
-  els.toastRegion.replaceChildren(toast);
-  setTimeout(() => {
-    if (els.toastRegion.contains(toast)) toast.remove();
-  }, 3200);
+  // An open dialog covers the rest of the page, so on a phone the message goes inside it.
+  const dialog = isPhone() && [...document.querySelectorAll('dialog[open]')].at(-1);
+  if (dialog) {
+    toast.setAttribute('role', 'status');
+    dialog.append(toast);
+  } else {
+    els.toastRegion.replaceChildren(toast);
+  }
+  setTimeout(() => toast.remove(), 3200);
 }
 
 function syncTopbarLockUi() {
@@ -239,6 +253,17 @@ function syncSfxUi() {
   els.sfxBtn.setAttribute('aria-pressed', String(state.sfxEnabled));
   els.sfxIconSlot.innerHTML = pxIcon(state.sfxEnabled ? 'sound-on' : 'sound-off');
   els.sfxLabel.textContent = state.sfxEnabled ? 'SFX' : 'MUTE';
+}
+
+function setSound(isOn) {
+  state.sfxEnabled = isOn;
+  try {
+    localStorage.setItem('codex-sfx', String(isOn));
+  } catch {
+    // Ignore storage access errors
+  }
+  syncSfxUi();
+  if (isOn) playSfx('confirm');
 }
 
 function syncShelfUi() {
@@ -294,16 +319,18 @@ function currentHash() {
   return location.hash && location.hash !== '#' ? location.hash : '#/';
 }
 
+/** The address of a course, or of a lesson or file in it. */
+function addressOf(category, topic, view, target) {
+  const course = `#/${category}/${topic}`;
+  if (view === 'lesson' && target) return `${course}/lesson/${target}`;
+  if (view === 'file' && target) return `${course}/file/${encodeURIComponent(target)}`;
+  return course;
+}
+
 function updateHash({ replace = historyFromPop } = {}) {
-  let hash = '#/';
-  if (state.selectedCategory && state.selectedTopic) {
-    hash = `#/${state.selectedCategory}/${state.selectedTopic}`;
-    if (state.activeView === 'lesson' && state.activeLessonNumber) {
-      hash += `/lesson/${state.activeLessonNumber}`;
-    } else if (state.activeView === 'file' && state.activeFilePath) {
-      hash += `/file/${encodeURIComponent(state.activeFilePath)}`;
-    }
-  }
+  const { selectedCategory, selectedTopic, activeView } = state;
+  const target = activeView === 'lesson' ? state.activeLessonNumber : state.activeFilePath;
+  const hash = selectedCategory && selectedTopic ? addressOf(selectedCategory, selectedTopic, activeView, target) : '#/';
   if (currentHash() === hash) return;
   if (replace) history.replaceState(null, '', hash);
   else history.pushState(null, '', hash);
@@ -325,20 +352,25 @@ function parseHash() {
   return { category, topic, view: 'syllabus' };
 }
 
-/** Seal or reopen a scroll. Sealing one books its first review for the next day. */
-async function setLessonSealed(detail, lessonNumber, sealed) {
+/** Seal or reopen a scroll. Sealing one books its first review for the next day. Resolves to its review, if it has one. */
+async function saveLessonSealed(detail, lessonNumber, sealed) {
   const lesson = detail.lessons.find((l) => l.number === lessonNumber);
-  let reviewNote = '';
-  if (sealed && lesson?.hasContent && !lesson.review?.ratedOn) {
+  let review = lesson?.review?.ratedOn ? lesson.review : null;
+  if (sealed && lesson?.hasContent && !review) {
     // Booked before sealing, so the redraw that sealing triggers already shows it.
     // If booking fails, the sealed scroll still turns up in today's reviews.
-    reviewNote = await api
-      .saveReview(detail.category, detail.slug, lessonNumber, firstReview(dayKey()))
-      .then(() => '. First review tomorrow', () => '');
+    const first = firstReview(dayKey());
+    review = await api.saveReview(detail.category, detail.slug, lessonNumber, first).then(() => first, () => null);
   }
   await api.setLessonStatus(detail.category, detail.slug, lessonNumber, sealed);
   if (sealed) recordStudyActivity('seal');
   playSfx(sealed ? 'seal' : 'select');
+  return review;
+}
+
+async function setLessonSealed(detail, lessonNumber, sealed) {
+  const review = await saveLessonSealed(detail, lessonNumber, sealed);
+  const reviewNote = review && !review.ratedOn ? '. First review tomorrow' : '';
   showToast(sealed ? `Scroll ${lessonNumber} sealed (+50 XP)${reviewNote}` : `Scroll ${lessonNumber} reopened`);
   await reloadCurrentTopic();
 }
@@ -365,7 +397,9 @@ async function rateLesson(category, topic, lesson, rating) {
   lesson.review = review;
   if (isFirstToday) recordStudyActivity('review');
   playSfx(rating === 'solid' ? 'seal' : 'confirm');
-  showToast(`Scroll ${lesson.number} comes back ${describeDay(review.due, today)}${isFirstToday ? ' (+10 XP)' : ''}`);
+  showToast(
+    `${say(`Scroll ${lesson.number}`, 'It')} comes back ${describeDay(review.due, today)}${isFirstToday ? ' (+10 XP)' : ''}`
+  );
   return true;
 }
 
@@ -552,7 +586,7 @@ function wireCommonStageControls(detail) {
   // Hydrate any declarative ```sandbox interactive labs in the active scroll
   mountSandboxes(els.main, {
     playSfx,
-    showToast,
+    showToast: (message) => showToast(say(message, 'Lab finished (+15 XP)')),
     onLabCompleted: () => {
       recordStudyActivity('sandbox');
     },
@@ -882,6 +916,30 @@ function renderRecallCheck(lesson) {
   `;
 }
 
+/** Have the AI write a lesson. Resolves to whether it was saved. */
+async function writeLesson(detail, lesson) {
+  const previous = detail.lessons.find((l) => l.number === lesson.number - 1);
+  try {
+    await api.generate({
+      mode: 'lesson',
+      category: detail.category,
+      topic: detail.slug,
+      topicTitle: detail.title,
+      familiarity: `${detail.familiarity.badge} ${detail.familiarity.label}`,
+      lessonNumber: lesson.number,
+      totalLessons: detail.lessons.length || lesson.number,
+      lessonTitle: lesson.title,
+      previousSummary: previous ? `${previous.title}: ${previous.covers}` : '',
+    });
+  } catch (err) {
+    showToast(err.message);
+    return false;
+  }
+  playSfx('seal');
+  showToast(say(`Saved Scroll ${lesson.number} to folder`, 'Lesson written'));
+  return true;
+}
+
 function renderLessonView(detail, lesson, markdownContent, { startRolled = false } = {}) {
   const total = detail.lessons.length || lesson.number;
   const savedAnswer = detail.notes?.lessons?.[String(lesson.number)]?.answer || '';
@@ -1007,23 +1065,9 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
     const btn = event.currentTarget;
     btn.disabled = true;
     btn.textContent = `Conjuring Scroll ${lesson.number}...`;
-    try {
-      await api.generate({
-        mode: 'lesson',
-        category: detail.category,
-        topic: detail.slug,
-        topicTitle: detail.title,
-        familiarity: `${detail.familiarity.badge} ${detail.familiarity.label}`,
-        lessonNumber: lesson.number,
-        totalLessons: total,
-        lessonTitle: lesson.title,
-        previousSummary: prevLesson ? `${prevLesson.title}: ${prevLesson.covers}` : '',
-      });
-      playSfx('seal');
-      showToast(`Saved Scroll ${lesson.number} to folder`);
+    if (await writeLesson(detail, lesson)) {
       await refreshWorkspaceAndSelect(detail.category, detail.slug, 'lesson', lesson.number);
-    } catch (err) {
-      showToast(err.message);
+    } else {
       btn.disabled = false;
       btn.textContent = `Generate Scroll ${lesson.number}`;
     }
@@ -1365,6 +1409,10 @@ async function refreshWorkspace() {
 }
 
 async function reloadCurrentTopic() {
+  if (isPhone()) {
+    await phone.refresh();
+    return;
+  }
   const changed = await refreshWorkspace();
   // Saving a review from the dashboard echoes back as a file change. Redrawing for it would drop focus.
   if (state.activeView === 'dashboard' && !changed) return;
@@ -1408,6 +1456,12 @@ async function reloadCurrentTopic() {
 }
 
 async function refreshWorkspaceAndSelect(category, topic, view = 'syllabus', subTarget = null) {
+  if (isPhone()) {
+    const address = addressOf(category, topic, view, subTarget);
+    if (location.hash === address) await phone.refresh();
+    else location.hash = address;
+    return;
+  }
   state.workspace = await api.getWorkspace();
   if (view === 'lesson' && subTarget) {
     await selectLesson(category, topic, subTarget);
@@ -1422,16 +1476,24 @@ function openIngestForTopic(category = '', topic = '') {
   els.ingestCat.value = category;
   els.ingestTopic.value = topic;
   els.ingestRaw.value = '';
-  els.ingestDetect.textContent = 'Waiting for markdown content...';
+  els.ingestDetect.textContent = say('Waiting for markdown content...', '');
   openDialog('modal-ingest');
 }
 
+/** What a phone says about pasted text, by what it turned out to be. */
+const PASTED_KINDS = {
+  syllabus: 'This is a course outline.',
+  lesson: 'This is a lesson.',
+  capstone: 'This is a cheat sheet and self-test.',
+  reference: 'This will be kept as a guide.',
+};
+
 const OFFLINE_STATUS = {
-  checking: { label: 'Checking', text: 'Checking the copy on this device.' },
-  saving: { label: 'Saving copy', text: 'Saving a copy to this device. Keep the Codex open for a moment.' },
-  ready: { label: 'Offline ready', text: 'The whole Codex is saved on this device, so it opens with no connection.' },
-  failed: { label: 'Online only', text: 'Not fully saved yet. It tries again the next time you open the Codex with a good connection.' },
-  unsupported: { label: 'Online only', text: 'This browser can’t save the Codex. A private window is a common reason.' },
+  checking: { label: 'Checking', short: 'Checking…', text: 'Checking the copy on this device.' },
+  saving: { label: 'Saving copy', short: 'Saving…', text: 'Saving a copy to this device. Keep the Codex open for a moment.' },
+  ready: { label: 'Offline ready', short: 'Ready', text: 'The whole Codex is saved on this device, so it opens with no connection.' },
+  failed: { label: 'Online only', short: 'Not saved yet', text: 'Not fully saved yet. It tries again the next time you open the Codex with a good connection.' },
+  unsupported: { label: 'Online only', short: 'Not available', text: 'This browser can’t save the Codex. A private window is a common reason.' },
 };
 
 /** The published site has no server to sync with. It keeps a copy of itself on the device instead. */
@@ -1445,7 +1507,9 @@ function keepOfflineCopy() {
   let wasSaving = false;
   startOfflineCopy({
     onStatus: (status) => {
-      const { label, text } = OFFLINE_STATUS[status];
+      const { label, short, text } = OFFLINE_STATUS[status];
+      state.offline = { short, text, isHomeScreenApp: isHomeScreenApp() };
+      if (isPhone()) phone.refresh();
       els.syncStatus.dataset.offline = status;
       els.syncStatus.title = text;
       els.syncStatus.querySelector('.sync-label').textContent = label;
@@ -1476,11 +1540,51 @@ async function loadSettings() {
   state.settings = await api.getSettings();
   els.settingsModel.value = state.settings.model || 'gemini-2.5-flash';
   if (state.settings.hasGeminiKey) {
-    els.genKeyStatus.textContent = `Gemini API ready (${state.settings.model}).`;
-    els.settingsKeyHint.textContent = 'A Gemini API key is configured. Leave blank to keep existing key.';
+    els.genKeyStatus.textContent = say(`Gemini API ready (${state.settings.model}).`, 'Your Gemini key is set.');
+    els.settingsKeyHint.textContent = say(
+      'A Gemini API key is configured. Leave blank to keep existing key.',
+      'A key is saved. Leave this blank to keep it.'
+    );
   } else {
-    els.genKeyStatus.textContent = 'No API key configured yet — add one in Settings or use Paste AI.';
+    els.genKeyStatus.textContent = say(
+      'No API key configured yet — add one in Settings or use Paste AI.',
+      'You need a Gemini key first. Add it on the You tab.'
+    );
+    els.settingsKeyHint.textContent = say('Not required if you paste AI outputs directly.', 'Only “Generate with AI” needs a key.');
   }
+}
+
+async function openSettings() {
+  await loadSettings();
+  openDialog('modal-settings');
+}
+
+/** Draw the page that the address names. */
+async function openAddress() {
+  if (isPhone()) {
+    await phone.start();
+    return;
+  }
+  const route = parseHash();
+  historyFromPop = true;
+  try {
+    if (!route) await showDashboard();
+    else await refreshWorkspaceAndSelect(route.category, route.topic, route.view, route.lessonNumber || route.filePath);
+  } catch {
+    await showDashboard();
+  } finally {
+    historyFromPop = false;
+  }
+}
+
+/** Swap between the phone and desktop versions when a window is resized or a phone is turned. */
+async function followScreenSize() {
+  const isShowingPhone = phone.isRunning();
+  if (isPhone() === isShowingPhone) return;
+  await flushPendingRecall();
+  unmountReader();
+  if (isShowingPhone) phone.stop();
+  await openAddress();
 }
 
 function bindEvents() {
@@ -1581,6 +1685,10 @@ function bindEvents() {
   });
 
   window.addEventListener('hashchange', async () => {
+    if (isPhone()) {
+      await phone.show();
+      return;
+    }
     historyFromPop = true;
     const route = parseHash();
     try {
@@ -1602,16 +1710,7 @@ function bindEvents() {
     syncShelfUi();
   });
 
-  els.sfxBtn.addEventListener('click', () => {
-    state.sfxEnabled = !state.sfxEnabled;
-    try {
-      localStorage.setItem('codex-sfx', String(state.sfxEnabled));
-    } catch {
-      // Ignore storage access errors
-    }
-    syncSfxUi();
-    if (state.sfxEnabled) playSfx('confirm');
-  });
+  els.sfxBtn.addEventListener('click', () => setSound(!state.sfxEnabled));
 
   document.getElementById('btn-open-add')?.addEventListener('click', () => {
     playSfx('select');
@@ -1632,10 +1731,7 @@ function bindEvents() {
   document.getElementById('btn-open-new-topic').addEventListener('click', () => openDialog('modal-new-topic'));
   document.getElementById('btn-open-ingest').addEventListener('click', () => openIngestForTopic());
   document.getElementById('btn-open-generate').addEventListener('click', () => openDialog('modal-generate'));
-  document.getElementById('btn-open-settings').addEventListener('click', async () => {
-    await loadSettings();
-    openDialog('modal-settings');
-  });
+  document.getElementById('btn-open-settings').addEventListener('click', openSettings);
 
   document.getElementById('btn-update-now').addEventListener('click', async (e) => {
     e.currentTarget.disabled = true;
@@ -1651,7 +1747,10 @@ function bindEvents() {
     clearTimeout(inspectTimer);
     inspectTimer = setTimeout(async () => {
       const info = await api.inspectOutput(els.ingestRaw.value);
-      els.ingestDetect.textContent = `Detected: ${info.summary}${info.suggestedCategory ? ` → realm: ${info.suggestedCategory}` : ''}`;
+      els.ingestDetect.textContent = say(
+        `Detected: ${info.summary}${info.suggestedCategory ? ` → realm: ${info.suggestedCategory}` : ''}`,
+        PASTED_KINDS[info.kind] || ''
+      );
       if (!els.ingestCat.value && info.suggestedCategory) els.ingestCat.placeholder = info.suggestedCategory;
       if (!els.ingestTopic.value && info.topicTitle) els.ingestTopic.placeholder = info.topicTitle;
     }, 180);
@@ -1659,7 +1758,8 @@ function bindEvents() {
 
   document.getElementById('form-new-topic').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
+    const formEl = e.currentTarget; // The event forgets it once this function waits for something.
+    const form = new FormData(formEl);
     const created = await api.createTopic({
       title: form.get('title'),
       category: form.get('category'),
@@ -1667,9 +1767,9 @@ function bindEvents() {
       scopeNote: form.get('scopeNote'),
     });
     closeDialog('modal-new-topic');
-    e.currentTarget.reset();
+    formEl.reset();
     playSfx('confirm');
-    showToast(`Bound new course tome`);
+    showToast(say('Bound new course tome', 'Course added'));
     await refreshWorkspaceAndSelect(created.category, created.topic, 'syllabus');
   });
 
@@ -1702,9 +1802,11 @@ function bindEvents() {
   document.getElementById('form-generate').addEventListener('submit', async (e) => {
     e.preventDefault();
     const submitBtn = document.getElementById('btn-submit-generate');
-    const form = new FormData(e.currentTarget);
+    const formEl = e.currentTarget;
+    const form = new FormData(formEl);
+    const buttonText = submitBtn.textContent;
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Conjuring Syllabus...';
+    submitBtn.textContent = say('Conjuring Syllabus...', 'Writing the outline…');
     try {
       const result = await api.generate({
         mode: 'syllabus',
@@ -1714,15 +1816,15 @@ function bindEvents() {
         scopeHint: form.get('scopeHint'),
       });
       closeDialog('modal-generate');
-      e.currentTarget.reset();
+      formEl.reset();
       playSfx('seal');
-      showToast('New syllabus tome created');
+      showToast(say('New syllabus tome created', 'Course added'));
       await refreshWorkspaceAndSelect(result.category, result.topic, 'syllabus');
     } catch (err) {
       showToast(err.message);
     } finally {
       submitBtn.disabled = false;
-      submitBtn.textContent = 'Build Syllabus Tome';
+      submitBtn.textContent = buttonText;
     }
   });
 
@@ -1745,19 +1847,27 @@ async function init() {
   bindEvents();
   await loadSettings();
   state.workspace = await api.getWorkspace();
-
-  const route = parseHash();
-  historyFromPop = true;
-  if (route) {
-    try {
-      await refreshWorkspaceAndSelect(route.category, route.topic, route.view, route.lessonNumber || route.filePath);
-    } catch {
-      showDashboard();
-    }
-  } else {
-    showDashboard();
-  }
-  historyFromPop = false;
+  phone = createPhoneUi({
+    main: els.main,
+    state,
+    playSfx,
+    showToast,
+    bindNoteAutosave,
+    flushPendingRecall,
+    refreshWorkspace,
+    saveLessonDone: saveLessonSealed,
+    saveRating: (...args) => trackReviewSave(rateLesson(...args)),
+    saveReview: (...args) => trackReviewSave(api.saveReview(...args)),
+    writeLesson,
+    wireLessonExtras: () => wireCommonStageControls(),
+    setSound,
+    openIngest: openIngestForTopic,
+    openGenerate: openGenerateModal,
+    openNewCourse: openNewTomeModal,
+    openSettings,
+  });
+  await openAddress();
+  window.addEventListener('ui-change', followScreenSize);
 
   connectSSE();
 }

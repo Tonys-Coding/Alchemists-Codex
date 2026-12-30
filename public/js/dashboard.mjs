@@ -1,7 +1,7 @@
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
 import { LAB_COUNT, getCompletedLabs } from './sandboxes.mjs?v=10';
-import { renderMarkdown } from './markdown.mjs?v=10';
-import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=1';
+import { renderMarkdown } from './markdown.mjs?v=11';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=2';
 import { buildReviewQueue, dayKey, describeDay, reviewAfterQuizMiss, reviewDay } from './review.mjs?v=1';
 
 const STORAGE_KEYS = {
@@ -892,7 +892,7 @@ function toggleRoadmapPin(id) {
   return pins;
 }
 
-function formatRelativeDate(iso) {
+export function formatRelativeDate(iso) {
   if (!iso) return 'Recently';
   const diffMs = Date.now() - new Date(iso).getTime();
   if (!Number.isFinite(diffMs) || diffMs < 60_000) return 'Just now';
@@ -905,7 +905,7 @@ function formatRelativeDate(iso) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-function computeTelemetry(workspace) {
+export function computeTelemetry(workspace) {
   const stats = workspace.stats || { categories: 0, topics: 0, lessons: 0, completedLessons: 0, totalNotes: 0, levelBreakdown: {} };
   const activity = readJsonStorage(STORAGE_KEYS.activity, { days: {}, xpBonus: 0 });
   const quizStats = readJsonStorage(STORAGE_KEYS.quizStats, { answered: 0, correct: 0, completedRounds: 0 });
@@ -981,7 +981,7 @@ function computeTelemetry(workspace) {
   };
 }
 
-function resolveContinueTarget(workspace) {
+export function resolveContinueTarget(workspace) {
   const allTopics = (workspace.categories || []).flatMap((c) => c.topics || []);
   if (allTopics.length === 0) return null;
 
@@ -1007,7 +1007,7 @@ function resolveContinueTarget(workspace) {
 }
 
 /** Every lesson with something to recall, whether or not it is due. */
-function buildFlashcards(topics) {
+export function buildFlashcards(topics) {
   return topics.flatMap((topic) =>
     topic.lessons.filter((lesson) => lesson.activeRecallPrompt || lesson.covers).map((lesson) => ({ topic, lesson }))
   );
@@ -1023,13 +1023,13 @@ function currentCard(cards, deck) {
 }
 
 /** The lesson a quiz question is about, or null if that course isn't in this library. */
-function findQuizLesson(workspace, question) {
-  const { category, topicSlug } = activeQuizBank();
+export function findQuizLesson(workspace, bank, question) {
+  const { category, topicSlug } = bank;
   const topic = workspace.categories.flatMap((c) => c.topics).find((t) => t.category === category && t.slug === topicSlug);
   return topic?.lessons.find((lesson) => lesson.number === question.lessonNumber) || null;
 }
 
-function buildRealmCatalog(workspace) {
+export function buildRealmCatalog(workspace) {
   const activeBySlug = new Map();
   for (const cat of workspace.categories || []) {
     activeBySlug.set(cat.slug, cat);
@@ -1722,7 +1722,7 @@ function renderArenaSection(workspace, cards) {
     const answered = dashUiState.quizSelectedOption !== null;
     const isRight = answered && dashUiState.quizSelectedOption === q.correctIndex;
     const today = dayKey();
-    const missedLesson = answered && !isRight ? findQuizLesson(workspace, q) : null;
+    const missedLesson = answered && !isRight ? findQuizLesson(workspace, bank, q) : null;
     const missedDay = missedLesson && reviewDay(missedLesson, today);
     quizBodyHtml = `
       <div class="quiz-stage">
@@ -1823,19 +1823,28 @@ function renderArenaSection(workspace, cards) {
 }
 
 /** Missing a quiz question about a studied lesson moves that lesson's next review up to tomorrow. */
-function bringBackMissedLesson(workspace, question, handlers) {
+function bringBackMissedLesson(workspace, bank, question, handlers) {
   const today = dayKey();
-  const lesson = findQuizLesson(workspace, question);
+  const lesson = findQuizLesson(workspace, bank, question);
   const day = lesson && reviewDay(lesson, today);
   if (!day || day <= today) return; // Not studied yet, or already in today's reviews.
 
-  const { category, topicSlug } = activeQuizBank();
   const previous = lesson.review;
   lesson.review = reviewAfterQuizMiss(previous, today);
-  handlers.saveReview(category, topicSlug, lesson.number, lesson.review).catch((err) => {
+  handlers.saveReview(bank.category, bank.topicSlug, lesson.number, lesson.review).catch((err) => {
     lesson.review = previous;
     handlers.showToast(err.message || 'Could not save your review');
   });
+}
+
+/** Record one quiz answer: its XP, its sound, and the next review of its lesson. Returns whether it was right. */
+export function scoreQuizAnswer({ workspace, bank, index, picked, handlers }) {
+  const question = bank.questions[index];
+  const isRight = picked === question.correctIndex;
+  recordStudyActivity(isRight ? 'quiz-hit' : 'quiz-miss', { finishedRound: index + 1 === bank.questions.length });
+  handlers.playSfx(isRight ? 'seal' : 'select');
+  if (!isRight) bringBackMissedLesson(workspace, bank, question, handlers);
+  return isRight;
 }
 
 function bindDashboardEvents({ container, workspace, cards, handlers }) {
@@ -1947,19 +1956,9 @@ function bindDashboardEvents({ container, workspace, cards, handlers }) {
     optBtn.addEventListener('click', () => {
       if (dashUiState.quizSelectedOption !== null) return;
       const picked = Number(optBtn.dataset.quizOption);
-      const questions = activeQuizBank().questions;
-      const q = questions[dashUiState.quizIndex];
+      const answer = { workspace, bank: activeQuizBank(), index: dashUiState.quizIndex, picked, handlers };
       dashUiState.quizSelectedOption = picked;
-      const isCorrect = picked === q.correctIndex;
-      if (isCorrect) {
-        dashUiState.quizScore += 1;
-        recordStudyActivity('quiz-hit', { finishedRound: dashUiState.quizIndex + 1 === questions.length });
-        handlers.playSfx('seal');
-      } else {
-        recordStudyActivity('quiz-miss', { finishedRound: dashUiState.quizIndex + 1 === questions.length });
-        handlers.playSfx('select');
-        bringBackMissedLesson(workspace, q, handlers);
-      }
+      if (scoreQuizAnswer(answer)) dashUiState.quizScore += 1;
       rerender();
       container.querySelector('#btn-quiz-next')?.focus({ preventScroll: true });
     });

@@ -6,14 +6,36 @@
   <meta name="color-scheme" content="light dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" data-phone-content="default">
   <meta name="apple-mobile-web-app-title" content="Alchemist's Codex">
-  <meta name="theme-color" content="#322116" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1e1510" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#322116" data-phone-content="#faf6ec" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1e1510" data-phone-content="#17110c" media="(prefers-color-scheme: dark)">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <script>
+    // Phones get their own version of the site. Decided here so that it is right from the first frame.
+    const phoneScreens = matchMedia('(max-width: 768px), (max-height: 480px) and (pointer: coarse)');
+    const chooseUi = () => {
+      const isPhone = phoneScreens.matches;
+      document.documentElement.dataset.ui = isPhone ? 'phone' : 'desktop';
+      for (const meta of document.querySelectorAll('meta[data-phone-content]')) {
+        meta.dataset.desktopContent ??= meta.content;
+        meta.content = isPhone ? meta.dataset.phoneContent : meta.dataset.desktopContent;
+      }
+    };
+    chooseUi();
+    // Swap versions only once a new size has lasted, because a window can pass through odd sizes for a moment.
+    let settling;
+    phoneScreens.addEventListener('change', () => {
+      clearTimeout(settling);
+      settling = setTimeout(() => {
+        if (phoneScreens.matches === (document.documentElement.dataset.ui === 'phone')) return;
+        chooseUi();
+        window.dispatchEvent(new Event('ui-change'));
+      }, 200);
+    });
+
     try {
       const savedScheme = localStorage.getItem('color-scheme');
       if (savedScheme === 'light' || savedScheme === 'dark') {
@@ -32,9 +54,10 @@
   <link rel="stylesheet" href="./styles/tokens.css?v=12">
   <link rel="stylesheet" href="./styles/layout.css?v=12">
   <link rel="stylesheet" href="./styles/components.css?v=14">
+  <link rel="stylesheet" href="./styles/phone.css?v=1">
 </head>
 <body>
-  <a href="#main-content" class="skip-link visually-hidden">Skip to grimoire workspace</a>
+  <a href="#main-content" class="skip-link visually-hidden" data-phone-text="Skip to content">Skip to grimoire workspace</a>
 
   <div class="tavern-app is-topbar-locked" id="tavern-app">
     <header class="tavern-banner" id="tavern-banner">
@@ -218,22 +241,22 @@
   <dialog id="modal-new-topic" class="atelier-dialog" closedby="any" aria-labelledby="new-topic-title">
     <form id="form-new-topic" class="dialog-form">
       <header class="dialog-header">
-        <h2 id="new-topic-title">Bind New Topic Tome</h2>
+        <h2 id="new-topic-title" data-phone-text="Start an empty course">Bind New Topic Tome</h2>
         <button type="button" class="btn btn-icon-dark" data-close-dialog="modal-new-topic" aria-label="Close dialog">
           <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
             <rect x="3" y="3" width="2" height="2" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="currentColor"/><rect x="7" y="7" width="2" height="2" fill="currentColor"/><rect x="9" y="9" width="2" height="2" fill="currentColor"/><rect x="11" y="11" width="2" height="2" fill="currentColor"/><rect x="11" y="3" width="2" height="2" fill="currentColor"/><rect x="9" y="5" width="2" height="2" fill="currentColor"/><rect x="5" y="9" width="2" height="2" fill="currentColor"/><rect x="3" y="11" width="2" height="2" fill="currentColor"/>
           </svg>
         </button>
       </header>
-      <p class="dialog-lead">Creates a new course tome with organized sections for lesson scrolls, capstone synthesis, and durable references.</p>
+      <p class="dialog-lead" data-phone-text="You get a course with no lessons yet. Paste or write them one at a time.">Creates a new course tome with organized sections for lesson scrolls, capstone synthesis, and durable references.</p>
 
       <div class="field">
-        <label for="new-topic-name">Concept or Topic Title</label>
-        <input id="new-topic-name" name="title" type="text" required placeholder="e.g. Raft Consensus Algorithm" autofocus>
+        <label for="new-topic-name" data-phone-text="Name of the course">Concept or Topic Title</label>
+        <input id="new-topic-name" name="title" type="text" required placeholder="e.g. Raft Consensus Algorithm" data-phone-placeholder="e.g. How DNS works" autofocus>
       </div>
 
       <div class="field">
-        <label for="new-topic-category">Category Shelf (Folder)</label>
+        <label for="new-topic-category" data-phone-text="Subject">Category Shelf (Folder)</label>
         <input id="new-topic-category" name="category" type="text" list="category-suggestions" value="system-design" required>
         <datalist id="category-suggestions">
           <option value="artificial-intelligence">
@@ -249,34 +272,34 @@
       </div>
 
       <fieldset class="theme-fieldset">
-        <legend>Starting Familiarity</legend>
+        <legend data-phone-text="How well do you know it?">Starting Familiarity</legend>
         <div class="theme-options" role="radiogroup" aria-label="Starting familiarity">
           <label class="theme-option">
             <input type="radio" class="px-radio" name="familiarity" value="new" checked>
             <span class="gem-dot gem-dot-new" aria-hidden="true"></span>
-            <span>New (Floor-to-ceiling)</span>
+            <span data-phone-text="It’s new to me">New (Floor-to-ceiling)</span>
           </label>
           <label class="theme-option">
             <input type="radio" class="px-radio" name="familiarity" value="familiar">
             <span class="gem-dot gem-dot-familiar" aria-hidden="true"></span>
-            <span>Familiar (Mental gaps)</span>
+            <span data-phone-text="I know some of it">Familiar (Mental gaps)</span>
           </label>
           <label class="theme-option">
             <input type="radio" class="px-radio" name="familiarity" value="advanced">
             <span class="gem-dot gem-dot-advanced" aria-hidden="true"></span>
-            <span>Advanced (Internals)</span>
+            <span data-phone-text="I know it well">Advanced (Internals)</span>
           </label>
         </div>
       </fieldset>
 
       <div class="field">
-        <label for="new-topic-scope">Scope Note (optional)</label>
-        <input id="new-topic-scope" name="scopeNote" type="text" placeholder="e.g. Focus on leader election, log replication, and split-brain">
+        <label for="new-topic-scope" data-phone-text="What should it cover? (optional)">Scope Note (optional)</label>
+        <input id="new-topic-scope" name="scopeNote" type="text" placeholder="e.g. Focus on leader election, log replication, and split-brain" data-phone-placeholder="e.g. Lookups and caching">
       </div>
 
       <footer class="dialog-footer">
         <button type="button" class="btn btn-parchment" data-close-dialog="modal-new-topic">Cancel</button>
-        <button type="submit" class="btn btn-crimson">Bind Tome Folder</button>
+        <button type="submit" class="btn btn-crimson" data-phone-text="Add course">Bind Tome Folder</button>
       </footer>
     </form>
   </dialog>
@@ -285,39 +308,39 @@
   <dialog id="modal-ingest" class="atelier-dialog dialog-wide" closedby="any" aria-labelledby="ingest-title">
     <form id="form-ingest" class="dialog-form">
       <header class="dialog-header">
-        <h2 id="ingest-title">Inscribe &amp; File AI Output</h2>
+        <h2 id="ingest-title" data-phone-text="Paste from an AI chat">Inscribe &amp; File AI Output</h2>
         <button type="button" class="btn btn-icon-dark" data-close-dialog="modal-ingest" aria-label="Close dialog">
           <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
             <rect x="3" y="3" width="2" height="2" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="currentColor"/><rect x="7" y="7" width="2" height="2" fill="currentColor"/><rect x="9" y="9" width="2" height="2" fill="currentColor"/><rect x="11" y="11" width="2" height="2" fill="currentColor"/><rect x="11" y="3" width="2" height="2" fill="currentColor"/><rect x="9" y="5" width="2" height="2" fill="currentColor"/><rect x="5" y="9" width="2" height="2" fill="currentColor"/><rect x="3" y="11" width="2" height="2" fill="currentColor"/>
           </svg>
         </button>
       </header>
-      <p class="dialog-lead">Paste any Concept Learner syllabus table, lesson scroll, capstone close-out, or reference note. It routes automatically into its organized folder.</p>
+      <p class="dialog-lead" data-phone-text="Paste a course outline, a lesson, or a cheat sheet. It’s saved in the course you name.">Paste any Concept Learner syllabus table, lesson scroll, capstone close-out, or reference note. It routes automatically into its organized folder.</p>
 
       <div class="detect-banner" id="ingest-detect-banner" aria-live="polite">
         Waiting for markdown content...
       </div>
 
       <div class="field">
-        <label for="ingest-raw">AI Markdown Output</label>
-        <textarea id="ingest-raw" name="rawText" rows="10" required placeholder="Paste a syllabus table, Lesson 3 of 10 — ..., or Curriculum Complete..." autofocus></textarea>
+        <label for="ingest-raw" data-phone-text="The text you copied">AI Markdown Output</label>
+        <textarea id="ingest-raw" name="rawText" rows="10" required placeholder="Paste a syllabus table, Lesson 3 of 10 — ..., or Curriculum Complete..." data-phone-placeholder="Paste the whole reply here" autofocus></textarea>
       </div>
 
       <div class="field-row">
         <div class="field">
-          <label for="ingest-category">Category Shelf (auto-detected if blank)</label>
-          <input id="ingest-category" name="category" type="text" list="category-suggestions" placeholder="e.g. security">
+          <label for="ingest-category" data-phone-text="Subject (optional)">Category Shelf (auto-detected if blank)</label>
+          <input id="ingest-category" name="category" type="text" list="category-suggestions" placeholder="e.g. security" data-phone-placeholder="e.g. Security">
         </div>
 
         <div class="field">
-          <label for="ingest-topic">Topic Folder Slug or Title</label>
-          <input id="ingest-topic" name="topic" type="text" placeholder="e.g. encryption">
+          <label for="ingest-topic" data-phone-text="Course (optional)">Topic Folder Slug or Title</label>
+          <input id="ingest-topic" name="topic" type="text" placeholder="e.g. encryption" data-phone-placeholder="e.g. Encryption">
         </div>
       </div>
 
       <footer class="dialog-footer">
         <button type="button" class="btn btn-parchment" data-close-dialog="modal-ingest">Cancel</button>
-        <button type="submit" class="btn btn-crimson">Save to Tome Folder</button>
+        <button type="submit" class="btn btn-crimson" data-phone-text="Save">Save to Tome Folder</button>
       </footer>
     </form>
   </dialog>
@@ -326,56 +349,56 @@
   <dialog id="modal-generate" class="atelier-dialog" closedby="any" aria-labelledby="generate-title">
     <form id="form-generate" class="dialog-form">
       <header class="dialog-header">
-        <h2 id="generate-title">Conjure Concept Learner Syllabus</h2>
+        <h2 id="generate-title" data-phone-text="Generate a course">Conjure Concept Learner Syllabus</h2>
         <button type="button" class="btn btn-icon-dark" data-close-dialog="modal-generate" aria-label="Close dialog">
           <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
             <rect x="3" y="3" width="2" height="2" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="currentColor"/><rect x="7" y="7" width="2" height="2" fill="currentColor"/><rect x="9" y="9" width="2" height="2" fill="currentColor"/><rect x="11" y="11" width="2" height="2" fill="currentColor"/><rect x="11" y="3" width="2" height="2" fill="currentColor"/><rect x="9" y="5" width="2" height="2" fill="currentColor"/><rect x="5" y="9" width="2" height="2" fill="currentColor"/><rect x="3" y="11" width="2" height="2" fill="currentColor"/>
           </svg>
         </button>
       </header>
-      <p class="dialog-lead">Calibrates lesson count to your familiarity and writes directly into an organized topic folder.</p>
+      <p class="dialog-lead" data-phone-text="You get an outline first. Each lesson is written when you ask for it.">Calibrates lesson count to your familiarity and writes directly into an organized topic folder.</p>
 
       <div class="field">
         <label for="gen-topic-title">What do you want to learn?</label>
-        <input id="gen-topic-title" name="topicTitle" type="text" required placeholder="e.g. PostgreSQL MVCC &amp; Transaction Isolation" autofocus>
+        <input id="gen-topic-title" name="topicTitle" type="text" required placeholder="e.g. PostgreSQL MVCC &amp; Transaction Isolation" data-phone-placeholder="e.g. How DNS works" autofocus>
       </div>
 
       <div class="field">
-        <label for="gen-category">Category Shelf</label>
+        <label for="gen-category" data-phone-text="Subject">Category Shelf</label>
         <input id="gen-category" name="category" type="text" list="category-suggestions" value="databases" required>
       </div>
 
       <fieldset class="theme-fieldset">
-        <legend>Your Familiarity</legend>
+        <legend data-phone-text="How well do you know it?">Your Familiarity</legend>
         <div class="theme-options" role="radiogroup" aria-label="Generation familiarity">
           <label class="theme-option">
             <input type="radio" class="px-radio" name="familiarity" value="🟢 New">
             <span class="gem-dot gem-dot-new" aria-hidden="true"></span>
-            <span>New (~10 lessons)</span>
+            <span data-phone-text="It’s new to me">New (~10 lessons)</span>
           </label>
           <label class="theme-option">
             <input type="radio" class="px-radio" name="familiarity" value="🟡 Familiar" checked>
             <span class="gem-dot gem-dot-familiar" aria-hidden="true"></span>
-            <span>Familiar (Compressed)</span>
+            <span data-phone-text="I know some of it">Familiar (Compressed)</span>
           </label>
           <label class="theme-option">
             <input type="radio" class="px-radio" name="familiarity" value="🔴 Advanced">
             <span class="gem-dot gem-dot-advanced" aria-hidden="true"></span>
-            <span>Advanced (Internals)</span>
+            <span data-phone-text="I know it well">Advanced (Internals)</span>
           </label>
         </div>
       </fieldset>
 
       <div class="field">
-        <label for="gen-scope">Goal or Focus (optional)</label>
-        <input id="gen-scope" name="scopeHint" type="text" placeholder="e.g. Connect to Express + PostgreSQL real-world contention bugs">
+        <label for="gen-scope" data-phone-text="Anything to focus on? (optional)">Goal or Focus (optional)</label>
+        <input id="gen-scope" name="scopeHint" type="text" placeholder="e.g. Connect to Express + PostgreSQL real-world contention bugs" data-phone-placeholder="e.g. What a web developer needs">
       </div>
 
       <p class="field-hint" id="gen-key-status">Checking Gemini API configuration...</p>
 
       <footer class="dialog-footer">
         <button type="button" class="btn btn-parchment" data-close-dialog="modal-generate">Cancel</button>
-        <button type="submit" class="btn btn-crimson" id="btn-submit-generate">Build Syllabus Tome</button>
+        <button type="submit" class="btn btn-crimson" id="btn-submit-generate" data-phone-text="Write the outline">Build Syllabus Tome</button>
       </footer>
     </form>
   </dialog>
@@ -384,7 +407,7 @@
   <dialog id="modal-settings" class="atelier-dialog" closedby="any" aria-labelledby="settings-title">
     <form id="form-settings" class="dialog-form">
       <header class="dialog-header">
-        <h2 id="settings-title">Tavern Settings &amp; AI Sync</h2>
+        <h2 id="settings-title" data-phone-text="AI key">Tavern Settings &amp; AI Sync</h2>
         <button type="button" class="btn btn-icon-dark" data-close-dialog="modal-settings" aria-label="Close dialog">
           <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
             <rect x="3" y="3" width="2" height="2" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="currentColor"/><rect x="7" y="7" width="2" height="2" fill="currentColor"/><rect x="9" y="9" width="2" height="2" fill="currentColor"/><rect x="11" y="11" width="2" height="2" fill="currentColor"/><rect x="11" y="3" width="2" height="2" fill="currentColor"/><rect x="9" y="5" width="2" height="2" fill="currentColor"/><rect x="5" y="9" width="2" height="2" fill="currentColor"/><rect x="3" y="11" width="2" height="2" fill="currentColor"/>
@@ -411,13 +434,13 @@
       </fieldset>
 
       <div class="field">
-        <label for="settings-api-key">Optional Gemini API Key</label>
+        <label for="settings-api-key" data-phone-text="Gemini key">Optional Gemini API Key</label>
         <input id="settings-api-key" name="apiKey" type="password" autocomplete="off" placeholder="AIza...">
         <span class="field-hint" id="settings-key-hint">Not required if you paste AI outputs directly.</span>
       </div>
 
       <div class="field">
-        <label for="settings-model">Gemini Model</label>
+        <label for="settings-model" data-phone-text="Model">Gemini Model</label>
         <input id="settings-model" name="model" type="text" value="gemini-2.5-flash">
       </div>
 
@@ -434,7 +457,7 @@
 
       <footer class="dialog-footer">
         <button type="button" class="btn btn-parchment" data-close-dialog="modal-settings">Close</button>
-        <button type="submit" class="btn btn-crimson">Save Settings</button>
+        <button type="submit" class="btn btn-crimson" data-phone-text="Save">Save Settings</button>
       </footer>
     </form>
   </dialog>
@@ -533,13 +556,13 @@
     <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
     <div role="status">
       <div class="update-notice" id="update-notice" hidden>
-        <p>A newer Codex is ready.</p>
+        <p data-phone-text="A new version is ready.">A newer Codex is ready.</p>
         <button type="button" class="btn btn-crimson" id="btn-update-now">Refresh</button>
         <button type="button" class="btn btn-parchment" id="btn-update-later">Later</button>
       </div>
     </div>
   </div>
 
-  <script type="module" src="./js/app.mjs?v=14"></script>
+  <script type="module" src="./js/app.mjs?v=15"></script>
 </body>
 </html>

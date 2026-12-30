@@ -1,7 +1,8 @@
 const STORAGE_KEY = 'color-scheme';
 const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
 
-function readStoredScheme() {
+/** The learner's own choice, "light" or "dark", or null when they follow the device. */
+export function readStoredScheme() {
   try {
     const val = localStorage.getItem(STORAGE_KEY);
     return val === 'light' || val === 'dark' ? val : null;
@@ -27,6 +28,14 @@ function applyMetaScheme(stored) {
   if (meta) {
     meta.content = stored || 'light dark';
   }
+}
+
+let syncControls = () => applyMetaScheme(readStoredScheme());
+
+/** Switch to "light", "dark", or "system". */
+export function chooseScheme(value) {
+  writeStoredScheme(value === 'system' ? null : value);
+  syncControls();
 }
 
 /**
@@ -80,12 +89,11 @@ export function initThemeControls({ quickButton, radioGroupName, systemLabelEl }
 
   for (const radio of document.querySelectorAll(`input[name="${radioGroupName}"]`)) {
     radio.addEventListener('change', () => {
-      if (!radio.checked) return;
-      writeStoredScheme(radio.value === 'system' ? null : radio.value);
-      syncUI();
+      if (radio.checked) chooseScheme(radio.value);
     });
   }
 
+  syncControls = syncUI;
   darkMedia.addEventListener('change', syncUI);
   window.addEventListener('storage', (event) => {
     if (event.key === STORAGE_KEY) syncUI();

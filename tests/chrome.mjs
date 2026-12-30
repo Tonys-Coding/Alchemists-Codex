@@ -65,11 +65,14 @@ export async function launchChrome() {
         socket.send(JSON.stringify({ id: nextId, method, params, sessionId }));
       });
 
-    /** Open a page with its own empty storage, so tests don't share progress. */
-    const openPage = async (url) => {
+    /** Open a page with its own empty storage, so tests don't share progress. `phone` opens it on a touch screen of that size. */
+    const openPage = async (url, { phone = null } = {}) => {
       const { browserContextId } = await send('Target.createBrowserContext');
-      const { targetId } = await send('Target.createTarget', { url, browserContextId, width: 1280, height: 720 });
+      const firstUrl = phone ? 'about:blank' : url;
+      const { targetId } = await send('Target.createTarget', { url: firstUrl, browserContextId, width: 1280, height: 720 });
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+      const setSize = ({ width, height, isPhone = true }) =>
+        send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: isPhone }, sessionId);
 
       /** Run a function inside the page and return its (awaited) result. */
       const evaluate = async (fn, ...args) => {
@@ -90,8 +93,39 @@ export async function launchChrome() {
         throw new Error(`Timed out waiting for: ${fn}`);
       };
       const navigate = (address) => send('Page.navigate', { url: address }, sessionId);
+
+      /** Touch the middle of an element. Fails when something else covers it, as a finger would. */
+      const tap = async (selector, text = '') => {
+        const point = await evaluate(
+          async (target, words) => {
+            // Fonts and pictures move things as they arrive, and nobody taps before the page holds still.
+            await document.fonts.ready;
+            await Promise.all([...document.images].filter((image) => image.loading !== 'lazy' && !image.complete).map((image) => image.decode().catch(() => {})));
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            const el = [...document.querySelectorAll(target)].find((item) => item.getClientRects().length && item.textContent.includes(words));
+            if (!el) return { problem: `Nothing to tap: ${target} ${words}` };
+            el.scrollIntoView({ block: 'center', behavior: 'instant' });
+            const { left, top, width, height } = el.getBoundingClientRect();
+            const [x, y] = [left + width / 2, top + height / 2];
+            const hit = document.elementFromPoint(x, y);
+            return el.contains(hit) ? { x, y } : { problem: `${target} is covered by ${hit?.outerHTML.slice(0, 80)}` };
+          },
+          selector,
+          text
+        );
+        if (point.problem) throw new Error(point.problem);
+        await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] }, sessionId);
+        await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }, sessionId);
+      };
+
+      if (phone) {
+        await setSize(phone);
+        await send('Emulation.setTouchEmulationEnabled', { enabled: true }, sessionId);
+        await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, sessionId);
+        await navigate(url);
+      }
       const close = () => send('Target.disposeBrowserContext', { browserContextId });
-      return { evaluate, waitFor, navigate, close };
+      return { evaluate, waitFor, navigate, close, tap, setSize };
     };
 
     return {
