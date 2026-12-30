@@ -1,8 +1,8 @@
 /** The phone screens for reading: a lesson, and a course's cheat sheet, self-test, and guides. */
 import { escapeHtml } from './ai-sandboxes.mjs?v=9';
 import { renderMarkdown } from './markdown.mjs?v=11';
-import { DONE_SEAL, ICONS, WAX_SEAL, titleHtml } from './phone-parts.mjs?v=1';
-import { courseHref, fileHref, lessonHref, modelAnswer, ratingButtons, topBar } from './phone-screens.mjs?v=1';
+import { DONE_SEAL, ICONS, WAX_SEAL, titleHtml } from './phone-parts.mjs?v=2';
+import { courseHref, fileHref, lessonHref, modelAnswer, ratingButtons, topBar } from './phone-screens.mjs?v=2';
 import { dayKey, describeDay, reviewDay } from './review.mjs?v=1';
 
 /** Shorter names for the sections every lesson has. */
@@ -66,7 +66,7 @@ const followUp = (detail, lesson) => {
 };
 const followUpLink = (detail, lesson, look = 'is-primary') => {
   const next = followUp(detail, lesson);
-  return next ? `<a class="ph-button ${look}" href="${escapeHtml(next.href)}" data-act="swap">${escapeHtml(next.text)}</a>` : '';
+  return next ? `<a class="ph-button ${look}" href="${escapeHtml(next.href)}" data-act="swap"><span>${titleHtml(next.text)}</span></a>` : '';
 };
 
 export function finishPart(detail, lesson) {

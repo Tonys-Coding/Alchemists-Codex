@@ -4,7 +4,7 @@
  */
 import { escapeHtml } from './ai-sandboxes.mjs?v=9';
 import { OLDER_LAB_GOALS } from './phone-lab-goals.mjs?v=1';
-import { ICONS, beads, tile } from './phone-parts.mjs?v=1';
+import { ICONS, beads, tile } from './phone-parts.mjs?v=2';
 import { getCompletedLabs } from './sandboxes.mjs?v=10';
 
 /** Controls taller than this share of the screen stay above the result, so they can't cover it. */
