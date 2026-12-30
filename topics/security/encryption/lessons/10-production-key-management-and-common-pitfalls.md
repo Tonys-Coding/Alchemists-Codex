@@ -1,147 +1,112 @@
 # 📍 Lesson 10 of 10 — Production Key Management & Common Pitfalls
 
-**Recap:** Over Lessons 1–9 we mastered the core cryptographic primitives, TLS 1.3, and End-to-End Encryption. In this final lesson, we tackle the hardest part of applied cryptography in real engineering teams: **managing keys safely in production without shooting yourself in the foot.**
+You know every lock now, and none of them is likely to be your problem. From this week on you're the keeper of a vault with a few million records in it. This is the log of your first week.
 
-## Definition & Framing
+## Monday. One key for everything
 
-**Key Management** is the lifecycle of generating, storing, accessing, rotating, and revoking cryptographic keys—typically delegated to a dedicated **KMS (Key Management Service)** such as AWS KMS, Google Cloud KMS, or HashiCorp Vault. **Envelope Encryption** is the industry-standard architecture where a unique **Data Encryption Key (DEK)** encrypts each record/file, and a master **Key Encryption Key (KEK)** inside KMS encrypts only the DEK.
+The keeper before you locked all records with one key. It's written in the program, so it's on every server, every laptop, and in every copy of the code since 2021.
 
-In real-world breaches, attackers almost **never** break AES-256 math. They steal hardcoded keys from GitHub, read `.env` files off compromised containers, exploit nonce reuse, or abuse broken custom crypto.
+You set it up again, in two layers:
 
-## Deep Explanation
+- Each record gets a small key of its own, the **data key**.
+- Each data key is locked with one **master key**, and stored right next to its record.
+- The master key lives in a safe that never gives it out. You hand a wrapped data key in at the counter, and the safe hands it back unwrapped.
 
-### 1. Why Envelope Encryption Exists (DEK + KEK)
+This is called **envelope encryption**, and the safe is a **KMS**. All the big clouds rent one out.
 
-Suppose your PostgreSQL database has 5 million encrypted customer records, and compliance requires you to **rotate your master encryption key every 90 days**.
-- **Naive approach:** Encrypt all 5 million rows directly with one master key `K1`. Rotating to `K2` means decrypting and re-encrypting all 5 million rows (huge downtime, lock contention, risk of partial failure!). Plus, every app server has to hold the raw master key in memory.
-- **Envelope Encryption (KMS):**
-  1. Your master key (**KEK**) **never leaves the KMS hardware security module (HSM)**.
-  2. When saving a sensitive record (or tenant dataset), your backend asks KMS to generate a fresh random 32-byte **DEK** (returning both `plaintextDEK` for immediate use and `encryptedDEK` wrapped by the KEK).
-  3. Your app encrypts the record locally with `plaintextDEK` (fast AES-256-GCM!), wipes `plaintextDEK` from memory, and stores `(encryptedDEK, keyVersion, nonce, tag, ciphertext)` in PostgreSQL!
-  4. Rotating the master key only re-wraps the tiny 32-byte `encryptedDEK`s—and every KMS decrypt call is centrally audit-logged and IAM-restricted!
+## Tuesday. A key in the public code
 
-```diagram-flow
-App Requests DEK From KMS -> Encrypt Data Locally (AES-256-GCM + Plaintext DEK) -> Wipe Plaintext DEK -> Store [Encrypted DEK + Nonce + Tag + Ciphertext]
-caption: Envelope encryption keeps the master KEK locked inside KMS hardware while keeping bulk encryption fast
+At 9:04 somebody pushes a password to a public repository. At 9:05 they notice and delete it.
+
+```bet
+It was up for one minute. Is that all right?
+- Yes, it's deleted | It's still in the history, where anyone can look it up.
+- Yes, if nobody has starred the repository | Nobody has to know you. Bots read every public change as it comes in.
+* No. Treat it as stolen and make a new one | Deleting it is good, but it isn't the fix. The fix is that the old one stops working.
 ```
 
-```diagram-compare
-BAD: Single Static Master Key in .env | Every app server holds raw master key in RAM | Rotating key requires re-encrypting millions of rows | Leaking .env exposes every record ever written
-GOOD: KMS Envelope Encryption (KEK + DEK) | Master KEK never leaves KMS hardware (HSM) | Unique DEK per record + kekVersion tag | Zero-downtime rotation + full IAM audit logs
-caption: Why production systems separate the Master Key (KEK in KMS) from per-record Data Keys (DEK)
+## Wednesday. Rosa leaves
+
+Rosa has been a good colleague, and today is her last day. What do you have to change?
+
+If she worked through the safe: her name on the list. She never held a key, only permission to ask.
+
+If the master key was in a file: everything. You can't take back something a person has seen.
+
+## Thursday. Changing the locks
+
+The master key has to be replaced. With one key for everything you'd have to unlock and lock millions of records again, with the shop closed.
+
+With two layers you only wrap the small keys again. The records themselves aren't touched. For that to work while the shop stays open, each record has to say which master key it belongs to:
+
+```js
+async function open(record) {
+  const key = await safe.unwrap(
+    record.wrappedKey, record.keyVersion);
+  return decrypt(record.locked, key);
+}
 ```
 
-### 2. Zero-Downtime Key Rotation (Key Versioning)
+New records use version 2. Old ones still open with version 1. In the background you wrap them again one by one, and when none are left, you destroy version 1. Without that small `keyVersion`, you'd be standing in front of a million chests with two keys and no idea which goes where.
 
-Always prefix or store a **`keyVersion` (e.g., `v1`, `v2`)** alongside every ciphertext!
-- **Write path:** Always encrypt new records using the *latest* active key (`v2`).
-- **Read path:** Inspect `record.keyVersion` (`v1` or `v2`) and fetch the matching key to decrypt—then optionally re-encrypt lazily under `v2`.
-- Once a background migration finishes re-encrypting all `v1` rows, you can safely retire `v1` with **zero downtime**.
+## Friday. The keys were in the logbook
 
-### 3. The Top 6 Production Cryptography Pitfalls
+Everything is locked, and the keys are in the safe. Then you read the error log. Each time something goes wrong, the program writes down the whole request, *including the login token*.
 
-| Pitfall | What Goes Wrong | Production Fix |
-|---|---|---|
-| **1. Rolling your own crypto** | Subtle math, padding, or side-channel flaws | Use battle-tested libraries (`node:crypto`, `libsodium`, Tink, WebCrypto) |
-| **2. Hardcoding secrets in Git / `.env` commits** | Bots scrape public GitHub repos in seconds | Use KMS / Secret Manager, `.gitignore`, and pre-commit secret scanning |
-| **3. Nonce / IV reuse in AES-GCM** | Breaks confidentiality *and* allows forged tags | Always use `crypto.randomBytes(12)` + rotate keys before `2^32` encryptions (or use XChaCha20-Poly1305 with 24B nonces) |
-| **4. Non-constant-time secret comparison** | `===` leaks secret bytes via timing differences | Always use `crypto.timingSafeEqual(bufA, bufB)` |
-| **5. Weak randomness (`Math.random()`)** | Predictable PRNG — attackers predict future tokens/keys | Always use CSPRNG (`crypto.randomBytes` / `crypto.randomUUID`) |
-| **6. Missing Key Versioning** | Impossible to rotate keys without breaking existing data | Store `v1:` / `keyId` metadata next to every ciphertext |
+Secrets leak where nobody thinks of them as secrets: logs, error reports, screenshots, chat. The safest secret in a log is one that was never written there.
 
-## Interactive Sandbox Lab
+## Saturday. Loaded dice
+
+A colleague makes keys with `Math.random()`. They look random. But that function was built to be fast, for games and animations. From a handful of its results you can work out all the ones that follow.
+
+Every operating system has a real source, and in Node it's `crypto.randomBytes()`. Use it for keys, nonces, and tokens. If it ever fails, stop. Don't fall back to dice.
+
+And if a colleague has invented a cipher of their own over the weekend, give them lesson 2 to read.
+
+## Sunday. Your turn
+
+That was my week. Now have your own. You have four hours a day, and the bad news is in no particular hurry.
 
 ```sandbox
 type: crypto-envelope-kms
-title: Live Lab — Envelope Encryption (KMS KEK Rotation) & Timing Attack Demo
-prompt: Encrypt a customer record locally with a per-record DEK wrapped by a KMS master KEK, rotate the KEK (v1 → v2) without re-encrypting the record, and compare early-exit === against constant-time XOR comparison.
 ```
 
-## Real-World Code Snippet
+```quiz
+title: The keeper's exam
 
-Here is a clean, version-aware **Envelope Encryption** wrapper in TypeScript showing key-version tagging, local AES-256-GCM encryption with a DEK, and seamless multi-version decryption during key rotation:
+# pick
+Five million records, each with its own wrapped data key. You replace the master key. What has to be locked again?
+- All five million records | That's what the two layers save you from.
+* The five million small keys | 32 bytes each, and the records stay as they are. It runs in the background, with the shop open.
+- Nothing, since the old master key still works | If you keep using it, you haven't replaced anything.
 
-```ts
-import crypto from 'node:crypto';
+# order
+Master key 1 has leaked. The shop has to stay open. What do you do, in what order?
+1. Make master key 2, and use it for everything new
+2. Wrap the old data keys again, from 1 to 2
+3. Check that no record still says version 1
+4. Destroy master key 1
+= Destroy the old one too early and you lose every record that still needs it. One thing is left afterwards: a thief may already have copied the table *and* the key. So replace what was in the records too, if it's something you can replace.
 
-interface EnvelopePayload {
-  kekVersion: string;
-  encryptedDek: string; // DEK wrapped by KMS/KEK
-  nonce: string;
-  tag: string;
-  ciphertext: string;
-}
+# line
+The key is in the safe, the nonce is fresh, the cipher is right. Which line still gives secrets away?
+| try {
+|   await save(lock(token, key, user.id));
+| } catch (error) {
+>   log.error('save failed', { error, token, user });
+| }
+= The log now holds the token in plain text, and so does every tool that reads the log. Write down that it failed and for which user, never what they sent.
 
-// Simulated KMS wrap/unwrap (in production: AWS KMS / GCP KMS / Vault API)
-function wrapDekWithKek(dek: Buffer, kek: Buffer): string {
-  const iv = crypto.randomBytes(12);
-  const c = crypto.createCipheriv('aes-256-gcm', kek, iv);
-  const ct = Buffer.concat([c.update(dek), c.final()]);
-  return Buffer.concat([iv, c.getAuthTag(), ct]).toString('base64');
-}
+# pick
+Rosa could open records through the safe, and on Friday she left. The day after, the safe's log shows a request in her name. What was forgotten?
+- Replacing the master key | She never saw it, so there was no need.
+* Taking her off the list | The safe did what it was told, and told you about it. That log is half the reason to have a safe.
+- Locking all records again | Nothing was wrong with the locks.
 
-function unwrapDekWithKek(wrappedB64: string, kek: Buffer): Buffer {
-  const raw = Buffer.from(wrappedB64, 'base64');
-  const d = crypto.createDecipheriv('aes-256-gcm', kek, raw.subarray(0, 12));
-  d.setAuthTag(raw.subarray(12, 28));
-  return Buffer.concat([d.update(raw.subarray(28)), d.final()]);
-}
-
-export function envelopeEncrypt(
-  plaintext: string,
-  activeVersion: string,
-  keks: Record<string, Buffer>
-): EnvelopePayload {
-  const dek = crypto.randomBytes(32); // Fresh per-record Data Encryption Key
-  const nonce = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', dek, nonce);
-  const ciphertext = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
-  const tag = cipher.getAuthTag();
-
-  const encryptedDek = wrapDekWithKek(dek, keks[activeVersion]);
-  dek.fill(0); // Clear plaintext DEK from memory immediately
-
-  return {
-    kekVersion: activeVersion,
-    encryptedDek,
-    nonce: nonce.toString('base64'),
-    tag: tag.toString('base64'),
-    ciphertext: ciphertext.toString('base64'),
-  };
-}
-
-export function envelopeDecrypt(payload: EnvelopePayload, keks: Record<string, Buffer>): string {
-  const kek = keks[payload.kekVersion];
-  if (!kek) throw new Error(`Unknown KEK version: ${payload.kekVersion}`);
-
-  const dek = unwrapDekWithKek(payload.encryptedDek, kek);
-  try {
-    const decipher = crypto.createDecipheriv('aes-256-gcm', dek, Buffer.from(payload.nonce, 'base64'));
-    decipher.setAuthTag(Buffer.from(payload.tag, 'base64'));
-    return Buffer.concat([
-      decipher.update(Buffer.from(payload.ciphertext, 'base64')),
-      decipher.final(),
-    ]).toString('utf8');
-  } finally {
-    dek.fill(0); // Guarantee DEK is wiped even if decryption throws
-  }
-}
+# pick
+back: 9
+In lesson 9, stealing today's key opened nothing old. Why can't your vault work like that?
+- The clouds don't offer it | They could offer anything. This wouldn't help you.
+- Records are a lot bigger than messages | Size makes no difference here.
+* You need to open old records again | A message is read once, and then its key can go. A record has to open next year, so its key has to be kept, and guarded.
 ```
-
-## Gotchas / Common Misconceptions
-
-- **"Calling `crypto.randomBytes` with `Math.random()` as a fallback."** Never fall back to `Math.random()`—it is a fast simulation PRNG, not cryptographically secure. If the OS CSPRNG isn't available, fail closed (throw an error).
-- **"Encrypting sensitive logs or error messages? No—just never log secrets in the first place."** The best-encrypted key in KMS still leaks if an Express error middleware prints `req.headers.authorization` or `process.env` into Datadog/CloudWatch!
-- **"Quantum computers already broke AES-256 today."** False! Grover's quantum algorithm only halves symmetric effective key strength (making AES-256 roughly as strong as AES-128—still astronomically secure). Quantum computers *do* threaten RSA/ECC (Shor's algorithm), which is why browsers and TLS are already deploying **Post-Quantum Hybrid Key Exchange (ML-KEM / Kyber + X25519)** today.
-
-## Active Recall Check
-
-Your team discovers that an old CI log accidentally printed `APP_MASTER_KEY_V1` used to encrypt 200,000 user OAuth tokens in PostgreSQL.
-
-1. If the app was built with **versioned Envelope Encryption** (`kekVersion` + per-record `encryptedDek`), what exact sequence of steps lets you rotate away from `V1` with **zero downtime**?
-2. What two things would make that incident far worse if the team had skipped `kekVersion` or used `Math.random()` for nonces?
-
-## Model Answer
-
-1. Add `V2` and make it the active key for all new writes, while keeping `V1` available for reads. Each read uses the record's `kekVersion` to pick the right key, so nothing goes offline. In the background, unwrap each `encryptedDek` with `V1`, wrap it again with `V2`, and update `kekVersion`. Once no record uses `V1`, destroy it. Because `V1` leaked, anyone who already copied the table could still open those DEKs, so replace the OAuth tokens as well.
-2. Without `kekVersion`, you can't tell which key a record needs, so rotating means re-encrypting everything at once or breaking old records. With `Math.random()`, nonces are predictable and more likely to repeat, and reusing a nonce under the same key exposes data and lets attackers forge authentication tags.

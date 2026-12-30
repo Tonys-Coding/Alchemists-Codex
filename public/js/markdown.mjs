@@ -24,7 +24,7 @@ function sanitizeUrl(url) {
   return '#';
 }
 
-function renderInline(text) {
+export function renderInline(text) {
   let out = '';
   let rest = String(text || '');
   const tokenRegex = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/;
@@ -324,10 +324,49 @@ function renderSandboxBlock(raw) {
   `;
 }
 
+/** Moments in order, one to a line: `when | title | what happened`. */
+function renderTimeline(raw) {
+  const moments = raw
+    .split('\n')
+    .filter((line) => line.trim())
+    .map((line) => line.split(/\s+\|\s+/).map(renderInline))
+    .map(([when, title, text = '']) => `<li><time>${when}</time><div><strong>${title}</strong>${text ? `<p>${text}</p>` : ''}</div></li>`);
+  return `<ol class="timeline">${moments.join('')}</ol>`;
+}
+
+/** A letter to read closely. `ask` and `verdict` give it a question whose answer stays folded until it is tapped. */
+function renderLetter(raw) {
+  const fields = {};
+  const body = raw.replace(/^(from|to|ask|verdict):[ \t]*(.+)\n?/gm, (_, name, value) => {
+    fields[name] = value;
+    return '';
+  });
+  const paragraphs = body.trim().split(/\n{2,}/).map((text) => `<p>${text.split('\n').map(renderInline).join('<br>')}</p>`);
+  const names = ['from', 'to'].filter((name) => fields[name]).map((name) => `<span>${name === 'to' ? 'To' : 'From'} ${renderInline(fields[name])}</span>`);
+  return `
+    <figure class="missive">
+      ${names.length ? `<figcaption>${names.join('')}</figcaption>` : ''}
+      <blockquote>${paragraphs.join('')}</blockquote>
+      ${fields.verdict ? `<details><summary>${renderInline(fields.ask || 'What do you think?')}</summary><p>${renderInline(fields.verdict)}</p></details>` : ''}
+    </figure>`;
+}
+
 function renderCodeBlock(lang, code, assetBaseUrl = '') {
   const cleanLang = String(lang || 'text').trim().toLowerCase();
   if (cleanLang === 'sandbox') {
     return renderSandboxBlock(code);
+  }
+  if (cleanLang === 'quiz') {
+    return `<section class="quiz" id="sages-scroll" data-quiz="${escapeHtml(code)}"></section>`;
+  }
+  if (cleanLang === 'bet') {
+    return `<aside class="bet" data-bet="${escapeHtml(code)}"></aside>`;
+  }
+  if (cleanLang === 'timeline') {
+    return renderTimeline(code);
+  }
+  if (cleanLang === 'letter') {
+    return renderLetter(code);
   }
   if (cleanLang === 'visual-toggle') {
     return renderVisualToggle(code, assetBaseUrl);
@@ -417,6 +456,7 @@ export function extractLessonOutline(markdown, { excludeActiveRecall = true } = 
       fullTitle: rawTitle,
     });
   }
+  if (/^```quiz\b/m.test(text)) sections.push({ id: 'sages-scroll', label: 'Quiz', fullTitle: 'Quiz' });
   return { minutes, sections };
 }
 

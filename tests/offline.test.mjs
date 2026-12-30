@@ -81,7 +81,7 @@ describe('the published site’s file list', () => {
   });
 
   test('nothing on the page comes from another site', async () => {
-    const sources = ['index.html', ...['tokens', 'layout', 'components', 'phone', 'fonts'].map((name) => `styles/${name}.css`)];
+    const sources = ['index.html', ...['tokens', 'layout', 'components', 'phone', 'scrolls', 'rooms', 'fonts'].map((name) => `styles/${name}.css`)];
     for (const file of sources) {
       const text = await fs.readFile(path.join(distDir, file), 'utf8');
       assert.doesNotMatch(text, /(?:src|href)="https?:|url\(['"]?https?:|@import/, file);

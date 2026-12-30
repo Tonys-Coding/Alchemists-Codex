@@ -1,7 +1,8 @@
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { LAB_COUNT, getCompletedLabs } from './sandboxes.mjs?v=10';
-import { renderMarkdown } from './markdown.mjs?v=11';
-import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=2';
+import { LAB_COUNT, getCompletedLabs } from './sandboxes.mjs?v=11';
+import { renderMarkdown } from './markdown.mjs?v=12';
+import { mountReview } from './quiz.mjs?v=1';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=3';
 import { buildReviewQueue, dayKey, describeDay, reviewAfterQuizMiss, reviewDay } from './review.mjs?v=1';
 
 const STORAGE_KEYS = {
@@ -1009,7 +1010,7 @@ export function resolveContinueTarget(workspace) {
 /** Every lesson with something to recall, whether or not it is due. */
 export function buildFlashcards(topics) {
   return topics.flatMap((topic) =>
-    topic.lessons.filter((lesson) => lesson.activeRecallPrompt || lesson.covers).map((lesson) => ({ topic, lesson }))
+    topic.lessons.filter((lesson) => lesson.quiz || lesson.activeRecallPrompt || lesson.covers).map((lesson) => ({ topic, lesson }))
   );
 }
 
@@ -1636,6 +1637,22 @@ function renderRecallCard(cards, deck) {
   const { topic, lesson } = card;
   const total = cards[deck].length;
   const isRevealed = dashUiState.revealedCard[deck] === lessonPath(card);
+  const skip = total > 1 ? '<button type="button" class="btn btn-parchment" data-skip-card>Skip Card &rarr;</button>' : '';
+  const openScroll = `
+    <button type="button" class="btn btn-parchment" data-dash-open-lesson="${escapeHtml(lessonPath(card))}">
+      ${pxIcon('scroll')} Open Scroll ${lesson.number}
+    </button>`;
+  if (lesson.quiz) {
+    return `
+      <div class="flashcard-stage" data-recall-deck="${deck}">
+        <div class="quiz-top-meta">
+          <span class="quiz-topic-pill">${pxGemForLevel(lesson.level?.key)} ${escapeHtml(topic.title)} &middot; Scroll ${lesson.number}</span>
+          <span class="quiz-counter">Card ${(dashUiState.cardIndex[deck] % total) + 1} of ${total}</span>
+        </div>
+        <div data-review-quiz></div>
+        <div class="flashcard-actions">${skip}${openScroll}</div>
+      </div>`;
+  }
   const prompt = lesson.activeRecallPrompt || `Explain the core mental model behind "${lesson.title}" and one real-world gotcha in your own words.`;
 
   return `
@@ -1665,10 +1682,7 @@ function renderRecallCard(cards, deck) {
         }
         <div class="flashcard-actions">
           ${isRevealed ? '' : `<button type="button" class="btn btn-brass" data-reveal-card>${pxIcon('spark')} Reveal Answer</button>`}
-          ${total > 1 ? '<button type="button" class="btn btn-parchment" data-skip-card>Skip Card &rarr;</button>' : ''}
-          <button type="button" class="btn btn-parchment" data-dash-open-lesson="${escapeHtml(lessonPath(card))}">
-            ${pxIcon('scroll')} Open Scroll ${lesson.number}
-          </button>
+          ${skip}${openScroll}
         </div>
       </div>
     </div>
@@ -1678,7 +1692,7 @@ function renderRecallCard(cards, deck) {
 function renderDueSection(cards, { due, nextDay, nextCount }) {
   let lead = "Nothing to review yet. Stamp a scroll's seal when you finish it, and it comes back here the next day.";
   if (due.length) {
-    lead = 'Answer from memory, reveal the model answer, then rate yourself. The better you remember a scroll, the longer until it returns.';
+    lead = 'Answer from memory. The better you remember a scroll, the longer until it returns.';
   } else if (nextDay) {
     lead = `All caught up. ${nextCount === 1 ? '1 scroll comes' : `${nextCount} scrolls come`} back ${describeDay(nextDay, dayKey())}.`;
   }
@@ -1995,6 +2009,21 @@ function bindDashboardEvents({ container, workspace, cards, handlers }) {
       (target || container.querySelector('#dash-due-heading'))?.focus({ preventScroll: true });
     };
 
+    const quiz = stage.querySelector('[data-review-quiz]');
+    if (quiz) {
+      const { topic, lesson } = card;
+      mountReview(quiz, {
+        path: lessonPath(card),
+        lesson,
+        playSfx: handlers.playSfx,
+        rate: (rating, missed) => handlers.rateLesson(topic.category, topic.slug, lesson, rating, missed),
+        leave: () => {
+          if (deck === 'all') dashUiState.cardIndex.all += 1;
+          redrawAndFocus(':is([data-reveal-card], .quiz h2)');
+        },
+      });
+    }
+
     stage.querySelector('[data-reveal-card]')?.addEventListener('click', () => {
       handlers.playSfx('scroll');
       dashUiState.revealedCard[deck] = lessonPath(card);
@@ -2005,7 +2034,7 @@ function bindDashboardEvents({ container, workspace, cards, handlers }) {
       handlers.playSfx('select');
       dashUiState.cardIndex[deck] += 1;
       dashUiState.revealedCard[deck] = null;
-      redrawAndFocus('[data-reveal-card]');
+      redrawAndFocus(':is([data-reveal-card], .quiz h2)');
     });
 
     for (const btn of stage.querySelectorAll('[data-recall-rating]')) {

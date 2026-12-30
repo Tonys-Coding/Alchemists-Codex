@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
 import { addDays, dayKey } from '../public/js/review.mjs';
+import { LAB_COUNT } from '../public/js/sandboxes.mjs';
 import { createAppServer } from '../server.mjs';
 import { chromePath, launchChrome } from './chrome.mjs';
 
@@ -478,7 +479,7 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
       await page.evaluate(() => { location.hash = '#/'; });
       await page.waitFor(() => Boolean(document.querySelector('.ring-kpi-list')));
       const count = await page.evaluate(() => document.querySelector('.ring-kpi-list').textContent.match(/Labs Verified\s*(\S+)/)[1]);
-      assert.equal(count, `${total}/50`);
+      assert.equal(count, `${total}/${LAB_COUNT}`);
     });
   }
 });

@@ -1,118 +1,115 @@
 # 📍 Lesson 7 of 10 — Digital Signatures & Trust Certificates
 
-**Recap:** Last lesson we used public-key pairs to encrypt secrets for a stranger, but uncovered a dangerous flaw: *how do you know a public key actually belongs to `github.com` and not an attacker sitting on your Wi-Fi?*
+Four letters are on the table this morning. Each one wants something from you. Decide what you'd do before you open the answer.
 
-## Definition & Framing
+```letter
+from: "The bank"
+to: You
+ask: Would you do it?
+verdict: Don't. Nothing here shows who wrote it. A name at the top of a letter is only ink, and so is the sender's name on an email.
 
-A **digital signature** is the cryptographic reverse of public-key encryption: the sender signs a message's hash using their **private key**, and anyone in the world can verify the signature using the sender's **public key**. A **digital certificate** (X.509) is a digital passport—a public key bound to a domain name (like `api.stripe.com`) and digitally signed by a trusted third party called a **Certificate Authority (CA)**.
-
-Digital signatures provide **authenticity** (who sent it), **integrity** (it wasn't altered), and **non-repudiation** (the signer can't credibly claim they didn't sign it).
-
-## Deep Explanation
-
-### 1. How a Digital Signature Works (Hash + Sign)
-
-Because asymmetric math is slow, you never sign a whole 20 MB software update directly. Instead:
-1. **Sender (Signing):** Compute `digest = SHA-256(message)`, then sign `digest` with the **private key** (using **Ed25519**, **ECDSA**, or **RSA-PSS**) to produce a tiny 64-byte **signature**. Send `(message, signature)`.
-2. **Receiver (Verification):** Independently compute `SHA-256(message)` and run `verify(publicKey, digest, signature)`.
-   - If even **one character** of `message` changed, the digests don't match → verification returns `false`.
-   - If someone tried to forge the signature without the private key → verification returns `false`.
-
-```diagram-flow
-Document -> SHA-256 Digest -> Sign With Private Key -> Attach Signature -> Receiver Verifies With Public Key
-caption: Digital signatures prove authenticity and integrity without hiding (encrypting) the document
+Somebody is robbing your account. Move your money to this one at once, it's safe there.
 ```
 
-![Digital signature signing and verification workflow (Wikimedia Commons, Public Domain)](assets/wikimedia/Digital_Signature_diagram.svg)
+```letter
+from: Mira, with a whole wax seal
+to: You
+ask: The seal fits every word. Is it Mira?
+verdict: You can't tell yet. A seal that fits proves that the letter hasn't been changed since *somebody* sealed it. Anyone can carve a stamp and write "Mira" on the handle.
 
-> **How to read this diagram:** On the **left (Signing)**, the document is hashed first and that compact hash is signed with the sender's **private key**. On the **right (Verification)**, the receiver independently hashes the received document and checks the attached signature using the sender's **public key**—if the two hashes match, the document is authentic and unaltered.
-
-Notice the crucial mental distinction:
-- **Encryption (Public → Private):** Hides content so only the private-key owner can read it.
-- **Signing (Private → Public):** Leaves content readable, but proves only the private-key owner could have produced it.
-
-### 2. Solving the Imposter Problem: Certificates & Chains of Trust
-
-Imagine you visit `https://chase.com` on airport Wi-Fi. An attacker could intercept your request and send back their own public key saying *"Hi, I'm chase.com!"*
-
-How does Chrome or Safari catch the lie instantly?
-1. Your operating system and browser ship with a pre-installed list of ~150 **Root Certificate Authorities** (like DigiCert, Let's Encrypt, GlobalSign) whose public keys your device already trusts.
-2. When Chase sets up HTTPS, they prove to a CA (e.g., DigiCert) that they control `chase.com`. DigiCert then issues an **X.509 Certificate** containing:
-   - Domain: `chase.com`
-   - Chase's **Public Key**
-   - Expiration date
-   - **DigiCert's Digital Signature** over all of the above!
-3. When you connect, Chase sends its certificate. Your browser verifies DigiCert's signature using the trusted Root CA public key built into macOS/Windows/iOS.
-4. Because the airport attacker does *not* have DigiCert's private key, they cannot forge a valid certificate for `chase.com`—so your browser throws the scary red **"Your connection is not private"** warning!
-
-```diagram-sequence
-Browser -> chase.com Server: Connect to https://chase.com
-chase.com Server -> Browser: Send X.509 Certificate (PubKey + DigiCert Signature)
-Browser -> OS Root CA Store: Look up pre-installed DigiCert Root Public Key
-Browser -> Browser: Verify DigiCert signature + domain match + expiry
-chase.com Server -> Browser: Sign handshake challenge with chase.com Private Key
-caption: Certificates bind a domain to a public key; Root CAs let your browser verify the signature offline
+Give my horse to the new guard.
 ```
 
-| Concept | Who Holds Private Key? | Who Can Verify? | Real-World Example |
-|---|---|---|---|
-| **HMAC-SHA256** | Both sender & receiver share 1 secret | Only parties holding the secret | Stripe webhooks, internal microservices |
-| **Digital Signature (Ed25519)** | Only the signer | **Anyone** with the public key | Signed Git commits, npm/macOS app signing, RS256/EdDSA JWTs |
-| **X.509 Certificate** | Domain owner (for leaf cert) & CA (for signing) | Every browser on Earth via Root Store | Every `https://` website on the web |
+```letter
+from: Mira, with a whole wax seal and a note from the guild
+to: You
+ask: And now?
+verdict: Now you can. The seal shows that nothing was changed, and the guild, which you trust, says whose seal it is. You need both.
 
-## Interactive Sandbox Lab
+Two barrels of ale to the mill, please.
+```
+
+```letter
+from: https://my-bank-login.example, with a padlock in the address bar
+to: You
+ask: There's a padlock, so it's your bank?
+verdict: No. The padlock says that you're really talking to *my-bank-login.example*, and that nobody can listen. Who's behind that name, and whether they're honest, it doesn't say. Thieves get certificates too.
+
+Welcome back! Please type your password.
+```
+
+You've just judged the two halves of this lesson: does the **seal** fit, and whose **stamp** is it? Now do it with a real one.
 
 ```sandbox
 type: crypto-ecdsa-signature
-title: Live Lab — Real WebCrypto ECDSA P-256 Digital Signatures
-prompt: Sign a software release manifest with Alice's ECDSA P-256 private key, verify it with her public key, then try tampering 1 character or swapping to Mallory's impostor key to see cryptographic verification catch the forgery instantly.
 ```
 
-## Real-World Code Snippet
+## How to seal a letter with a number
 
-Here is **Ed25519** (the fast, modern elliptic-curve signature algorithm used by SSH, Signal, and modern software signing) in Node.js `node:crypto`:
+A **digital signature** turns the padlock from the last lesson around. There, everybody could close it and one person could open it. Here, one person can make the seal and everybody can check it.
 
-```ts
-import crypto from 'node:crypto';
+Mira hashes her letter and signs that hash with her **private key**. You hash the letter that arrived and check it against the seal with her **public key**. Change a comma, and the hash is a different one, so the seal cracks.
 
-// 1. Release build server generates an Ed25519 signing key pair
-const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+The letter itself stays readable. A signature hides nothing. If it has to be secret too, you have to lock it as well.
 
-const releaseManifest = Buffer.from(
-  JSON.stringify({ version: '2.4.0', sha256: '9f86d081884c7d659a2feaa0c55ad015' }),
-  'utf8'
-);
-
-// 2. Build server signs the manifest with its PRIVATE key
-const signature = crypto.sign(null, releaseManifest, privateKey);
-
-// 3. Client app (holding only the PUBLIC key) verifies authenticity & integrity
-const isAuthentic = crypto.verify(null, releaseManifest, publicKey, signature);
-
-// 4. If an attacker alters even a single character in transit...
-const tamperedManifest = Buffer.from(
-  JSON.stringify({ version: '2.4.1', sha256: '9f86d081884c7d659a2feaa0c55ad015' }),
-  'utf8'
-);
-const isTamperedValid = crypto.verify(null, tamperedManifest, publicKey, signature);
-
-console.log({ isAuthentic, isTamperedValid }); // { isAuthentic: true, isTamperedValid: false }
+```bet
+In lesson 5 you and the bank used an HMAC, and that also showed that a message was real. Why isn't that enough for a program that a million people download?
+- It's too slow | It's faster than a signature.
+* A million people would need the secret, and each of them could then make fakes | With an HMAC, whoever can check can also forge. With a signature, everybody can check and only one can make it.
+- It only works on short messages | It works on anything you can hash.
 ```
 
-## Gotchas / Common Misconceptions
+## Who vouches for the stamp?
 
-- **"A digitally signed file or JWT is secret."** No! Signing does *not* encrypt the payload. Anyone can read a signed release manifest or signed JWT; the signature solely proves it hasn't been forged or altered.
-- **"HTTPS padlock means a website is trustworthy and not a scam."** Careful! A certificate from Let's Encrypt only proves that you are talking securely to whoever owns `totally-real-bank-login.xyz`—phishing sites get valid HTTPS certificates all the time! Certificates prove **domain ownership**, not moral trustworthiness.
-- **"Never turn off TLS certificate verification (`rejectUnauthorized: false`) in production."** Setting `NODE_TLS_REJECT_UNAUTHORIZED=0` in Node/Express disables the entire chain-of-trust check and opens your app wide to trivial Man-in-the-Middle attacks.
+Your computer came with a list of about 150 names that it trusts, called **certificate authorities**. Think of them as guilds.
 
-## Active Recall Check
+When Mira opens a website, she shows a guild that `mira.example` is really hers. The guild writes a short note: *this public key belongs to mira.example, until March.* Then it signs the note. That is a **certificate**.
 
-Suppose an attacker on a public coffee-shop router intercepts your browser's request to `https://github.com` and replies with a **copy of GitHub's real X.509 certificate** (which is public!)—without knowing GitHub's private key.
+```timeline
+1 | The site sends its certificate | "This key belongs to mira.example, says the guild."
+2 | Your browser checks the guild's seal | It uses the guild's public key, which has been on your computer from the start.
+3 | It checks the name and the date | Is this the address you typed? Is the note still good?
+4 | The site signs something new | A certificate is public, so anyone can show you a copy. Only Mira can sign what you've just said to her.
+```
 
-1. Will your browser accept the certificate's CA signature as valid?
-2. Why will the attacker *still* fail to impersonate `github.com` during the handshake?
+Step four is the one people forget. Having somebody's certificate proves as much as having their business card.
 
-## Model Answer
+And if a tool complains about a certificate, somebody will tell you to switch the check off. In Node it's called `rejectUnauthorized: false`. It makes the error go away, along with every reason to believe who you're talking to.
 
-1. **Yes.** It is GitHub's genuine certificate, so the CA's signature on it is valid. A certificate is public, so having a copy proves nothing about who sent it.
-2. The server must also prove that it holds the **private key** that matches the certificate, by signing data from this particular handshake. The browser checks that signature with the public key inside the certificate. The attacker has no private key, so they can't produce a valid signature and the browser ends the connection. Putting their own public key in the certificate would break the CA's signature.
+```quiz
+title: Whose seal is it?
+
+# order
+Mira sends you a sealed letter. Put the steps in order.
+1. Mira hashes the letter
+2. She signs the hash with her private key
+3. The letter and the seal travel to you
+4. You hash the letter that arrived
+5. You check the seal with her public key
+= Both of you hash the same letter, each on your own. If the seal fits your hash, not a comma has changed on the way.
+
+# pick
+A thief breaks into the server where a program can be downloaded. Next to it are its hash and a signature. The thief swaps the program. What gives them away?
+- The hash no longer matches | They swap the hash too. It takes a second, and anyone can make one.
+* The signature no longer fits | For a new one they'd need the private key, and that was never on this server.
+- Nothing, once they're on the server | They can replace everything that's there. They can't make what isn't.
+
+# pick
+You're on `chase-secure-login.example`. There's a padlock, and the certificate is valid. What has been proven?
+* That you're talking to this address | And that nobody else can listen. Whether they deserve your password is a different question, and no certificate answers it.
+- That this is the bank | The bank owns a different address. Anybody can register this one.
+- That somebody has looked into who runs this site | For most certificates, a computer checks who controls the address. That's all.
+
+# pick
+Ada and Ben share a secret for their HMACs. Ben shows a judge a message with a correct mark, and says that Ada wrote it. What does the mark prove?
+- That Ada wrote it, and not Ben | Ben has the same secret, so he could have made the same mark.
+* That one of them wrote it | An HMAC works between people who trust each other. To convince a stranger you need a signature, because only one person can make it.
+- Nothing whatsoever | It does rule out everybody else.
+
+# pick
+back: 6
+In the paint lab, Eve swapped the glasses and nobody noticed. What would have given her away?
+- Sealing the glass, with any key at all | Eve seals her own glass with her own key. That seal fits too.
+* Sealing it with a key the guild vouches for | Then Eve can neither make the seal nor pass off her own as the merchant's.
+- Sending the glass twice, an hour apart, and comparing | She'd swap it twice.
+```

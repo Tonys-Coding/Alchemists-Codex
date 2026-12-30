@@ -2,17 +2,20 @@
  * Labs on a phone. In the lesson a lab is a small card. Opening it fills the screen
  * and shows one goal at a time, with the controls within reach of a thumb.
  */
-import { escapeHtml } from './ai-sandboxes.mjs?v=9';
-import { OLDER_LAB_GOALS } from './phone-lab-goals.mjs?v=1';
-import { ICONS, beads, tile } from './phone-parts.mjs?v=2';
-import { getCompletedLabs } from './sandboxes.mjs?v=10';
+import { escapeHtml } from './ai-sandboxes.mjs?v=10';
+import { OLDER_LAB_GOALS } from './phone-lab-goals.mjs?v=2';
+import { openForVisitors, visit } from './lab-room.mjs?v=1';
+import { ICONS, beads, tile } from './phone-parts.mjs?v=3';
+import { getCompletedLabs } from './sandboxes.mjs?v=11';
 
 /** Controls taller than this share of the screen stay above the result, so they can't cover it. */
 const TALLEST_FOOTER = 0.42;
 
-/** Swap each lab in the lesson for a card, and keep the lab itself in a full-screen dialog. */
-export function tuckLabsAway(prose, { category, labHref }) {
-  prose.querySelectorAll('.sandbox-card').forEach((lab, index) => {
+/** Swap each lab in the lesson for a card, and keep the lab itself in a full-screen dialog. Labs with a door have both already. */
+export function tuckLabsAway(prose, { category, labHref, leave }) {
+  openForVisitors(prose.closest('.ph-screen'), { hrefOf: labHref, leave });
+  prose.querySelectorAll('.sandbox-card, .door-wall').forEach((lab, index) => {
+    if (lab.matches('.door-wall')) return;
     const title = lab.querySelector('.sandbox-title').textContent.replace(/^Live Lab — /, '');
     const card = document.createElement('section');
     card.className = 'ph-lab-card';
@@ -158,5 +161,6 @@ export function showLab(root, index) {
     }
     screen.querySelector('.ph-lab-goal h2')?.focus({ preventScroll: true });
   }
+  visit(root, index);
   refreshLabCards(root);
 }

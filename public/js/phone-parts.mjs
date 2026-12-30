@@ -2,7 +2,7 @@
  * Small pieces that every phone screen is built from: icons, seals, progress beads, and list rows.
  * Each one returns HTML.
  */
-import { escapeHtml } from './ai-sandboxes.mjs?v=9';
+import { escapeHtml } from './ai-sandboxes.mjs?v=10';
 import { pxIcon } from './pixel-icons.mjs';
 
 /* ---------- Pixel pictures ---------- */
@@ -205,7 +205,7 @@ export const WAX_SEAL = `<svg class="ph-wax-seal" viewBox="0 0 100 100" aria-hid
 export const EMBLEM = '<span class="ph-emblem" aria-hidden="true">§</span>';
 
 /** A title as HTML. Names like "B-Tree" and "LSM-Tree" stay on one line. */
-export const titleHtml = (text) => escapeHtml(text).replace(/\b\w{1,3}-\w+/g, '<span class="ph-keep">$&</span>');
+export const titleHtml = (text) => escapeHtml(text).replace(/\b\w{1,6}-\w+/g, '<span class="ph-keep">$&</span>');
 
 /** A subject's folder name, written as people would write it. Saving turns it back into the folder name. */
 export function plainSubject(slug) {

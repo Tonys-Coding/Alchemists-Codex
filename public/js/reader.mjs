@@ -368,7 +368,7 @@ export function bindReaderKeys() {
       document.getElementById('modal-reader-keys')?.close();
       return;
     }
-    if (typing) return;
+    if (typing || document.querySelector('dialog.room[open]')) return;
 
     if (!event.metaKey && !event.ctrlKey && !event.altKey && document.body.classList.contains('is-reader-lesson')) {
       if (event.key === '+' || event.key === '=') {

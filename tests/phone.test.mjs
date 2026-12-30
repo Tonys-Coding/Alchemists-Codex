@@ -18,18 +18,6 @@ const COURSE = '#/databases/how-databases-work';
  */
 const repeat = (step, times) => Array(times).fill(step).join('|');
 const OLDER_LABS = {
-  'security/encryption': {
-    'crypto-three-pillars': '[data-sb1-decode]|[data-sb1-reverse]|[data-sb1-dec-bad]|[data-sb1-dec-ok]',
-    'crypto-classical-breaker': '#sb2-shift<=9|[data-sb2-crack]',
-    'crypto-aes-avalanche': '[data-sb3-run]|[data-sb3-flipkey]',
-    'crypto-ecb-vs-gcm': '[data-sb4-dec]|[data-sb4-flip]|[data-sb4-dec]|[data-sb4-tab="ecb"]|[data-px-idx="20"]',
-    'crypto-hash-salt-hmac': '[data-sb5-hash]|[data-sb5-sign]|[data-sb5-verify]|#sb5-payload<=amount=9999|[data-sb5-verify]',
-    'crypto-diffie-hellman': '#sb6-a<=7|#sb6-g<=5',
-    'crypto-ecdsa-signature': '[data-sb7-verify]|[data-sb7-tamper]|[data-sb7-verify]|[data-sb7-sign]|[data-sb7-swapkey]|[data-sb7-verify]',
-    'crypto-tls-handshake': `${repeat('[data-sb8-next]', 5)}|[data-sb8-reset]|[data-sb8-mitm]|${repeat('[data-sb8-next]', 3)}`,
-    'crypto-ratchet-pfs': '[data-sb9-send]|[data-sb9-send]|[data-sb9-steal]|[data-sb9-heal]',
-    'crypto-envelope-kms': '[data-sb10-enc]|[data-sb10-rot]|[data-sb10-timing]',
-  },
   'artificial-intelligence/modern-ai-concepts': {
     'ai-next-token': '[data-train="cat"]|[data-predict]',
     'ai-tokenizer': '[data-run]|#ai-tok-budget<=4|[data-run]',

@@ -142,12 +142,12 @@ describe('Model answers', () => {
     assert.match(activeRecallPrompt, /# setup\nprint\(1\)\n```\n\nWhat prints\?$/);
   });
 
-  test('every written lesson in the library has a question and a model answer', async () => {
+  test('every written lesson in the library ends with a quiz, or with a question and a model answer', async () => {
     const { categories } = await scanWorkspace(TOPICS_DIR);
     const lessons = categories.flatMap((c) => c.topics).flatMap((t) => t.lessons.map((l) => ({ ...l, topic: t.slug })))
       .filter((l) => l.hasContent); // A new course can list its lessons before they are written.
     assert.ok(lessons.length > 0);
-    const incomplete = lessons.filter((l) => !l.activeRecallPrompt || !l.modelAnswer).map((l) => `${l.topic} ${l.number}`);
+    const incomplete = lessons.filter((l) => !l.quiz && (!l.activeRecallPrompt || !l.modelAnswer)).map((l) => `${l.topic} ${l.number}`);
     assert.deepEqual(incomplete, []);
   });
 });

@@ -1,118 +1,88 @@
 # 📍 Lesson 2 of 10 — Classical Ciphers & Kerckhoffs's Principle
 
-**Recap:** Last lesson we separated **encoding** (reversible, no key), **hashing** (one-way fingerprint), and **encryption** (reversible only with a secret key).
+This lesson is a case file. For two thousand years people built locks out of letters, and every one of them was called unbreakable. Here are four, in the order they fell.
 
-## Definition & Framing
-
-A **classical cipher** is a pre-computer encryption method that operates on individual letters or words—such as shifting letters forward in the alphabet (**substitution**) or rearranging their positions (**transposition**). **Kerckhoffs's Principle** (1883) states that a cryptosystem must remain secure even if everything about the system—except the **secret key**—is completely public knowledge.
-
-Studying classical ciphers is not a history detour; it is the fastest way to understand *how attackers actually break encryption* and why modern cryptography rejects "security through obscurity."
-
-## Deep Explanation
-
-### 1. Substitution: The Caesar Cipher & Frequency Analysis
-
-Julius Caesar shifted every letter by `3` places (`A → D`, `B → E`, `C → F`). Here, the **algorithm** is "shift by `k`," and the **key** is `k = 3`.
-
-![Caesar Cipher alphabet left-shift-of-3 diagram (Wikimedia Commons, Public Domain)](assets/wikimedia/Caesar_cipher_left_shift_of_3.svg)
-
-> **How to read this diagram:** Trace any plaintext letter on the top row (like `E`) straight down the arrow to its shifted ciphertext letter (`B` for a left shift of 3). Because the entire alphabet shifts by one fixed offset, every single occurrence of `E` maps to the exact same output letter.
-
-![English letter frequency fingerprint showing why monoalphabetic substitution ciphers break](assets/frequency-analysis.svg)
-
-Why does Caesar fail in under a second?
-- **Tiny keyspace:** There are only `25` non-trivial shifts. An attacker tries all 25 (**brute-force attack**) and reads the one that looks like English.
-- Even if you upgrade to a **monoalphabetic substitution cipher** (mapping each of the 26 letters to any permutation—`26! ≈ 4 × 10^26` possible keys!), it *still* collapses in minutes using **frequency analysis**. In English, `E`, `T`, `A`, `O`, `I`, `N` appear far more often than `Q`, `Z`, `X`. Because the same plaintext letter always turns into the same ciphertext letter, the statistical fingerprint of the language leaks straight through the ciphertext.
-
-### 2. Polyalphabetic Ciphers: The Vigenère Idea
-
-The **Vigenère cipher** tried to hide letter frequencies by using a repeating keyword (e.g., `KEY`) so the first letter shifts by `K`, the second by `E`, the third by `Y`, then repeats. Now the same plaintext letter `E` encrypts to different letters depending on its position.
-
-Yet Vigenère still breaks: once an attacker discovers the keyword's length (by measuring distances between repeated ciphertext chunks), they split the ciphertext into `L` separate Caesar ciphers and run frequency analysis on each slice!
-
-### 3. The Unbreakable Extreme: The One-Time Pad (OTP)
-
-What if the key is:
-1. **Truly random**,
-2. **At least as long as the message**, and
-3. **Never reused**?
-
-That is a **One-Time Pad**—mathematically proven by Claude Shannon (1949) to have **perfect secrecy**. Every possible plaintext of the same length is equally likely given the ciphertext.
-
-Why don't we use OTP for HTTPS? Because securely sharing a 10 GB truly random key before downloading a 10 GB movie is impractical! Modern encryption (AES, ChaCha20) is engineered to *approximate* a one-time pad using a short 128- or 256-bit key.
-
-```diagram-flow
-Secret Algorithm (Obscurity) -> Leaks or Reverse-Engineered -> Total Collapse | Public Algorithm (AES) + Secret Key -> Rotate Key If Leaked -> System Survives
-caption: Kerckhoffs's Principle: assume the attacker has your source code; put all secrecy in the key
+```timeline
+About 50 BC | The wheel | Caesar shifts every letter by three.
+About 850 | The table | Al-Kindi, in Baghdad, writes down how to break any letter-for-letter cipher.
+1863 | The keyword | Friedrich Kasiski publishes a way into the "undecipherable" cipher.
+1940s | The perfect pad | Codebreakers read messages locked with a cipher that can't be broken.
 ```
 
-### 4. Kerckhoffs's Principle in Modern Engineering
+## Case one: the wheel
 
-When companies try to invent a "secret proprietary scramble function" and hide the code (**security through obscurity**), they violate Kerckhoffs's Principle:
-- Code leaks through decompilers, mobile app bundles, disgruntled employees, or side-channel analysis.
-- Changing a broken algorithm deployed across millions of devices takes years; rotating a leaked key takes seconds.
-- That is why **AES**, **SHA-256**, and **TLS 1.3** are 100% open, peer-reviewed specifications attacked by mathematicians worldwide for decades.
+Caesar moved each letter three places along, so A became D. Moving letters is the **method**. The number three is the **key**.
 
-| Cipher Era | Keyspace | Main Weakness | Lesson for Modern Crypto |
-|---|---|---|---|
-| **Caesar Cipher** | 25 keys | Instant brute force | Keys need massive entropy (`>= 128` bits) |
-| **Simple Substitution** | `4 × 10^26` keys | Letter frequency leaks | Ciphertext must destroy statistical patterns (**confusion & diffusion**) |
-| **Vigenère** | Keyword-dependent | Repeating key period | Never reuse a keystream across positions |
-| **One-Time Pad** | Message length | Key distribution & zero reuse | Inspired modern stream ciphers & nonces |
-
-## Interactive Sandbox Lab
+A thief who knows the method only has to find the number, and there are just 25 of them. Trying every key like that is called **brute force**. Here is the wheel. You're the thief.
 
 ```sandbox
 type: crypto-classical-breaker
-title: Live Lab — Caesar Cipher & Frequency Analysis Breaker
-prompt: Drag the shift slider to scramble the message, watch the ciphertext letter-frequency spikes mirror English letter distribution, then click Auto-Crack Without Key to break it statistically in milliseconds.
 ```
 
-## Real-World Code Snippet
+## Case two: the table
 
-Below is a small TypeScript demonstration of **XOR-based One-Time Pad** encryption—and what catastrophically happens if you reuse the same key twice (the **two-time pad** bug, which actually broke real-world systems like WEP Wi-Fi):
+You broke the second note without reading it, and that is what sank the next lock too.
 
-```ts
-import crypto from 'node:crypto';
+Don't shift the alphabet, then. Shuffle it. Let A become Q, B become M, and so on, by a secret table. Now there are about 400 trillion trillion possible tables, and nobody will ever try them all.
 
-function xorBuffers(a: Buffer, b: Buffer): Buffer {
-  const out = Buffer.alloc(Math.min(a.length, b.length));
-  for (let i = 0; i < out.length; i++) {
-    out[i] = a[i] ^ b[i];
-  }
-  return out;
-}
+Nobody has to. E is still the most common letter in English, whatever it is called today. Count the letters, match the tall ones to E, T, and A, and the table falls out piece by piece. This is **frequency analysis**. A good student can do it with a pencil over lunch.
 
-const msg1 = Buffer.from('PAY ALICE $1000', 'utf8');
-const msg2 = Buffer.from('PAY CAROL $9999', 'utf8');
-const pad = crypto.randomBytes(msg1.length);
+> A huge number of keys only helps if there is nothing to go on besides guessing.
 
-// Encrypting two messages with the SAME pad (never do this!)
-const c1 = xorBuffers(msg1, pad);
-const c2 = xorBuffers(msg2, pad);
+## Case three: the keyword
 
-// An attacker who intercepts c1 and c2 XORs them together:
-// (msg1 ^ pad) ^ (msg2 ^ pad) === msg1 ^ msg2  (the key cancels out!)
-const leakedXor = xorBuffers(c1, c2);
+So the locksmiths used several shifts in turn, spelled out by a word. With the keyword KEY, the first letter moves by K, the second by E, the third by Y, then K again. One E now turns into three different letters, and the skyline goes flat.
 
-// Notice the first 4 bytes ("PAY ") are identical, so leakedXor starts with 0x00 0x00 0x00 0x00!
-console.log('First 4 XOR bytes (all zeros reveal matching prefix):', leakedXor.subarray(0, 4));
+It held for about three hundred years. Then Kasiski noticed that the keyword *repeats*. Find its length, and you no longer face one clever cipher. You face three simple wheels, one for every letter of the word. That was your third note.
+
+## Case four: the perfect pad
+
+What if the key never repeats, because it is random and as long as the message itself?
+
+That is the **one-time pad**, and in 1949 Claude Shannon published the proof that it can't be broken. Every possible message of that length is equally likely, so there is nothing to find.
+
+```bet
+In the 1940s, American and British codebreakers read Soviet messages that were locked with one-time pads. How?
+- They tried every pad | A random pad for a hundred letters has more settings than there are atoms in the universe.
+- They found a flaw in the proof | The proof still stands today.
+* Some pads had been used twice | The printers were in a hurry and made copies. Lay one message over the other, and the pad cancels itself out. What's left is two messages tangled together, and people can untangle those.
 ```
 
-Look closely at `(msg1 ^ pad) ^ (msg2 ^ pad)`: because `pad ^ pad === 0`, the secret key **completely vanishes**! Anywhere both messages share text (`"PAY "`), the attacker immediately sees zeros and can peel apart both plaintexts using crib-dragging.
+The perfect lock has a terrible price: a key as long as everything you'll ever say, delivered safely in advance, and never used again. Later locks try to come close to it with a short key.
 
-## Gotchas / Common Misconceptions
+## What the case file teaches
 
-- **"If I keep my encryption algorithm secret on my backend, hackers can't break it."** Reverse-engineering, leaked repos, and cryptanalysis repeatedly shatter homemade secret ciphers. Use standard, battle-tested algorithms (`AES-GCM`, `ChaCha20-Poly1305`) and protect the **key**.
-- **"A huge keyspace guarantees security."** Monoalphabetic substitution has `4 × 10^26` keys—far too many to brute force—yet breaks in minutes via frequency analysis. Structure and statistical randomness matter just as much as key size.
+Auguste Kerckhoffs wrote it down in 1883, and every lock since then is built on it:
 
-## Active Recall Check
+> Assume the thief has your lock and its drawings. It must stay shut anyway, as long as they don't have the key.
 
-Suppose a startup invents a custom byte-shuffling algorithm for their mobile game's saved-data files, hardcodes the algorithm in the app, and argues: *"Nobody knows how our custom scrambler works, so it's safer than AES."*
+People who hide the method instead call it a "proprietary algorithm". It ships inside an app, somebody takes the app apart, and then there's nothing left to change. A leaked key can be replaced this afternoon. A leaked method means building a new lock for everyone.
 
-Using **Kerckhoffs's Principle** and what you learned about **frequency analysis / key rotation**, give two concrete reasons why this approach is weaker than using a public standard like AES.
+```quiz
+title: Close the case
 
-## Model Answer
+# pick
+A cipher swaps every letter by a secret table. There are 400 trillion trillion possible tables. Where does a good thief start?
+- With the first table, and a fast computer | At a billion tables a second it takes longer than ten billion years.
+* By counting how often each letter appears | The table changes what E is called. It can't change how common it is.
+- With the person who made the table | That can work, but this thief won't even need to leave the house.
 
-1. **The algorithm won't stay secret, and there is no key to fall back on.** It ships inside the app, so anyone can decompile it. Kerckhoffs's Principle says a system must stay secure when everything except the key is public. A leaked AES key can be rotated in seconds, but replacing a broken algorithm means updating every installed copy of the game.
-2. **Shuffling bytes leaves patterns behind.** Moving bytes around doesn't change how often each one appears, so an attacker can study those frequencies the way they would break a substitution cipher. AES is built to destroy such patterns, and experts have attacked it in public for decades. Nobody outside the startup has tested the scrambler.
+# pick
+A game studio says: "Our save files use a scrambler we invented. Nobody knows how it works, so it's safer than AES." What is the best answer?
+- "Fine, as long as the scrambler is far more complicated than AES." | Complicated isn't the same as tested. Experts have attacked AES in public since the 1990s. Nobody has attacked this.
+- "Fine, as long as you never publish it." | It is published already. It ships inside the game.
+* "And what will you do on the day somebody takes the game apart?" | They'd have to build a new scrambler and update every copy. With a public cipher they'd only change a key.
+
+# pick
+You catch two notes that were locked with the same one-time pad. You lay one over the other. What do you have?
+- Nothing. The pad is proven to be unbreakable | Only when each pad is used once. The proof says nothing about the second time.
+* Two messages in a tangle, and no pad | The pad is in both, so it cancels out. Wherever the two messages agree, you see it at once.
+- The pad itself | Not yet. But guess one message, and the pad falls out.
+
+# pick
+back: 1
+A thief takes the studio's game apart and finds the scrambler, but no key anywhere. What did the studio really build?
+- Encryption with a very short key | There isn't a key at all.
+* An encoding | No key, and anyone who knows the method can undo it. That is Base64 with extra steps.
+- A hash | The game has to read its own save files, so the scrambling can be undone.
+```

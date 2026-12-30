@@ -1,5 +1,5 @@
 /** Bottom sheets: native dialogs that slide up from the bottom edge and can be dragged away. */
-import { escapeHtml } from './ai-sandboxes.mjs?v=9';
+import { escapeHtml } from './ai-sandboxes.mjs?v=10';
 
 const DRAG_STARTS_AFTER = 6; // px, so that taps on rows still count as taps
 const CLOSES_PAST = 90; // px

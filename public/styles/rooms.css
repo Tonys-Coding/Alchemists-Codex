@@ -1,0 +1,1786 @@
+/* ==========================================================================
+   DOORS AND ROOMS
+   A lab with a room of its own is a door in the lesson (.door). Behind it is a
+   full screen (.room) with a picture you handle (.stage) and what goes with it.
+   Used by both versions of the site. Rooms are lit by a lantern in either
+   color scheme, so the pictures only need one set of colors.
+   ========================================================================== */
+
+:root {
+  --r-night: oklch(17% 0.022 48);
+  --r-wall: oklch(27% 0.038 50);
+  --r-counter: oklch(38% 0.056 54);
+  --r-seam: oklch(14% 0.02 46 / 0.55);
+  --r-wood: oklch(44% 0.07 56);
+  --r-wood-lit: oklch(56% 0.085 62);
+  --r-wood-dark: oklch(29% 0.045 48);
+  --r-brass: oklch(76% 0.125 82);
+  --r-brass-lit: oklch(89% 0.095 90);
+  --r-brass-dark: oklch(54% 0.1 70);
+  --r-iron: oklch(47% 0.012 250);
+  --r-iron-lit: oklch(74% 0.012 240);
+  --r-iron-dark: oklch(29% 0.012 260);
+  --r-parchment: oklch(91% 0.045 84);
+  --r-parchment-dark: oklch(79% 0.062 78);
+  --r-ink: oklch(24% 0.03 50);
+  --r-ink-soft: oklch(41% 0.035 55);
+  --r-wax: oklch(50% 0.17 28);
+  --r-wax-lit: oklch(63% 0.17 32);
+  --r-wax-dark: oklch(35% 0.13 26);
+  --r-moss: oklch(72% 0.13 146);
+  --r-moss-dark: oklch(42% 0.09 148);
+  --r-glass: oklch(76% 0.075 215);
+  --r-light: oklch(93% 0.04 84);
+  --r-light-soft: oklch(81% 0.04 78);
+  --r-label: oklch(84% 0.11 82);
+  --r-shadow: oklch(10% 0.02 48);
+}
+
+/* ---------- The door ---------- */
+
+.door {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  background-color: var(--r-wall);
+  background-image: repeating-linear-gradient(transparent 0 38px, var(--r-seam) 38px 40px);
+  border: 4px solid var(--r-wood-dark);
+  box-shadow: inset 0 0 0 2px var(--r-brass), 0 6px 0 var(--r-shadow);
+  color: var(--r-light);
+  text-decoration: none;
+  text-align: center;
+
+  &:hover {
+    color: var(--r-light);
+  }
+
+  &:active {
+    translate: 0 3px;
+    box-shadow: inset 0 0 0 2px var(--r-brass), 0 3px 0 var(--r-shadow);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--border-brass);
+    outline-offset: 4px;
+  }
+}
+
+.door-art {
+  display: block;
+  inline-size: 100%;
+  max-block-size: 15rem;
+  margin-block-start: 1rem;
+  overflow: visible;
+}
+
+.door-light {
+  fill: oklch(83% 0.13 80);
+}
+
+.door-stone > * {
+  fill: oklch(51% 0.022 70);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+
+  &:nth-child(3n) {
+    fill: oklch(45% 0.02 66);
+  }
+
+  &:nth-child(4n) {
+    fill: oklch(57% 0.024 74);
+  }
+}
+
+.door-step {
+  stroke: var(--r-shadow);
+  stroke-width: 5;
+}
+
+.door-wood {
+  fill: var(--r-wood);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.door-seam {
+  stroke: var(--r-wood-dark);
+  stroke-width: 2;
+}
+
+.door-iron {
+  fill: var(--r-iron-dark);
+  stroke: var(--r-shadow);
+}
+
+.door-ring {
+  fill: none;
+  stroke: var(--r-brass);
+  stroke-width: 3;
+}
+
+.door-leaf {
+  transform-box: fill-box;
+  transition: transform 260ms cubic-bezier(0.3, 0.7, 0.3, 1);
+
+  &.is-left {
+    transform-origin: left center;
+    transform: scaleX(0.42) skewY(-7deg);
+  }
+
+  &.is-right {
+    transform-origin: right center;
+    transform: scaleX(0.42) skewY(7deg);
+  }
+}
+
+.door:hover .door-leaf.is-left,
+.door:focus-visible .door-leaf.is-left {
+  transform: scaleX(0.26) skewY(-9deg);
+}
+
+.door:hover .door-leaf.is-right,
+.door:focus-visible .door-leaf.is-right {
+  transform: scaleX(0.26) skewY(9deg);
+}
+
+.door.is-open .door-leaf.is-left {
+  transform: scaleX(0.1) skewY(-12deg);
+}
+
+.door.is-open .door-leaf.is-right {
+  transform: scaleX(0.1) skewY(12deg);
+}
+
+.door-words {
+  display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 1.125rem 1.375rem;
+}
+
+.door-sign {
+  font: 600 0.8125rem/1.3 var(--font-ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--r-label);
+}
+
+.door-title {
+  font: 700 1.75rem/1.12 var(--font-display);
+  text-wrap: balance;
+}
+
+.door-invite {
+  max-inline-size: 30rem;
+  font: 1.0625rem/1.4 var(--font-body);
+  color: var(--r-light-soft);
+  text-wrap: pretty;
+}
+
+.door-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 3.25rem;
+  min-inline-size: min(15rem, 100%);
+  margin-block-start: 0.625rem;
+  padding-inline: 1.5rem;
+  background-color: var(--r-wax);
+  border: 2px solid var(--r-shadow);
+  box-shadow: inset 0 0 0 1px oklch(100% 0 0 / 0.18), 0 4px 0 var(--r-shadow);
+  color: oklch(98% 0.012 84);
+  font: 600 1rem/1.2 var(--font-ui);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.door.is-done .door-go {
+  background-color: var(--r-brass);
+  color: var(--r-ink);
+}
+
+@media (min-width: 900px) {
+  .door {
+    grid-template-columns: 17rem 1fr;
+    align-items: center;
+    text-align: start;
+  }
+
+  .door-art {
+    margin-block: 1.25rem 0;
+    align-self: end;
+  }
+
+  .door-words {
+    justify-items: start;
+    padding: 1.5rem 1.75rem 1.5rem 0.75rem;
+  }
+}
+
+/* ---------- The room ---------- */
+
+:root:has(dialog.room[open]) {
+  overflow: hidden;
+}
+
+.room {
+  --room-side: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--r-night);
+  border: 0;
+  color: var(--r-light);
+  font-family: var(--font-body);
+  overscroll-behavior: contain;
+
+  &[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  &::backdrop {
+    background-color: transparent;
+  }
+
+  [tabindex='-1']:focus {
+    outline: none;
+  }
+
+  [hidden] {
+    display: none;
+  }
+}
+
+.room-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  min-block-size: calc(3.5rem + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) var(--room-side) 0;
+  background-color: var(--r-wood-dark);
+  border-block-end: 2px solid var(--r-brass-dark);
+  box-shadow: 0 3px 0 var(--r-shadow);
+}
+
+.room-exit {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.75rem;
+  margin-inline-start: -0.5rem;
+  padding-inline: 0.5rem;
+  background: none;
+  border: 0;
+  color: var(--r-label);
+  font: 600 0.9375rem/1 var(--font-ui);
+  cursor: pointer;
+
+  & > span {
+    inline-size: 0.75rem;
+    block-size: 0.75rem;
+    border: solid currentColor;
+    border-width: 0 0 3px 3px;
+    rotate: 45deg;
+  }
+}
+
+.room-title {
+  margin: 0;
+  overflow: hidden;
+  font: 700 1.125rem/1.2 var(--font-display);
+  text-align: center;
+  text-wrap: balance;
+  /* Very large text would otherwise push the room off the screen. */
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.room-seals {
+  justify-self: end;
+  display: flex;
+  gap: 0.3125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & > li {
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+    border: 2px solid var(--r-brass-dark);
+    border-radius: 50%;
+
+    &.is-now {
+      border-color: var(--r-brass-lit);
+    }
+
+    &.is-met {
+      background-color: var(--r-wax-lit);
+      border-color: var(--r-brass);
+    }
+  }
+}
+
+.room-floor {
+  display: grid;
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 0.75rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.875rem var(--room-side) max(1.25rem, env(safe-area-inset-bottom));
+}
+
+.room-task {
+  & h2 {
+    margin: 0;
+    font: 700 1.3125rem/1.2 var(--font-display);
+    text-wrap: balance;
+  }
+
+  &.is-met h2 {
+    color: var(--r-light-soft);
+  }
+}
+
+.room-count,
+.room-name {
+  margin: 0;
+  color: var(--r-label);
+  font: 600 0.8125rem/1.4 var(--font-ui);
+  letter-spacing: 0.03em;
+}
+
+.room-count {
+  text-transform: uppercase;
+}
+
+.room-stage {
+  justify-self: center;
+  inline-size: 100%;
+  max-inline-size: 34rem;
+  border: 3px solid var(--r-shadow);
+  box-shadow: 0 0 0 2px var(--r-brass-dark);
+}
+
+.stage {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.room-say {
+  min-block-size: 4.6rem;
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+  background-color: var(--r-parchment);
+  border-inline-start: 5px solid var(--r-parchment-dark);
+  color: var(--r-ink);
+  font: 1.0625rem/1.4 var(--font-body);
+
+  &.is-good {
+    border-color: oklch(52% 0.12 148);
+  }
+
+  &.is-bad {
+    border-color: var(--r-wax);
+  }
+}
+
+.room-bench {
+  display: grid;
+  align-content: start;
+  gap: 0.875rem;
+}
+
+.room-buttons,
+.room-choice,
+.room-dials {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0.5rem;
+}
+
+.room :is(.room-button, .room-choice button, .room-dials button) {
+  min-block-size: 3rem;
+  padding: 0.375rem 0.5rem;
+  background-color: var(--r-wood);
+  border: 2px solid var(--r-shadow);
+  border-radius: 0;
+  box-shadow: inset 0 2px 0 var(--r-wood-lit), 0 3px 0 var(--r-shadow);
+  color: var(--r-light);
+  font: 600 0.9375rem/1.2 var(--font-ui);
+  cursor: pointer;
+  text-wrap: balance;
+  touch-action: manipulation;
+
+  &:active {
+    translate: 0 2px;
+    box-shadow: inset 0 2px 0 var(--r-wood-lit), 0 1px 0 var(--r-shadow);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--r-brass-lit);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    background-color: var(--r-wood-dark);
+    box-shadow: none;
+    color: oklch(68% 0.03 70);
+    cursor: default;
+  }
+
+  &.is-main {
+    background-color: var(--r-wax);
+    box-shadow: inset 0 2px 0 var(--r-wax-lit), 0 3px 0 var(--r-shadow);
+  }
+
+  &[aria-pressed='true'] {
+    background-color: var(--r-brass);
+    box-shadow: inset 0 2px 0 var(--r-brass-lit), 0 3px 0 var(--r-shadow);
+    color: var(--r-ink);
+  }
+}
+
+.room-field {
+  display: grid;
+  gap: 0.375rem;
+
+  &.is-slide {
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+
+    & > output {
+      font: 600 1rem/1.3 var(--font-ui);
+    }
+
+    & > input {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+.room-slide {
+  --at: 0%;
+
+  appearance: none;
+  inline-size: 100%;
+  block-size: 2.75rem;
+  margin: 0;
+  background: none;
+  cursor: grab;
+  touch-action: pan-y;
+
+  &::-webkit-slider-runnable-track {
+    block-size: 0.75rem;
+    background: linear-gradient(90deg, var(--r-brass-dark) var(--at), var(--r-iron-dark) 0);
+    border: 2px solid var(--r-shadow);
+  }
+
+  &::-moz-range-track {
+    block-size: 0.5rem;
+    background: linear-gradient(90deg, var(--r-brass-dark) var(--at), var(--r-iron-dark) 0);
+    border: 2px solid var(--r-shadow);
+  }
+
+  &::-webkit-slider-thumb {
+    appearance: none;
+    inline-size: 1.75rem;
+    block-size: 2.25rem;
+    margin-block-start: -0.9rem;
+    background: linear-gradient(90deg, transparent 45%, var(--r-brass-dark) 45% 55%, transparent 55%) var(--r-brass);
+    border: 2px solid var(--r-shadow);
+    box-shadow: inset 0 3px 0 var(--r-brass-lit), 0 3px 0 var(--r-shadow);
+  }
+
+  &::-moz-range-thumb {
+    inline-size: 1.5rem;
+    block-size: 2rem;
+    background: var(--r-brass);
+    border: 2px solid var(--r-shadow);
+    border-radius: 0;
+    box-shadow: inset 0 3px 0 var(--r-brass-lit), 0 3px 0 var(--r-shadow);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--r-brass-lit);
+    outline-offset: 2px;
+  }
+}
+
+.room-foot {
+  display: grid;
+  gap: 0.625rem;
+  padding: 0.75rem var(--room-side) max(0.875rem, env(safe-area-inset-bottom));
+  background-color: var(--r-wood-dark);
+  border-block-start: 2px solid var(--r-brass-dark);
+
+  & > p {
+    margin: 0;
+    font: 1.0625rem/1.3 var(--font-body);
+    text-align: center;
+  }
+}
+
+@media (min-width: 900px), (min-width: 640px) and (max-height: 520px) {
+  .room-floor {
+    grid-template-columns: minmax(0, 1.35fr) minmax(17rem, 1fr);
+    grid-template-rows: max-content max-content 1fr;
+    column-gap: 1.75rem;
+    justify-content: center;
+  }
+
+  .room-stage {
+    /* The picture stays in view while the controls beside it scroll. */
+    position: sticky;
+    inset-block-start: 0;
+    grid-row: 1 / -1;
+    align-self: start;
+    max-inline-size: min(100%, calc((100svh - 8.5rem) * var(--stage-shape, 1)));
+  }
+
+  .room-foot {
+    grid-template-columns: 1fr minmax(14rem, 22rem);
+    align-items: center;
+
+    & > p {
+      text-align: end;
+    }
+  }
+}
+
+@media (min-width: 900px) {
+  /* There is room to keep the bar's place free, so the picture holds still when it appears. */
+  .room-foot[hidden] {
+    display: grid;
+    visibility: hidden;
+  }
+
+  .room-stage {
+    max-inline-size: min(100%, calc((100svh - 11rem) * var(--stage-shape, 1)));
+  }
+
+  .room {
+    --room-side: max(2rem, (100vw - 82rem) / 2);
+  }
+
+  .room-floor {
+    padding-block-start: 1.5rem;
+  }
+
+  .room-task h2 {
+    font-size: 1.75rem;
+  }
+}
+
+/* ---------- What pictures are made of ---------- */
+
+.stage {
+  & .s-wall {
+    fill: var(--r-wall);
+  }
+
+  & .s-counter {
+    fill: var(--r-counter);
+  }
+
+  & .s-counter-edge {
+    fill: var(--r-wood-lit);
+  }
+
+  & .s-seam {
+    fill: none;
+    stroke: var(--r-seam);
+    stroke-width: 1.5;
+  }
+
+  & .s-grain {
+    fill: none;
+    stroke: oklch(14% 0.02 46 / 0.2);
+    stroke-width: 2;
+  }
+
+  & .s-glow {
+    animation: lantern 5s steps(5) infinite;
+  }
+
+  & .s-handle {
+    cursor: grab;
+    touch-action: none;
+
+    &.is-held {
+      cursor: grabbing;
+    }
+  }
+
+  & .s-press {
+    cursor: pointer;
+  }
+
+  & :is(.s-handle, .s-press)[aria-disabled='true'] {
+    cursor: default;
+  }
+
+  & :is(.s-handle, .s-press):focus {
+    outline: none;
+  }
+
+  & :is(.s-handle, .s-press):focus-visible {
+    outline: 3px solid var(--r-brass-lit);
+    outline-offset: 3px;
+  }
+}
+
+.s-glow-in {
+  stop-color: oklch(80% 0.12 76);
+  stop-opacity: 0.34;
+}
+
+.s-glow-out {
+  stop-color: oklch(80% 0.12 76);
+  stop-opacity: 0;
+}
+
+@keyframes lantern {
+  50% {
+    opacity: 0.82;
+  }
+}
+
+.s-label,
+.s-tiny,
+.s-small,
+.s-big {
+  fill: var(--r-light);
+  font: 600 13px/1 var(--font-ui);
+  pointer-events: none;
+}
+
+.s-small {
+  font-size: 12px;
+}
+
+.s-tiny {
+  fill: var(--r-light-soft);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.s-big {
+  font: 700 19px/1 var(--font-display);
+}
+
+.is-inked {
+  fill: var(--r-ink);
+}
+
+.s-wax-edge {
+  fill: var(--r-wax);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.s-wax-face {
+  fill: var(--r-wax-lit);
+}
+
+.s-wax-mark {
+  fill: var(--r-wax-dark);
+}
+
+.s-key {
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+
+  &.is-brass {
+    fill: var(--r-brass);
+  }
+
+  &.is-iron {
+    fill: var(--r-iron-lit);
+  }
+
+  &.is-wax {
+    fill: var(--r-wax-lit);
+  }
+}
+
+.s-hood-cloth {
+  fill: oklch(31% 0.03 300);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.s-hood-dark {
+  fill: var(--r-shadow);
+}
+
+.s-hood-eyes {
+  fill: var(--r-brass-lit);
+}
+
+/* ---------- The brass wheel ---------- */
+
+.wheel-shadow {
+  fill: var(--r-shadow);
+  opacity: 0.6;
+}
+
+.wheel-iron {
+  fill: var(--r-iron-dark);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.wheel-outer {
+  fill: var(--r-parchment);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.wheel-brass {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.wheel-plate {
+  fill: var(--r-brass-dark);
+  stroke: var(--r-shadow);
+}
+
+.wheel-spoke,
+.wheel-mark {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+}
+
+.wheel-mark {
+  fill: var(--r-wax-lit);
+}
+
+.wheel-hub {
+  fill: var(--r-iron-dark);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.wheel-stud {
+  fill: var(--r-brass);
+}
+
+.wheel-letter {
+  fill: var(--r-ink);
+  font: 700 14px/1 var(--font-ui);
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.wheel-reading {
+  fill: var(--r-brass-lit);
+  font: 700 18px/1 var(--font-ui);
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.sky-bar {
+  fill: var(--r-glass);
+  stroke: var(--r-shadow);
+  stroke-width: 1;
+}
+
+.skyline.is-match .sky-bar {
+  fill: var(--r-moss);
+}
+
+.sky-english {
+  fill: oklch(90% 0.09 88 / 0.12);
+  stroke: var(--r-brass-lit);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2;
+}
+
+.sky-ground {
+  stroke: var(--r-light-soft);
+}
+
+.room-note {
+  display: grid;
+  align-items: center;
+  min-block-size: 5.5rem;
+  padding: 0.75rem 0.875rem;
+  background-color: var(--r-parchment);
+  color: var(--r-ink);
+
+  & > p {
+    margin: 0;
+    font: 600 1.0625rem/1.45 var(--font-ui);
+    overflow-wrap: anywhere;
+  }
+
+  & > .is-long {
+    font-size: 0.9375rem;
+
+    & > span {
+      color: oklch(52% 0.05 70);
+      font-weight: 500;
+    }
+
+    & > .is-current {
+      color: var(--r-ink-soft);
+      text-decoration: underline 2px var(--r-brass-dark);
+      text-underline-offset: 3px;
+    }
+
+    & > .is-known {
+      color: oklch(36% 0.11 148);
+      font-weight: 700;
+    }
+  }
+
+  &:has(> .is-covered) {
+    background: repeating-linear-gradient(45deg, var(--r-wax-dark) 0 10px, oklch(39% 0.13 26) 10px 20px);
+    color: var(--r-light);
+  }
+}
+
+.room-dials button.is-done {
+  color: oklch(88% 0.12 146);
+
+  &[aria-pressed='true'] {
+    color: oklch(34% 0.1 148);
+  }
+}
+
+/* ---------- Three sealed boxes ---------- */
+
+.box-wood {
+  fill: var(--r-wood);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+
+  &.is-lid {
+    fill: var(--r-wood-lit);
+  }
+}
+
+.box-line {
+  fill: none;
+  stroke: var(--r-wood-dark);
+  stroke-width: 2;
+}
+
+.box-inside {
+  fill: var(--r-shadow);
+}
+
+.box-shadow {
+  fill: var(--r-shadow);
+  opacity: 0.45;
+}
+
+.box-glow {
+  fill: oklch(88% 0.13 86);
+}
+
+.box-plate,
+.box-lock {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.box-lock {
+  fill: var(--r-iron-lit);
+}
+
+.box-keyhole {
+  fill: var(--r-shadow);
+}
+
+.box-ribbon {
+  fill: var(--r-wax-lit);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.tag-paper {
+  fill: var(--r-parchment);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.tag-string {
+  stroke: var(--r-light-soft);
+  stroke-width: 1.5;
+}
+
+.s-code,
+.tag-message {
+  fill: var(--r-ink-soft);
+  font: 500 11.5px/1 var(--font-ui);
+  pointer-events: none;
+}
+
+.tag-message {
+  fill: oklch(36% 0.11 148);
+  font: 700 13.5px/1 var(--font-display);
+
+  &.is-guess {
+    fill: var(--r-wax-dark);
+  }
+}
+
+.box {
+  outline-offset: -4px;
+
+  &.is-aimed .tag-paper {
+    fill: oklch(94% 0.09 92);
+    stroke: var(--r-brass-lit);
+    stroke-width: 4;
+  }
+
+  &.is-aimed .box-plate {
+    fill: var(--r-brass-lit);
+  }
+}
+
+.tool.is-picked .s-small {
+  fill: var(--r-brass-lit);
+  text-decoration: underline 2px;
+  text-underline-offset: 4px;
+}
+
+.tool-wood {
+  fill: var(--r-wood-lit);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.tool-brass {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.tool-page {
+  fill: var(--r-parchment);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.tool-lines {
+  fill: none;
+  stroke: var(--r-ink-soft);
+  stroke-width: 1.5;
+}
+
+.room-guesses {
+  display: grid;
+  gap: 0.375rem;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.room-choice.is-wrapped {
+  grid-auto-flow: row;
+  grid-template-columns: 1fr 1fr;
+}
+
+/* ---------- One drop of ink ---------- */
+
+.ink-card,
+.ink-tile {
+  fill: var(--r-parchment);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.s-press:not(.is-changed):hover > .ink-card {
+  fill: oklch(96% 0.09 92);
+}
+
+.is-changed > .ink-card {
+  fill: var(--r-wax);
+}
+
+.ink-letter {
+  fill: var(--r-ink);
+  font: 700 16px/1 var(--font-ui);
+  pointer-events: none;
+}
+
+.is-changed .ink-letter {
+  fill: oklch(98% 0.02 84);
+}
+
+.ink-frame {
+  fill: var(--r-iron-dark);
+  stroke: var(--r-brass-dark);
+  stroke-width: 2;
+}
+
+.ink-blot {
+  fill: var(--r-wax);
+}
+
+.ink-text {
+  fill: var(--r-ink);
+  font: 600 14px/1 var(--font-ui);
+  pointer-events: none;
+
+  &.is-wet {
+    fill: oklch(97% 0.03 60);
+  }
+}
+
+.ink-gear {
+  fill: var(--r-iron);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.is-turning .ink-gear {
+  fill: var(--r-brass);
+}
+
+.is-turning > .s-label {
+  fill: var(--r-brass-lit);
+}
+
+.ink-peg {
+  fill: var(--r-shadow);
+}
+
+.gear.is-out {
+  & .ink-gear {
+    fill: transparent;
+    stroke: var(--r-light-soft);
+    stroke-dasharray: 3 3;
+  }
+
+  & .s-label {
+    fill: var(--r-light-soft);
+    text-decoration: line-through;
+  }
+}
+
+.gear.s-press .s-label {
+  text-decoration: underline dotted 1.5px;
+  text-underline-offset: 4px;
+}
+
+/* ---------- The locked picture ---------- */
+
+.tiles {
+  display: grid;
+  gap: 0;
+  background-color: var(--r-wall);
+  background-image: repeating-linear-gradient(transparent 0 38px, var(--r-seam) 38px 40px);
+
+  & figure {
+    margin: 0;
+    padding: 0.375rem 0.625rem 0.625rem;
+  }
+
+  & figcaption {
+    margin-block-end: 0.25rem;
+    color: var(--r-light);
+    font: 600 0.8125rem/1.4 var(--font-ui);
+  }
+
+  & canvas {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    border: 3px solid var(--r-shadow);
+    box-shadow: 0 0 0 1px var(--r-brass-dark);
+    image-rendering: pixelated;
+    touch-action: none;
+  }
+
+  & figure:first-child canvas,
+  & canvas.is-open {
+    cursor: crosshair;
+  }
+}
+
+/* ---------- The guessing machine ---------- */
+
+.ledger {
+  fill: var(--r-parchment);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.ledger-row {
+  fill: transparent;
+
+  &.is-target {
+    fill: oklch(84% 0.11 86);
+  }
+
+  &.is-open {
+    fill: oklch(83% 0.07 34);
+  }
+}
+
+.ledger-mark {
+  fill: var(--r-ink-soft);
+  font: 500 12px/1 var(--font-ui);
+  pointer-events: none;
+
+  &.is-open {
+    fill: var(--r-wax-dark);
+    font-weight: 700;
+  }
+}
+
+.machine {
+  fill: var(--r-iron-dark);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.machine-dial {
+  fill: var(--r-iron);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.machine-tick {
+  stroke: var(--r-iron-lit);
+  stroke-width: 2;
+}
+
+.machine-slot {
+  fill: var(--r-parchment);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+
+  & ~ .s-tiny {
+    fill: var(--r-light-soft);
+  }
+}
+
+.machine-slot + .crank-guess + .s-tiny {
+  fill: var(--r-ink-soft);
+}
+
+.crank-arm,
+.crank-hub {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.crank-knob {
+  fill: var(--r-wax-lit);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.crank-guess {
+  fill: var(--r-ink);
+  font: 700 15px/1 var(--font-ui);
+  pointer-events: none;
+}
+
+.crank-time {
+  fill: var(--r-brass-lit);
+  font: 700 14px/1 var(--font-ui);
+  pointer-events: none;
+}
+
+.room-balance {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+
+  & > p {
+    display: grid;
+    align-content: start;
+    gap: 0.125rem;
+    margin: 0;
+    padding: 0.625rem 0.75rem;
+    background-color: var(--r-parchment);
+    border-block-start: 5px solid var(--r-wax);
+    color: var(--r-ink);
+    font: 0.9375rem/1.3 var(--font-body);
+
+    &.is-good {
+      border-color: oklch(52% 0.12 148);
+    }
+  }
+
+  & strong {
+    font: 700 1.1875rem/1.2 var(--font-display);
+  }
+
+  & small {
+    color: var(--r-ink-soft);
+    font-size: 0.875rem;
+  }
+}
+
+/* ---------- Paint across the table ---------- */
+
+.glass-wall {
+  fill: oklch(90% 0.03 210 / 0.16);
+  stroke: var(--r-light);
+  stroke-width: 2.5;
+}
+
+.glass-shine {
+  fill: none;
+  stroke: oklch(98% 0.01 200 / 0.7);
+  stroke-width: 2.5;
+}
+
+.is-secret .glass-wall {
+  fill: transparent;
+  stroke: var(--r-brass);
+}
+
+.cloth {
+  fill: var(--r-wax-dark);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.swatch {
+  stroke: var(--r-light-soft);
+  stroke-width: 2;
+}
+
+.hint-path {
+  fill: none;
+  stroke: var(--r-brass-lit);
+  stroke-width: 3;
+  stroke-dasharray: 6 6;
+  pointer-events: none;
+}
+
+.bowl {
+  fill: var(--r-wood-lit);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.bowl-rim {
+  fill: var(--r-wood-dark);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.bowl-paint {
+  stroke: none;
+}
+
+.room-slide.is-hues {
+  &::-webkit-slider-runnable-track {
+    background: linear-gradient(90deg, rgb(224 10 10), rgb(224 224 10), rgb(10 224 10), rgb(10 224 224), rgb(10 10 224), rgb(224 10 224), rgb(224 10 10));
+  }
+
+  &::-moz-range-track {
+    background: linear-gradient(90deg, rgb(224 10 10), rgb(224 224 10), rgb(10 224 10), rgb(10 224 224), rgb(10 10 224), rgb(224 10 224), rgb(224 10 10));
+  }
+
+  &:disabled {
+    opacity: 0.45;
+  }
+}
+
+/* ---------- Mira's wax seal ---------- */
+
+.letter-desk {
+  padding: 1rem;
+  background-color: var(--r-counter);
+  background-image: repeating-linear-gradient(transparent 0 38px, var(--r-seam) 38px 40px);
+}
+
+.letter {
+  display: grid;
+  gap: 0.375rem;
+  padding: 1.125rem 1.125rem 0.75rem;
+  background-color: var(--r-parchment);
+  box-shadow: 0 5px 0 var(--r-shadow);
+  color: var(--r-ink);
+
+  & > p {
+    margin: 0;
+  }
+}
+
+.letter-text {
+  font: 700 1.4375rem/2.1 var(--font-display);
+}
+
+.letter-from {
+  font: italic 1.125rem/1.4 var(--font-body);
+  text-align: end;
+}
+
+.letter-word {
+  min-block-size: 2.75rem;
+  margin: 0;
+  padding: 0 0.125rem;
+  background-color: oklch(86% 0.08 86);
+  border: 0;
+  border-block-end: 3px solid var(--r-brass-dark);
+  color: inherit;
+  font: inherit;
+  line-height: 1.4;
+  cursor: pointer;
+
+  &.is-changed {
+    background-color: oklch(82% 0.08 34);
+    border-color: var(--r-wax);
+    color: var(--r-wax-dark);
+  }
+}
+
+.letter-seal {
+  justify-self: center;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  min-block-size: 10rem;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--r-ink-soft);
+  font: 600 0.9375rem/1.2 var(--font-ui);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+
+  & > svg {
+    inline-size: 8rem;
+    block-size: 8rem;
+    overflow: visible;
+    transition: scale 120ms;
+  }
+
+  &.is-pressed > svg {
+    scale: 0.92;
+  }
+
+  &.is-sealed {
+    cursor: default;
+  }
+}
+
+.seal-place {
+  fill: oklch(82% 0.07 60);
+  stroke: var(--r-wax);
+  stroke-width: 3;
+  stroke-dasharray: 7 6;
+}
+
+.hold-ring {
+  fill: none;
+  stroke: var(--r-wax);
+  stroke-width: 9;
+}
+
+.seal-half {
+  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.is-broken .seal-half.is-left {
+  transform: translate(-7px, 3px) rotate(-7deg);
+}
+
+.is-broken .seal-half.is-right {
+  transform: translate(8px, 5px) rotate(8deg);
+}
+
+.small-letter-text {
+  fill: var(--r-ink);
+  font: 600 14.5px/1 var(--font-body);
+  pointer-events: none;
+}
+
+.small-letter {
+  &.is-aimed .tag-paper {
+    stroke: var(--r-brass-lit);
+    stroke-width: 4;
+  }
+
+  &.is-false {
+    opacity: 0.45;
+  }
+}
+
+.lens-glass {
+  fill: oklch(88% 0.05 215 / 0.25);
+  stroke: var(--r-brass);
+  stroke-width: 6;
+}
+
+.lens-handle {
+  stroke: var(--r-wood-lit);
+  stroke-width: 10;
+  stroke-linecap: square;
+}
+
+/* ---------- Before the password ---------- */
+
+.wire {
+  fill: none;
+  stroke: var(--r-brass);
+  stroke-width: 3;
+}
+
+.wire-shackle,
+.pot-handle {
+  fill: none;
+  stroke: var(--r-iron-lit);
+  stroke-width: 3;
+}
+
+.guest-cloth {
+  fill: oklch(47% 0.09 150);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.guest-face {
+  fill: oklch(80% 0.07 60);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.inn-stone {
+  fill: var(--r-iron-lit);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.inn-door {
+  fill: var(--r-wood-lit);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.slot {
+  fill: var(--r-shadow);
+  stroke: var(--r-brass-dark);
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+}
+
+.slip-text {
+  fill: var(--r-ink);
+  font: 600 13px/1 var(--font-ui);
+  pointer-events: none;
+}
+
+.tag-paper.is-read {
+  fill: oklch(83% 0.07 34);
+}
+
+/* ---------- The wheel that won't turn back ---------- */
+
+.ratchet-teeth {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.ratchet-face {
+  fill: var(--r-brass-dark);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.ratchet-spoke {
+  stroke: var(--r-brass-lit);
+  stroke-width: 4;
+}
+
+.ratchet-hub {
+  fill: var(--r-iron-dark);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.ratchet-pawl {
+  fill: var(--r-iron-lit);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.fresh-paint {
+  fill: oklch(66% 0.13 195);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.note.is-open .tag-paper {
+  fill: oklch(83% 0.07 34);
+}
+
+.note-text {
+  fill: var(--r-wax-dark);
+  font: 700 11px/1 var(--font-ui);
+  pointer-events: none;
+}
+
+/* ---------- A week at the vault ---------- */
+
+.shelf {
+  fill: var(--r-wood-lit);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.vault-sky {
+  fill: oklch(72% 0.08 230);
+}
+
+.vault-sun {
+  fill: oklch(90% 0.15 92);
+}
+
+.is-night .vault-sky {
+  fill: oklch(27% 0.05 270);
+}
+
+.is-night .vault-sun {
+  fill: oklch(93% 0.02 90);
+}
+
+.vault-frame {
+  fill: none;
+  stroke: var(--r-wood-lit);
+  stroke-width: 4;
+}
+
+.vault-dark {
+  fill: oklch(14% 0.03 270);
+  pointer-events: none;
+}
+
+.candle {
+  fill: var(--r-parchment);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.candle-flame {
+  fill: oklch(86% 0.16 80);
+}
+
+.candle.is-out,
+.is-out > .candle {
+  opacity: 0.4;
+}
+
+.is-out > .candle-flame {
+  visibility: hidden;
+}
+
+.rosa-line {
+  stroke: var(--r-wax);
+  stroke-width: 3.5;
+  visibility: hidden;
+}
+
+.is-struck .rosa-line {
+  visibility: visible;
+}
+
+.safe-body {
+  fill: var(--r-iron);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.safe-door {
+  fill: var(--r-iron-dark);
+  stroke: var(--r-iron-lit);
+  stroke-width: 2;
+}
+
+.safe-spoke {
+  stroke: var(--r-brass);
+  stroke-width: 4;
+}
+
+.chest-plate {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.chest-key,
+.chest-number {
+  fill: var(--r-ink);
+  font: 700 13px/1 var(--font-ui);
+  pointer-events: none;
+}
+
+.chest-number {
+  fill: var(--r-light);
+  font-size: 11px;
+}
+
+.chest {
+  &.is-new .chest-plate {
+    fill: oklch(76% 0.11 150);
+  }
+
+  &.is-aimed .box-wood {
+    stroke: var(--r-brass-lit);
+    stroke-width: 3;
+  }
+
+  &.is-risky .chest-plate {
+    fill: var(--r-wax-lit);
+  }
+
+  &.is-empty {
+    & .box-wood {
+      fill: var(--r-wood-dark);
+    }
+
+    & .chest-plate,
+    & .chest-key {
+      visibility: hidden;
+    }
+  }
+}
+
+.vault-day {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--r-light);
+  font: 600 0.9375rem/1.4 var(--font-ui);
+
+  & strong {
+    color: var(--r-brass-lit);
+    font: 700 1.25rem/1.3 var(--font-display);
+  }
+}
+
+/* ---------- Ten thieves ---------- */
+
+.house {
+  fill: var(--r-wood-dark);
+  stroke: var(--r-shadow);
+  stroke-width: 3;
+}
+
+.house-room {
+  fill: var(--r-wood);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.house-now {
+  fill: var(--r-brass-lit);
+  font: 700 10.5px/1 var(--font-ui);
+  pointer-events: none;
+}
+
+.house-part {
+  &.is-changed .house-room {
+    fill: oklch(40% 0.06 150);
+  }
+
+  &.is-aimed .house-room {
+    stroke: var(--r-brass-lit);
+    stroke-width: 3;
+  }
+}
+
+.yard {
+  fill: oklch(25% 0.03 140);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.waiting {
+  &.is-next .s-hood-cloth {
+    fill: oklch(48% 0.09 300);
+    stroke: var(--r-brass-lit);
+    stroke-width: 4;
+  }
+
+  &.is-in .s-hood-cloth {
+    fill: var(--r-wax);
+  }
+
+  &.is-out .s-hood-cloth {
+    fill: oklch(24% 0.01 300);
+  }
+}
+
+.verdict {
+  fill: none;
+  stroke: oklch(80% 0.14 150);
+  stroke-width: 3.5;
+}
+
+.is-in .verdict {
+  stroke: var(--r-wax-lit);
+}
+
+.house-options {
+  display: grid;
+  gap: 0.375rem;
+
+  &:empty {
+    display: none;
+  }
+
+  & p {
+    margin: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .door-leaf {
+    transition: none;
+  }
+
+  .stage .s-glow {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .door,
+  .room-stage,
+  .room-say,
+  .room-note,
+  .room button {
+    border: 2px solid ButtonBorder;
+  }
+
+  .stage {
+    forced-color-adjust: none;
+  }
+}
