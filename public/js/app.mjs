@@ -1,10 +1,12 @@
 import { api } from './api.mjs?v=3';
-import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=13';
-import { extractLessonOutline, renderMarkdown } from './markdown.mjs?v=11';
+import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=14';
+import { lockCard, lockWall, numberStops } from './locks.mjs?v=1';
+import { extractLessonOutline, renderMarkdown } from './markdown.mjs?v=12';
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { mountSandboxes } from './sandboxes.mjs?v=10';
+import { mountSandboxes } from './sandboxes.mjs?v=11';
+import { openForVisitors, visit } from './lab-room.mjs?v=1';
 import { isHomeScreenApp, openUpdate, startOfflineCopy } from './offline.mjs?v=1';
-import { createPhoneUi } from './phone.mjs?v=2';
+import { createPhoneUi } from './phone.mjs?v=3';
 import { initThemeControls } from './theme.mjs?v=2';
 import {
   animateCount,
@@ -14,8 +16,9 @@ import {
   mountReader,
   restoreReadingPosition,
   unmountReader,
-} from './reader.mjs?v=7';
-import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=2';
+} from './reader.mjs?v=8';
+import { mountQuestions } from './quiz.mjs?v=1';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=3';
 import { dayKey, describeDay, firstReview, rateReview, reviewDay } from './review.mjs?v=1';
 
 const TOME_COLORS = [
@@ -27,6 +30,7 @@ const TOME_COLORS = [
 
 const state = {
   workspace: { categories: [], stats: { categories: 0, topics: 0, lessons: 0, completedLessons: 0, totalNotes: 0, levelBreakdown: {} }, recentNotes: [] },
+  openLab: null, // the number of the lab whose room is open
   selectedCategoryFilter: 'all',
   selectedCategory: null,
   selectedTopic: null,
@@ -199,6 +203,15 @@ function playSfx(type = 'select') {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
       osc.start(now);
       osc.stop(now + 0.14);
+    } else if (type === 'tick' || type === 'crack') {
+      const isTick = type === 'tick';
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(isTick ? 190 : 150, now);
+      osc.frequency.exponentialRampToValueAtTime(isTick ? 120 : 45, now + (isTick ? 0.02 : 0.14));
+      gain.gain.setValueAtTime(isTick ? 0.02 : 0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + (isTick ? 0.025 : 0.17));
+      osc.start(now);
+      osc.stop(now + 0.18);
     } else {
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(340, now);
@@ -319,18 +332,19 @@ function currentHash() {
   return location.hash && location.hash !== '#' ? location.hash : '#/';
 }
 
-/** The address of a course, or of a lesson or file in it. */
-function addressOf(category, topic, view, target) {
+/** The address of a course, or of a lesson or file in it. `lab` is the number of the lab whose room is open. */
+function addressOf(category, topic, view, target, lab = null) {
   const course = `#/${category}/${topic}`;
-  if (view === 'lesson' && target) return `${course}/lesson/${target}`;
-  if (view === 'file' && target) return `${course}/file/${encodeURIComponent(target)}`;
+  const room = lab === null ? '' : `/lab/${lab + 1}`;
+  if (view === 'lesson' && target) return `${course}/lesson/${target}${room}`;
+  if (view === 'file' && target) return `${course}/file/${encodeURIComponent(target)}${room}`;
   return course;
 }
 
 function updateHash({ replace = historyFromPop } = {}) {
   const { selectedCategory, selectedTopic, activeView } = state;
   const target = activeView === 'lesson' ? state.activeLessonNumber : state.activeFilePath;
-  const hash = selectedCategory && selectedTopic ? addressOf(selectedCategory, selectedTopic, activeView, target) : '#/';
+  const hash = selectedCategory && selectedTopic ? addressOf(selectedCategory, selectedTopic, activeView, target, state.openLab) : '#/';
   if (currentHash() === hash) return;
   if (replace) history.replaceState(null, '', hash);
   else history.pushState(null, '', hash);
@@ -343,13 +357,48 @@ function parseHash() {
   if (parts.length < 2) return null;
   const category = decodeURIComponent(parts[0]);
   const topic = decodeURIComponent(parts[1]);
+  const lab = parts[4] === 'lab' ? Number(parts[5]) - 1 : null;
   if (parts[2] === 'lesson' && parts[3]) {
-    return { category, topic, view: 'lesson', lessonNumber: Number.parseInt(parts[3], 10) };
+    return { category, topic, view: 'lesson', lessonNumber: Number.parseInt(parts[3], 10), lab };
+  }
+  if (parts[2] === 'file' && parts[3] && lab !== null) {
+    return { category, topic, view: 'file', filePath: decodeURIComponent(parts[3]), lab };
   }
   if (parts[2] === 'file' && parts[3]) {
     return { category, topic, view: 'file', filePath: decodeURIComponent(parts.slice(3).join('/')) };
   }
   return { category, topic, view: 'syllabus' };
+}
+
+/** Whether an address names the lesson or page that is already open, whatever lab it asks for. */
+function isShowing(route) {
+  const target = route.view === 'lesson' ? state.activeLessonNumber : state.activeFilePath;
+  return (
+    route.view !== 'syllabus' &&
+    route.view === state.activeView &&
+    route.category === state.selectedCategory &&
+    route.topic === state.selectedTopic &&
+    (route.lessonNumber || route.filePath) === target
+  );
+}
+
+/** Whether the learner walked into the open lab from its lesson, so that Back leads out of it. */
+let cameThroughDoor = false;
+
+function goToLab(lab) {
+  cameThroughDoor = lab !== null && state.openLab === null;
+  state.openLab = lab;
+  visit(els.main, lab);
+}
+
+/** Leave a lab for the lesson it belongs to. */
+function leaveLab() {
+  if (cameThroughDoor) {
+    history.back();
+    return;
+  }
+  goToLab(null);
+  updateHash({ replace: true });
 }
 
 /** Seal or reopen a scroll. Sealing one books its first review for the next day. Resolves to its review, if it has one. */
@@ -368,6 +417,22 @@ async function saveLessonSealed(detail, lessonNumber, sealed) {
   return review;
 }
 
+/** What a quiz does with its answers, for a lesson or for a page of questions. `lesson.number` says which. */
+function quizFor(detail, lesson, { onSaved = () => {}, next = null } = {}) {
+  return {
+    key: `${detail.category}/${detail.slug}/${lesson.number}`,
+    playSfx,
+    onAnswer: (isRight) => recordStudyActivity(isRight ? 'quiz-hit' : 'quiz-miss'),
+    onDone: async ({ rating, missed }) => {
+      if (!lesson.quiz) return '';
+      const text = await trackReviewSave(rateLesson(detail.category, detail.slug, lesson, rating, missed));
+      if (text) onSaved();
+      return text;
+    },
+    next,
+  };
+}
+
 async function setLessonSealed(detail, lessonNumber, sealed) {
   const review = await saveLessonSealed(detail, lessonNumber, sealed);
   const reviewNote = review && !review.ratedOn ? '. First review tomorrow' : '';
@@ -383,24 +448,26 @@ function trackReviewSave(save) {
   return save;
 }
 
-/** Record how well the learner remembered a scroll and book its next review. Resolves to whether it saved. */
-async function rateLesson(category, topic, lesson, rating) {
+/**
+ * Record how well the learner remembered a scroll and book its next review. `missed` lists the quiz questions to bring back.
+ * Resolves to a sentence about when that is, or to nothing if it didn't save. A quiz shows the sentence itself.
+ */
+async function rateLesson(category, topic, lesson, rating, missed = null) {
   const today = dayKey();
-  const review = rateReview(lesson.review, rating, today);
+  const review = { ...rateReview(lesson.review, rating, today), ...(missed?.length && { missed }) };
   try {
     await api.saveReview(category, topic, lesson.number, review);
   } catch (err) {
     showToast(err.message || 'Could not save your review');
-    return false;
+    return '';
   }
   const isFirstToday = lesson.review?.ratedOn !== today;
   lesson.review = review;
   if (isFirstToday) recordStudyActivity('review');
   playSfx(rating === 'solid' ? 'seal' : 'confirm');
-  showToast(
-    `${say(`Scroll ${lesson.number}`, 'It')} comes back ${describeDay(review.due, today)}${isFirstToday ? ' (+10 XP)' : ''}`
-  );
-  return true;
+  const text = `${say(`Scroll ${lesson.number}`, 'It')} comes back ${describeDay(review.due, today)}`;
+  if (!missed) showToast(`${text}${isFirstToday ? ' (+10 XP)' : ''}`);
+  return `${text}.`;
 }
 
 function renderGlobalMastery() {
@@ -531,15 +598,19 @@ function wireCommonStageControls(detail) {
     syncSpreadSidebarUi();
   });
 
-  // Wire "Answer Sage's Riddle" button
-  document.getElementById('btn-jump-riddle')?.addEventListener('click', () => {
+  // The buttons that lead to the quiz, or to the riddle in a scroll without one
+  const jumpToQuestions = () => {
     playSfx('select');
+    const quiz = document.getElementById('sages-scroll');
+    quiz?.scrollIntoView({ behavior: reducedMotionMedia.matches ? 'auto' : 'smooth', block: 'start' });
+    quiz?.querySelector('h2').focus({ preventScroll: true });
     const input = document.getElementById('recall-answer-input');
     if (input) {
       input.scrollIntoView({ behavior: reducedMotionMedia.matches ? 'auto' : 'smooth', block: 'center' });
       input.focus();
     }
-  });
+  };
+  for (const button of els.main.querySelectorAll('#btn-jump-riddle, [data-jump-quiz]')) button.addEventListener('click', jumpToQuestions);
 
   // Wire Visual Compare toggles if present in custom markdown
   for (const fig of els.main.querySelectorAll('[data-vtoggle]')) {
@@ -593,6 +664,15 @@ function wireCommonStageControls(detail) {
   });
 
   // Wire direct Quest Log pixel checkboxes
+  if (!isPhone()) {
+    const target = state.activeView === 'lesson' ? state.activeLessonNumber : state.activeFilePath;
+    openForVisitors(els.main, {
+      hrefOf: (lab) => addressOf(state.selectedCategory, state.selectedTopic, state.activeView, target, lab),
+      leave: leaveLab,
+    });
+    visit(els.main, state.openLab);
+  }
+
   for (const chk of els.main.querySelectorAll('[data-quest-check]')) {
     chk.addEventListener('change', () => setLessonSealed(detail, Number(chk.dataset.questCheck), chk.checked));
   }
@@ -755,7 +835,13 @@ function renderSyllabusView(detail) {
     )
     .join('');
 
-  const rightPageHtml = detail.lessons.length
+  const linkTo = ({ lesson, filePath }) => {
+    const [view, target] = lesson ? ['lesson', lesson.number] : ['file', filePath];
+    return `href="${escapeHtml(addressOf(detail.category, detail.slug, view, target))}"`;
+  };
+  const rightPageHtml = detail.form
+    ? `<h2 class="page-heading">${escapeHtml(detail.title)}</h2>${lockWall(detail, linkTo)}`
+    : detail.lessons.length
     ? `
       <h2 class="page-heading">Living Syllabus</h2>
       ${detail.scopeNote ? `<p class="dialog-lead" style="margin-bottom:12px;">${replaceNativeEmojis(escapeHtml(detail.scopeNote))}</p>` : ''}
@@ -797,8 +883,12 @@ function renderSyllabusView(detail) {
       }
     </section>
     <section class="margin-card">
-      <h3>Concept Learner Arc</h3>
-      <p style="margin:0;color:var(--ink-page-secondary);">Study one scroll per sitting, inscribe your Active Recall answer, and stamp the wax seal to track your mastery live.</p>
+      <h3>${detail.form ? 'How it works' : 'Concept Learner Arc'}</h3>
+      <p style="margin:0;color:var(--ink-page-secondary);">${
+        detail.form
+          ? 'Read a scroll, step through its door, then take the quiz at the end. Stamp the seal and its lock swings open.'
+          : 'Study one scroll per sitting, inscribe your Active Recall answer, and stamp the wax seal to track your mastery live.'
+      }</p>
     </section>
   `;
 
@@ -893,6 +983,17 @@ function wrapInParchmentScroll(innerHtml, badgeHtml = '', startRolled = false) {
   `;
 }
 
+/** How a lesson's quiz stands: not taken yet, or when it comes back. */
+function describeQuiz(lesson) {
+  const { length } = lesson.quiz.questions;
+  const questions = `${length} questions wait at the end of this scroll.`;
+  if (!lesson.review?.ratedOn) return questions;
+  const missed = lesson.review.missed?.length;
+  const score = missed ? `You got ${length - missed} of ${length} right.` : `You got all ${length} right.`;
+  const day = reviewDay(lesson, dayKey());
+  return `${score} ${day <= dayKey() ? 'Due for review today.' : `Next review ${describeDay(day, dayKey())}.`}`;
+}
+
 /** The part of the riddle panel where the learner checks their answer and rates how well they remembered. */
 function renderRecallCheck(lesson) {
   const today = dayKey();
@@ -979,6 +1080,7 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
     `
     : `
       ${tocHtml}
+      ${lesson.quiz ? lockCard(detail, lesson) : ''}
       <article class="prose">
         <h2 class="page-heading">Scroll ${lesson.number} of ${total}: ${escapeHtml(lesson.title)}</h2>
         ${renderMarkdown(markdownContent, {
@@ -990,7 +1092,7 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
 
       <nav class="lesson-nav-footer" aria-label="Scroll pagination">
         ${prevLesson ? `<button type="button" class="btn btn-parchment" data-nav-lesson="${prevLesson.number}">&larr; Scroll ${prevLesson.number}</button>` : '<span></span>'}
-        <button type="button" class="btn btn-brass" id="btn-jump-riddle">${pxIcon('quill')} Answer Sage's Riddle</button>
+        ${lesson.quiz ? '' : `<button type="button" class="btn btn-brass" id="btn-jump-riddle">${pxIcon('quill')} Answer Sage's Riddle</button>`}
         ${nextLesson ? `<button type="button" class="btn btn-crimson" data-nav-lesson="${nextLesson.number}">Scroll ${nextLesson.number} &rarr;</button>` : `<button type="button" class="btn btn-moss" id="btn-go-capstone">${pxIcon('capstone')} Capstone &rarr;</button>`}
       </nav>
     `;
@@ -999,7 +1101,24 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
 
   const rightPageHtml = wrapInParchmentScroll(innerScrollHtml, badgeHtml, startRolled);
 
-  const marginPageHtml = `
+  const sealButton = `
+    <button type="button" class="btn ${lesson.completed ? 'btn-moss' : 'btn-brass'}" id="btn-toggle-lesson-done">
+      ${pxStatusIcon(lesson.completed)} ${lesson.completed ? 'Seal Stamped' : 'Stamp Seal'}
+    </button>`;
+
+  // The quiz is in the scroll itself, so the margin only says how it stands.
+  const quizPanel = () => `
+    <section class="sage-riddle" aria-labelledby="riddle-heading">
+      <h2 id="riddle-heading">${pxIcon('quill')} Sage's Scroll</h2>
+      <p class="quiz-standing" id="quiz-standing">${describeQuiz(lesson)}</p>
+      <div class="riddle-actions">
+        <button type="button" class="btn btn-crimson" data-jump-quiz>${pxIcon('quill')} Take the Quiz</button>
+        ${sealButton}
+      </div>
+    </section>
+    ${savedAnswer.trim() ? `<section class="margin-card"><h3>Your Earlier Answer</h3><p class="earlier-answer">${escapeHtml(savedAnswer)}</p></section>` : ''}`;
+
+  const riddlePanel = () => `
     <section class="sage-riddle" aria-labelledby="riddle-heading">
       <h2 id="riddle-heading">${pxIcon('quill')} Sage's Active Recall Riddle</h2>
       <div class="prose" style="font-size:0.9375rem;margin-bottom:12px;">
@@ -1009,19 +1128,20 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
       <textarea id="recall-answer-input" rows="6" placeholder="Inscribe your answer onto the parchment...">${escapeHtml(savedAnswer)}</textarea>
       <div class="riddle-actions">
         <button type="button" class="btn btn-crimson" id="btn-save-recall">${pxIcon('quill')} Inscribe Note</button>
-        <button type="button" class="btn ${lesson.completed ? 'btn-moss' : 'btn-brass'}" id="btn-toggle-lesson-done">
-          ${pxStatusIcon(lesson.completed)} ${lesson.completed ? 'Seal Stamped' : 'Stamp Seal'}
-        </button>
+        ${sealButton}
       </div>
       <p class="recall-save-status" id="recall-save-status" aria-live="polite">${savedAnswer ? 'Saved' : 'Unsaved'}</p>
       ${lesson.hasContent ? `<div class="recall-check" id="recall-check">${renderRecallCheck(lesson)}</div>` : ''}
-    </section>
+    </section>`;
+
+  const marginPageHtml = `
+    ${lesson.quiz ? quizPanel() : riddlePanel()}
 
     <section class="margin-card">
       <h3>Scroll Status</h3>
       <p style="margin:0;color:var(--ink-page-secondary);">
         <strong>Scroll ${lesson.number} of ${total}</strong> &middot; ${pxGemForLevel(lesson.level?.key)} ${escapeHtml(lesson.level?.label || 'Foundational')}<br>
-        Notes save as you write. Inscribe still stamps the entry for XP.
+        ${lesson.quiz ? 'Each right answer earns 20 XP. Stamping the seal earns 50.' : 'Notes save as you write. Inscribe still stamps the entry for XP.'}
       </p>
     </section>
   `;
@@ -1029,7 +1149,18 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
   renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml, subLabel: `Scroll ${lesson.number}` });
   bindTypeScaleControls();
 
-  const saveRecall = bindNoteAutosave({
+  const prose = els.main.querySelector('.parchment-scroll .prose');
+  if (detail.form) numberStops(prose);
+  mountQuestions(prose, () =>
+    quizFor(detail, lesson, {
+      onSaved: () => {
+        document.getElementById('quiz-standing').textContent = describeQuiz(lesson);
+      },
+      next: lesson.completed ? null : { text: 'Stamp the seal', press: () => setLessonSealed(detail, lesson.number, true) },
+    })
+  );
+
+  const saveRecall = lesson.quiz ? null : bindNoteAutosave({
     input: document.getElementById('recall-answer-input'),
     status: document.getElementById('recall-save-status'),
     save: (answer) => api.saveNote(detail.category, detail.slug, { lessonNumber: lesson.number, answer }),
@@ -1081,7 +1212,8 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
   }
 
   document.getElementById('btn-go-capstone')?.addEventListener('click', () => {
-    if (detail.capstone[0]) selectTopicFile(detail.category, detail.slug, detail.capstone[0].filePath);
+    if (detail.form?.ending) selectTopicFile(detail.category, detail.slug, detail.form.ending.file);
+    else if (detail.capstone[0]) selectTopicFile(detail.category, detail.slug, detail.capstone[0].filePath);
     else renderCapstoneEmptyView(detail);
   });
 }
@@ -1161,7 +1293,7 @@ function renderFileView(detail, filePath, content) {
   `;
 
   const marginPageHtml =
-    filePath === 'capstone/self-test.md'
+    filePath === 'capstone/self-test.md' && !/^```quiz\b/m.test(content)
       ? `
       <section class="sage-riddle" aria-labelledby="selftest-heading">
         <h2 id="selftest-heading">${pxIcon('capstone')} Capstone Self-Test</h2>
@@ -1190,6 +1322,7 @@ function renderFileView(detail, filePath, content) {
     btn.addEventListener('click', () => selectTopicFile(detail.category, detail.slug, btn.dataset.switchFile));
   }
 
+  mountQuestions(els.main, () => quizFor(detail, { number: filePath }));
   renderedFileSignature = fileViewSignature(detail, filePath, content);
 
   const selfTestInput = document.getElementById('selftest-answer-input');
@@ -1310,6 +1443,7 @@ async function selectLesson(category, topic, lessonNumber, { animate = true } = 
     await animateScrollClose();
   }
   if (!isSameLesson) state.answerRevealed = false;
+  if (!isSameLesson && !historyFromPop) state.openLab = null;
 
   state.selectedCategory = category;
   state.selectedTopic = topic;
@@ -1377,6 +1511,7 @@ async function selectTopicFile(category, topic, filePath) {
     state.activeFilePath !== filePath ||
     state.selectedCategory !== category ||
     state.selectedTopic !== topic;
+  if (isNewView && !historyFromPop) state.openLab = null;
   state.selectedCategory = category;
   state.selectedTopic = topic;
   state.activeView = 'file';
@@ -1567,6 +1702,7 @@ async function openAddress() {
   }
   const route = parseHash();
   historyFromPop = true;
+  state.openLab = route?.lab ?? null;
   try {
     if (!route) await showDashboard();
     else await refreshWorkspaceAndSelect(route.category, route.topic, route.view, route.lessonNumber || route.filePath);
@@ -1689,8 +1825,13 @@ function bindEvents() {
       await phone.show();
       return;
     }
-    historyFromPop = true;
     const route = parseHash();
+    if (route && isShowing(route)) {
+      goToLab(route.lab ?? null);
+      return;
+    }
+    historyFromPop = true;
+    state.openLab = route?.lab ?? null;
     try {
       if (!route) {
         if (state.activeView !== 'dashboard') await showDashboard();
@@ -1858,6 +1999,7 @@ async function init() {
     saveLessonDone: saveLessonSealed,
     saveRating: (...args) => trackReviewSave(rateLesson(...args)),
     saveReview: (...args) => trackReviewSave(api.saveReview(...args)),
+    quizFor,
     writeLesson,
     wireLessonExtras: () => wireCommonStageControls(),
     setSound,

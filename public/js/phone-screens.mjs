@@ -1,5 +1,5 @@
 /** The phone screens outside a lesson: the four tabs and the pages under them. Each function returns HTML. */
-import { escapeHtml } from './ai-sandboxes.mjs?v=9';
+import { escapeHtml } from './ai-sandboxes.mjs?v=10';
 import {
   QUIZ_BANKS,
   buildFlashcards,
@@ -9,12 +9,13 @@ import {
   formatRelativeDate,
   getLastVisited,
   resolveContinueTarget,
-} from './dashboard.mjs?v=13';
-import { renderMarkdown } from './markdown.mjs?v=11';
-import { DONE_SEAL, EMBLEM, ICONS, WAX_SEAL, bar, beads, group, row, tile, titleHtml } from './phone-parts.mjs?v=2';
-import { renderRatings } from './recall-card.mjs?v=2';
+} from './dashboard.mjs?v=14';
+import { lockWall } from './locks.mjs?v=1';
+import { renderMarkdown } from './markdown.mjs?v=12';
+import { DONE_SEAL, EMBLEM, ICONS, WAX_SEAL, bar, beads, group, row, tile, titleHtml } from './phone-parts.mjs?v=3';
+import { renderRatings } from './recall-card.mjs?v=3';
 import { buildReviewQueue, dayKey, describeDay, reviewDay } from './review.mjs?v=1';
-import { LAB_COUNT, getCompletedLabs } from './sandboxes.mjs?v=10';
+import { LAB_COUNT, getCompletedLabs } from './sandboxes.mjs?v=11';
 
 export const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export const courseHref = ({ category, slug }) => `#/${category}/${slug}`;
@@ -177,12 +178,13 @@ function lessonRow(detail, lesson, upNext) {
 
 export function courseScreen(detail) {
   const upNext = nextLesson(detail);
+  const { form } = detail;
   const levelOf = (lesson) => lesson.level?.label || 'Lessons';
   const levels = [...new Set(detail.lessons.map(levelOf))];
   const lessons = levels.map((level) =>
     group(level, detail.lessons.filter((lesson) => levelOf(lesson) === level).map((lesson) => lessonRow(detail, lesson, upNext)))
   );
-  const files = [...detail.capstone, ...detail.references].map((file) => row({ href: fileHref(detail, file.filePath), title: fileName(file) }));
+  const files = [...detail.capstone, ...detail.references].filter((file) => file.filePath !== form?.ending?.file).map((file) => row({ href: fileHref(detail, file.filePath), title: fileName(file) }));
   const isUnfinished = !detail.lessons.length || detail.lessons.some((lesson) => !lesson.hasContent) || !detail.capstone.length;
   const started = isStarted(detail);
   const progress = detail.lessons.length
@@ -199,10 +201,10 @@ export function courseScreen(detail) {
     <div class="ph-page is-under-bar">
       <header class="ph-stack">
         <h1 class="ph-heading" tabindex="-1">${escapeHtml(detail.title)}</h1>
-        <p class="ph-muted">${escapeHtml(describeCourse(detail.scopeNote))}</p>
+        ${form ? '' : `<p class="ph-muted">${escapeHtml(describeCourse(detail.scopeNote))}</p>`}
       </header>
       ${progress}
-      ${lessons.join('')}
+      ${form ? lockWall(detail, ({ lesson, filePath }) => `href="${escapeHtml(lesson ? lessonHref(detail, lesson) : fileHref(detail, filePath))}"`) : lessons.join('')}
       ${group('Keep handy', files)}
       ${isUnfinished ? `<div class="ph-list">${addRow}</div>` : ''}
     </div>`;
@@ -265,6 +267,14 @@ export const ratingButtons = (lesson) => `<p class="ph-small">How well did you r
 /** One question to answer from memory. `isShown` is whether the learner has asked for the answer. */
 function recallCard(card, isShown, extra = '') {
   const { topic, lesson } = card;
+  if (lesson.quiz) {
+    return `
+      <section class="ph-card ph-recall" data-card="${escapeHtml(cardPath(card))}">
+        <div data-review-quiz></div>
+        <a class="ph-link" href="${escapeHtml(lessonHref(topic, lesson))}">Read the lesson again</a>
+        ${extra}
+      </section>`;
+  }
   return `
     <section class="ph-card ph-recall" data-card="${escapeHtml(cardPath(card))}">
       <p class="ph-small">${escapeHtml(`${topic.title}, lesson ${lesson.number}: ${lesson.title}`)}</p>

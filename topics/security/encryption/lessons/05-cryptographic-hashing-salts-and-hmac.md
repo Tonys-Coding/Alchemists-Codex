@@ -1,115 +1,101 @@
 # 📍 Lesson 5 of 10 — Cryptographic Hashing, Salts & HMAC
 
-**Recap:** Last lesson we combined confidentiality and tamper-detection using **AES-256-GCM** with unique nonces and Associated Data. Today we zoom in on **cryptographic hashing**—how we verify integrity, store passwords safely, and authenticate webhooks without needing encryption.
+A thief gets into the inn on four different nights, and every time they take the same thing: the table with the guests' passwords. Every time, you've stored it better than before. This is a race, so keep an eye on the clock.
 
-## Definition & Framing
+## Night one: as written
 
-A **cryptographic hash function** (such as **SHA-256**) is a deterministic mathematical function that maps any arbitrary-sized input to a fixed-size output called a **digest** (256 bits = 32 bytes for SHA-256). A **salt** is a unique random string mixed into each password before hashing so identical passwords produce different hashes. An **HMAC (Hash-based Message Authentication Code)** combines a cryptographic hash with a **secret key** to prove that a message was neither altered nor forged.
+The passwords are in the table as the guests typed them.
 
-## Deep Explanation
+**The thief needs: no time at all.** They also have the keys to the guests' email, since most people use one password for everything. That's why a small shop with nothing to steal still gets robbed.
 
-### 1. Four Guarantees of a Cryptographic Hash
+## Night two: stamped
 
-Not every hash function (like JavaScript's internal hash-map hash) is *cryptographic*. A cryptographic hash like **SHA-256** must satisfy four strict rules:
-1. **Deterministic:** The exact same input *always* produces the exact same 64-character hex digest.
-2. **Pre-image resistance (One-Way):** Given a digest `H`, it is computationally infeasible to find the original input `x` where `hash(x) == H`.
-3. **Avalanche effect:** Changing a single bit (`"cat"` → `"bat"`) completely randomizes the digest.
-4. **Collision resistance:** It is practically impossible to find *two different inputs* `x != y` that produce the same digest (`hash(x) == hash(y)`). *(This is why **MD5** and **SHA-1** are broken—researchers can manufacture collisions cheaply!)*
+You hash each password, so the table only holds marks. When a guest logs in, you hash what they typed and compare. From lesson 1 you know that no mark can be turned back.
 
-### 2. Why Plain SHA-256 Fails for Password Storage
-
-If SHA-256 is one-way and collision-resistant, why is `SHA256(password)` **terrible** for storing user passwords in PostgreSQL?
-- **Problem 1 — Rainbow Tables & Duplicate Passwords:** If Alice and Bob both choose `"P@ssword1"`, `SHA256("P@ssword1")` is identical for both rows. Attackers precompute billions of common passwords into lookup tables (**rainbow tables**) and crack them instantaneously.
-- **Problem 2 — SHA-256 is Too Fast!** A modern GPU can compute **tens of billions of SHA-256 hashes per second**. Even with a unique **salt** per user, an attacker who steals your database can brute-force 8-character passwords in hours.
-
-**The Solution — Slow, Memory-Hard Password Hashers (`Argon2id` / `scrypt` / `bcrypt`):**
-Instead of running in nanoseconds, **Argon2id** and **scrypt** deliberately burn CPU cycles *and* RAM (e.g., 64 MB per hash) so verifying one login takes ~100 milliseconds (imperceptible to a human) while slowing an attacker's GPU rig down by a factor of a million!
-
-```diagram-flow
-User Password + Unique 16B Random Salt -> Argon2id / scrypt (Slow + Memory-Hard) -> Store "salt:derivedHash" in Postgres
-caption: Salting defeats rainbow tables and duplicate detection; memory-hardness defeats GPU brute force
-```
-
-### 3. Tamper-Proofing Messages & Webhooks with HMAC
-
-Suppose Stripe or GitHub sends an HTTP `POST /webhooks/stripe` to your Express server saying `"user_42 paid $99"`. The JSON body doesn't need to be *secret* (it's already over HTTPS), but you MUST prove:
-1. The webhook really came from Stripe (not a random hacker calling your public endpoint), and
-2. Nobody modified `$99` to `$9999`.
-
-**HMAC-SHA256** solves this: both your server and Stripe share a secret webhook signing key. Stripe computes `sig = HMAC(secret, rawBody)` and attaches it in a header. Your server recomputes `HMAC(secret, rawBody)` and compares them using **constant-time comparison** (`crypto.timingSafeEqual`).
-
-```diagram-sequence
-Stripe Server -> Express API: POST /webhooks (rawBody + Stripe-Signature HMAC)
-Express API -> Express API: Compute HMAC-SHA256(webhookSecret, rawBody)
-Express API -> Express API: timingSafeEqual(computed, headerSig)
-Express API -> Stripe Server: 200 OK (verified) or 401 Rejected (tampered)
-caption: HMAC-SHA256 webhook verification proves authenticity and integrity using a shared secret
-```
-
-| Tool | Speed | Uses Secret Key? | Primary Use Case |
-|---|---|---|---|
-| **SHA-256** | Blazing fast | No | File checksums, Git commits, Merkle trees, deduplication |
-| **Argon2id / scrypt / bcrypt** | Intentionally slow | No (uses unique **salt**) | User password storage |
-| **HMAC-SHA256** | Blazing fast | **Yes** | Webhook signatures (Stripe/GitHub), API request signing, HS256 JWTs |
-| **MD5 / SHA-1** | Fast | No | **Legacy / broken** — never use for security |
-
-## Interactive Sandbox Lab
+Turning it back isn't what the thief has in mind. Sit in their chair.
 
 ```sandbox
 type: crypto-hash-salt-hmac
-title: Live Lab — Password Salting (PBKDF2) & Webhook HMAC-SHA256
-prompt: Hash the exact same password for Alice and Bob to compare identical unsalted SHA-256 digests against unique salted PBKDF2 digests (and see the real millisecond slowdown), then sign and tamper an API webhook payload using live WebCrypto HMAC-SHA256.
 ```
 
-## Real-World Code Snippet
+**The thief needs: an afternoon.** They hash a list of popular passwords and look for matches. One graphics card stamps 22 billion guesses a second, and each guess is checked against *every guest at once*. In 2012 this happened to LinkedIn. Its hashes had no salt, and millions of them were cracked within days.
 
-Here are both production patterns in Node.js (`node:crypto`)—salted **scrypt** password hashing and **HMAC-SHA256** webhook verification using `timingSafeEqual`:
+## Night three: salted
 
-```ts
-import crypto from 'node:crypto';
-import { promisify } from 'node:util';
+Now you invent a few random letters for each guest, mix them in before hashing, and write them down next to the mark. That is a **salt**. It isn't secret. Its only purpose is to be different for everyone.
 
-const scryptAsync = promisify(crypto.scrypt);
+**The thief needs: an afternoon for each guest.** Equal passwords no longer look equal, and lists that were stamped in advance are worthless. But anyone the thief really cares about still falls the same day.
 
-// 1. PASSWORD HASHING: Unique 16B salt + memory-hard scrypt
-export async function hashPassword(password: string): Promise<string> {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const derivedKey = (await scryptAsync(password, salt, 64)) as Buffer;
-  return `${salt}:${derivedKey.toString('hex')}`;
-}
+## Night four: slow
 
-export async function verifyPassword(password: string, stored: string): Promise<boolean> {
-  const [salt, keyHex] = stored.split(':');
-  const expected = Buffer.from(keyHex, 'hex');
-  const actual = (await scryptAsync(password, salt, 64)) as Buffer;
-  // Constant-time compare prevents leaking matching prefix bytes via response latency
-  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
-}
+The last weapon is your own patience. Hash the password thousands of times over, or make it fill a lot of memory, so that one guess takes about a quarter of a second. **Argon2id**, **scrypt**, and **bcrypt** are built for exactly this.
 
-// 2. WEBHOOK AUTHENTICATION: HMAC-SHA256
-export function verifyWebhookSignature(rawBody: Buffer, secret: string, headerHex: string): boolean {
-  const computed = crypto.createHmac('sha256', secret).update(rawBody).digest();
-  const provided = Buffer.from(headerHex, 'hex');
-  return computed.length === provided.length && crypto.timingSafeEqual(computed, provided);
+**The thief needs: longer than they'll live, for a decent password.** A guest waits a quarter of a second and never notices. A thief waits that long for *each guess*.
+
+`password` still falls on the second try. There's no hash that helps with that.
+
+```bet
+You run a video site, and want to notice when somebody uploads a film you already have. Which hash fits?
+- Argon2id with a salt, because it's the best one | The same film would get a different mark every time, so you'd never find a match. It would also take ages.
+* SHA-256, because it's fast and always gives the same mark | Speed is a flaw when somebody guesses passwords. Everywhere else it's what you want.
+```
+
+## Another job for the same stamp
+
+One morning a message arrives: "Ada has paid. Let her in." It claims to come from the bank. Anyone could have sent it.
+
+So you and the bank share a secret. The bank hashes the message *together with that secret* and sends the mark along. You do the same and compare. Whoever doesn't know the secret can't make the mark, and any change to the message spoils it. That is an **HMAC**, and it's how payment services sign the messages they send to your server.
+
+```js
+const { createHmac, timingSafeEqual } =
+  require('node:crypto');
+
+function isFromTheBank(body, mark, secret) {
+  const good = createHmac('sha256', secret)
+    .update(body).digest();
+  const given = Buffer.from(mark, 'hex');
+  return given.length === good.length
+    && timingSafeEqual(given, good);
 }
 ```
 
-## Gotchas / Common Misconceptions
+Why not simply `===`? It stops at the first letter that's wrong, so a mark that starts well takes a tiny bit longer to refuse. With enough tries, a patient thief can measure that and find the mark letter by letter. `timingSafeEqual` always takes the same time.
 
-- **Using `===` instead of `crypto.timingSafeEqual`:** Standard string equality stops at the *first mismatched character*. Over thousands of requests, an attacker can measure nanosecond timing differences to guess an HMAC byte-by-byte (**timing side-channel attack**).
-- **Naive `SHA256(secret + message)` instead of HMAC:** Concatenating a secret prefix into raw SHA-256 is vulnerable to **length-extension attacks** (an attacker can append data to `message` and compute a valid hash without knowing `secret`!). Always use `crypto.createHmac(...)`.
-- **Reusing one global "pepper" instead of per-user salts:** A single app-wide salt still lets attackers spot when two users share the exact same password. Every password row needs its own random salt.
+```quiz
+title: Beat the clock
 
-## Active Recall Check
+# guess
+A guest's password is eight random lowercase letters, stored as a plain SHA-256 hash. One card makes 22 billion guesses a second. How long until it has tried them all?
+scale: 1 to 1000000000 log
+unit: seconds
+answer: 9.5
+within: 5
+= About nine and a half seconds. There are 209 billion such passwords, which sounds like a lot until you divide. At four guesses a second, a slow hash turns that into about 1,650 years.
 
-Your team is building a file-sharing app and needs two features:
-1. Checking whether a 500 MB uploaded video already exists on the server (deduplication).
-2. Storing user account passwords in PostgreSQL.
+# pick
+What does a salt take away from the thief?
+- The chance to guess at all | They can still guess for any single guest. The salt is right there in the table.
+* The chance to attack everyone at once | Every guest now needs their own round of guessing. With a million guests, that's a million times the work.
+- The salt itself, because it's kept secret | It's stored in the open. Being different is enough.
 
-Which hashing algorithm belongs in **(1)** and which belongs in **(2)**—and what breaks if you swap them?
+# pick
+back: 1
+You forgot your password, and the shop emails it to you. What have you just learned about the shop?
+- It uses a slow hash, so it took a while | A hash can't give a password back, fast or slow.
+* It can read every guest's password | So can whoever robs it. It keeps them as written or locked with a key. A shop that hashes can only offer you a new one.
+- Nothing, as long as the email was encrypted | The trouble started long before the email.
 
-## Model Answer
+# line
+This checks whether a message really comes from the bank. Which line helps a patient thief?
+| const mark = req.headers['x-mark'];
+| const good = createHmac('sha256', secret)
+|   .update(req.body).digest('hex');
+> if (mark === good) letIn(req.body);
+= `===` gives up at the first wrong letter, and how long that takes gives something away. Compare with `timingSafeEqual`. The rest is just as it should be.
 
-1. Deduplication: **SHA-256**. It is fast, and the same file always gives the same digest, so matching digests mean matching videos.
-2. Passwords: **Argon2id**, **scrypt**, or **bcrypt**, with a unique salt per user. They are slow on purpose, which makes guessing expensive.
-3. If you swap them, both features break. With SHA-256 on passwords, a GPU can try billions of guesses per second, and without salts, users with the same password share the same hash. With a salted password hasher on videos, each upload gets a different hash, so duplicates never match, and every check wastes CPU and memory.
+# pick
+Why isn't a plain hash of the message enough to show that it came from the bank?
+- A hash is too short to describe a payment | 32 bytes are plenty to tell two messages apart.
+- Hashes are only for passwords | They're for anything you want to compare.
+* Anyone can hash anything | A thief writes their own message and stamps it. The shared secret is what they can't add.
+```

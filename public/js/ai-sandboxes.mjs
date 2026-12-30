@@ -10,7 +10,7 @@ export function escapeHtml(text) {
     .replace(/"/g, '&quot;');
 }
 
-function getCompletedLabs() {
+export function getCompletedLabs() {
   try {
     const arr = JSON.parse(localStorage.getItem(LABS_STORAGE_KEY) || '[]');
     return new Set(Array.isArray(arr) ? arr : []);

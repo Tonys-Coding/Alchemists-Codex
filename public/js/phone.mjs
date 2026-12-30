@@ -2,17 +2,20 @@
  * The phone version of the site: which screen is showing, and what every button on it does.
  * Its screens are its own. What is saved, and how, is shared with the desktop version.
  */
-import { escapeHtml } from './ai-sandboxes.mjs?v=9';
+import { escapeHtml } from './ai-sandboxes.mjs?v=10';
 import { api } from './api.mjs?v=3';
-import { QUIZ_BANKS, saveLastVisited, scoreQuizAnswer } from './dashboard.mjs?v=13';
-import { showLab, tuckLabsAway } from './phone-lab.mjs?v=2';
-import { comparePart, fileScreen, finishPart, finishedSheet, lessonScreen, liftTitle, listSections, tidyHeadings } from './phone-lesson.mjs?v=2';
-import { ICONS, plainSubject, row } from './phone-parts.mjs?v=2';
+import { QUIZ_BANKS, saveLastVisited, scoreQuizAnswer } from './dashboard.mjs?v=14';
+import { showLab, tuckLabsAway } from './phone-lab.mjs?v=3';
+import { comparePart, fileScreen, finishPart, finishedSheet, lessonScreen, liftTitle, listSections, tidyHeadings } from './phone-lesson.mjs?v=3';
+import { lockCard, numberStops } from './locks.mjs?v=1';
+import { ICONS, plainSubject, row } from './phone-parts.mjs?v=3';
 import {
+  cardPath,
   cardsScreen,
   courseHref,
   courseScreen,
   coursesScreen,
+  fileHref,
   findCard,
   findIdea,
   historyScreen,
@@ -26,15 +29,16 @@ import {
   searchScreen,
   todayScreen,
   youScreen,
-} from './phone-screens.mjs?v=2';
-import { closeSheet, dropSheets, makeDraggable, openSheet } from './phone-sheet.mjs?v=1';
+} from './phone-screens.mjs?v=3';
+import { mountQuestions, mountReview } from './quiz.mjs?v=1';
+import { closeSheet, dropSheets, makeDraggable, openSheet } from './phone-sheet.mjs?v=2';
 import {
   bindTypeScaleControls,
   mountHighlights,
   restoreReadingPosition,
   saveReadingPosition,
   stepTypeScale,
-} from './reader.mjs?v=7';
+} from './reader.mjs?v=8';
 import { buildReviewQueue, dayKey } from './review.mjs?v=1';
 import { chooseScheme, getRenderedScheme, readStoredScheme } from './theme.mjs?v=2';
 
@@ -61,16 +65,18 @@ const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 /** Read an address. One part names a page, and more parts name something inside a course. */
 export function parseRoute(hash) {
-  const parts = hash.replace(/^#\/?/, '').split('/');
+  const [, page, labNumber] = hash.replace(/^#\/?/, '').match(/^(.*?)(?:\/lab\/(\d+))?$/);
+  const parts = page.split('/');
+  const lab = labNumber ? Number(labNumber) - 1 : null;
   try {
-    const [first, topic, view, value, extra, labNumber] = parts.map(decodeURIComponent);
+    const [first, topic, view, value] = parts.map(decodeURIComponent);
     if (!topic) {
       const bank = first.startsWith('quiz-') && QUIZ_BANKS[first.slice(5)];
       return bank ? { screen: 'quiz', bank } : { screen: PAGES[first] || 'today' };
     }
     const place = { category: first, topic };
-    if (view === 'lesson') return { screen: 'lesson', ...place, number: Number(value), lab: extra === 'lab' ? Number(labNumber) - 1 : null };
-    if (view === 'file') return { screen: 'file', ...place, filePath: decodeURIComponent(parts.slice(3).join('/')) };
+    if (view === 'lesson') return { screen: 'lesson', ...place, number: Number(value), lab };
+    if (view === 'file') return { screen: 'file', ...place, filePath: decodeURIComponent(parts.slice(3).join('/')), lab };
     return { screen: 'course', ...place };
   } catch {
     return { screen: 'today' }; // The address isn't valid text.
@@ -79,7 +85,7 @@ export function parseRoute(hash) {
 
 /**
  * `app` is what the two versions share: { main, state, playSfx, showToast, bindNoteAutosave, flushPendingRecall,
- * refreshWorkspace, saveLessonDone, saveRating, saveReview, wireLessonExtras, setSound, openIngest, openGenerate, openNewCourse, openSettings }.
+ * refreshWorkspace, saveLessonDone, saveRating, saveReview, quizFor, wireLessonExtras, setSound, openIngest, openGenerate, openNewCourse, openSettings }.
  */
 export function createPhoneUi(app) {
   const { main, state } = app;
@@ -125,7 +131,6 @@ export function createPhoneUi(app) {
 
   /* ---------- Screens ---------- */
 
-  const topicKey = ({ category, topic }) => `${category}/${topic}`;
 
   async function loadLesson({ category, topic, number }) {
     const detail = await api.getTopic(category, topic);
@@ -146,7 +151,7 @@ export function createPhoneUi(app) {
     const detail = await api.getTopic(category, topic);
     const { content } = await api.getTopicFile(category, topic, filePath);
     if (!content) throw new Error('That page isn’t in this course.');
-    return { title: detail.title, detail, html: fileScreen(detail, filePath, content, api.getAssetBaseUrl(category, topic)) };
+    return { title: detail.title, detail, filePath, html: fileScreen(detail, filePath, content, api.getAssetBaseUrl(category, topic)) };
   }
 
   const loaders = {
@@ -193,6 +198,26 @@ export function createPhoneUi(app) {
     if (route.screen === 'lesson') setUpLesson(screen);
     if (route.screen === 'file') setUpFile(screen);
     if (route.screen === 'search') showSearchResults();
+    const review = main.querySelector('[data-review-quiz]');
+    if (review) setUpReview(review);
+  }
+
+  /** The questions of a lesson that is back for review. */
+  function setUpReview(el) {
+    const card = findCard(state.workspace, el.closest('[data-card]').dataset.card);
+    const { topic, lesson } = card;
+    mountReview(el, {
+      path: cardPath(card),
+      lesson,
+      playSfx: app.playSfx,
+      rate: (rating, missed) => app.saveRating(topic.category, topic.slug, lesson, rating, missed),
+      leave: async () => {
+        // A reviewed card leaves today's reviews by itself. The full deck has to move on.
+        if (route.screen === 'cards') deck.index += 1;
+        await redraw('[data-act="show-answer"], .quiz h2, h1', 'is-fading-in');
+        window.scrollTo(0, 0);
+      },
+    });
   }
 
   function drawTabs() {
@@ -217,9 +242,9 @@ export function createPhoneUi(app) {
     const turn = ++latest;
     if (entry) scrollPositions.set(entry.phoneId, window.scrollY);
     const cameBack = noteStep();
-    const isSameLesson = drawn && target.screen === 'lesson' && route?.screen === 'lesson' && topicKey(route) === topicKey(target) && route.number === target.number;
+    const isSamePage = drawn && 'lab' in target && ['screen', 'category', 'topic', 'number', 'filePath'].every((part) => route?.[part] === target[part]);
     dropSheets();
-    if (isSameLesson) {
+    if (isSamePage) {
       route = target;
       showLab(main, target.lab);
       return;
@@ -257,10 +282,11 @@ export function createPhoneUi(app) {
       else if (!isPartRead || !restoreReadingPosition(route.category, route.topic, route.number)) window.scrollTo(0, 0);
     };
     place();
+    const placedAt = window.scrollY;
     const { signal } = leaveScreen;
-    // Text settles a moment later, once its fonts are ready.
+    // Text settles a moment later, once its fonts are ready. Someone who has started reading by then stays where they are.
     document.fonts.ready.then(() => {
-      if (!signal.aborted && route.screen === 'lesson') place();
+      if (!signal.aborted && route.screen === 'lesson' && Math.abs(window.scrollY - placedAt) < 2) place();
       if (!signal.aborted) watchReading();
     });
   }
@@ -272,7 +298,8 @@ export function createPhoneUi(app) {
     await app.refreshWorkspace();
     const screen = await load(route).catch(() => null);
     if (!screen || turn !== latest) return;
-    if (screen.signature === drawn.signature) {
+    // Saving a review changes what is due. The learner is still reading how it went.
+    if (screen.signature === drawn.signature || main.querySelector('.ph-recall .quiz.is-done')) {
       drawTabs();
       return;
     }
@@ -343,25 +370,37 @@ export function createPhoneUi(app) {
     const prose = document.getElementById('ph-prose');
     if (!prose) return;
     app.wireLessonExtras();
-    tuckLabsAway(prose, { category: detail.category, labHref: (index) => `${lessonHref(detail, lesson)}/lab/${index + 1}` });
+    tuckLabsAway(prose, {
+      category: detail.category,
+      labHref: (index) => `${lessonHref(detail, lesson)}/lab/${index + 1}`,
+      leave: () => goUp(lessonHref(detail, lesson)),
+    });
     tidyHeadings(prose);
+    if (detail.form) numberStops(prose);
     mountHighlights(prose, detail.category, detail.slug, lesson.number, { event: 'selectionchange', signal: leaveScreen.signal });
+    mountQuestions(prose, () => app.quizFor(detail, lesson, { onSaved: redrawLesson }));
+    document.getElementById('ph-finish').innerHTML = finishPart(detail, lesson);
+    showLab(main, route.lab);
+    if (lesson.quiz) return;
     keepAnswer({
       value: detail.notes?.lessons?.[lesson.number]?.answer || '',
       save: (answer) => api.saveNote(detail.category, detail.slug, { lessonNumber: lesson.number, answer }),
     });
     document.getElementById('ph-compare').innerHTML = comparePart(lesson, false);
-    document.getElementById('ph-finish').innerHTML = finishPart(detail, lesson);
-    showLab(main, route.lab);
   }
 
-  function setUpFile({ detail }) {
-    liftTitle(document.getElementById('ph-prose'));
+  function setUpFile({ detail, filePath }) {
+    const prose = document.getElementById('ph-prose');
+    const href = fileHref(detail, filePath);
+    liftTitle(prose);
     app.wireLessonExtras();
+    tuckLabsAway(prose, { category: detail.category, labHref: (index) => `${href}/lab/${index + 1}`, leave: () => goUp(href) });
+    mountQuestions(prose, () => app.quizFor(detail, { number: filePath }));
     keepAnswer({
       value: detail.notes?.selfTest || '',
       save: (selfTestNote) => api.saveNote(detail.category, detail.slug, { selfTestNote }),
     });
+    showLab(main, route.lab);
   }
 
   function openContents() {
@@ -449,6 +488,8 @@ export function createPhoneUi(app) {
     await app.refreshWorkspace();
     drawn = await load(route);
     document.getElementById('ph-finish').innerHTML = finishPart(drawn.detail, drawn.lesson);
+    const lock = document.getElementById('lock-card');
+    if (lock) lock.outerHTML = lockCard(drawn.detail, drawn.lesson);
     drawTabs();
   }
 
@@ -517,7 +558,7 @@ export function createPhoneUi(app) {
     'skip-card': async () => {
       deck.index += 1;
       shownCard = null;
-      await redraw('[data-act="show-answer"]', 'is-fading-in');
+      await redraw('[data-act="show-answer"], .quiz h2', 'is-fading-in');
       window.scrollTo(0, 0);
     },
     'pick-option': async (el) => {

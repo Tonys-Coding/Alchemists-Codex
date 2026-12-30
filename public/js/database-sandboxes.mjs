@@ -2,9 +2,9 @@
  * Lab screens for the "How Databases Work" course.
  * The simulations live in database-engine.mjs. This file only draws them.
  */
-import { escapeHtml } from './ai-sandboxes.mjs?v=9';
+import { escapeHtml } from './ai-sandboxes.mjs?v=10';
 import { pxIcon } from './pixel-icons.mjs';
-import { button, buttons, choice, count, panel, plural, startLab, stepList, table, toggle } from './lab-kit.mjs?v=1';
+import { button, buttons, choice, count, panel, plural, startLab, stepList, table, toggle } from './lab-kit.mjs?v=2';
 import {
   BPlusTree,
   CheckoutMachine,

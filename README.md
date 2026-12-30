@@ -23,7 +23,7 @@ Never display local filesystem folder paths or internal filenames (such as `topi
 
 Opening the app lands in the **Guild Hall Dashboard**, which brings together:
 - **Continue Where You Left Off**: Resumes your last-opened or next unsealed scroll alongside your Guild Rank (`Apprentice` → `Grand Alchemist`), XP tally, and study streak.
-- **Due Today**: Scrolls that are ready for review. Answer from memory, reveal the model answer, and rate yourself: *Missed it* brings the scroll back tomorrow, *Shaky* repeats the current gap, and *Got it* moves it along 1 → 3 → 7 → 21 → 60 days. Sealing a scroll books its first review for the next day, and missing a quiz question about a studied scroll brings it back tomorrow.
+- **Due Today**: Scrolls that are ready for review. A scroll that ends in a quiz brings back the questions you missed, or three others, and your score decides when it returns. For the rest, answer from memory, reveal the model answer, and rate yourself: *Missed it* brings the scroll back tomorrow, *Shaky* repeats the current gap, and *Got it* moves it along 1 → 3 → 7 → 21 → 60 days. Sealing a scroll books its first review for the next day, and missing a quiz question about a studied scroll brings it back tomorrow.
 - **Study Telemetry & Mastery Analytics**: Custom SVG radial mastery ring, difficulty tier breakdown (`Foundational` / `Intermediate` / `Advanced`), and an interactive 14-day study cadence heatmap.
 - **Major Topics (Realms) & Courses**: Filter active courses synced from `topics/` or spin up curated starter blueprints across Security, System Design, Databases, Concurrency & OS, Algorithms, and Frontend Architecture.
 - **Interactive Quiz & Spaced Recall Arena**: Playable multiple-choice Knowledge Blitz with instant explanations + a deck of every scroll's recall question, model answer, and your own note. Ratings here count toward the same review schedule.
@@ -93,8 +93,24 @@ topics/
 
 ## Visual Policy (Hybrid Tier 2 + Tier 1 — $0 Forever)
 
-- **Tier 2 First (Wikimedia Commons):** Prefer peer-reviewed, Public-Domain / CC Wikimedia Commons diagrams stored locally in `topics/<category>/<topic>/assets/wikimedia/`, always paired with a concise **"How to read this diagram"** explanation right beneath the image.
+- **The labs do the showing where they can.** In a course with rooms, a diagram is only there if it says something the lab doesn't.
+- **Tier 2 First (Wikimedia Commons):** Prefer peer-reviewed, Public-Domain / CC Wikimedia Commons diagrams stored locally in `topics/<category>/<topic>/assets/wikimedia/`. A caption says what to notice, and only where the picture needs one. No course repeats a fixed "How to read this" under every image.
 - **Tier 1 Fallback & Flows:** Use inline declarative blocks (`diagram-flow`, `diagram-sequence`, `diagram-compare`) or custom local `.svg` diagrams in `assets/` for simpler mental models, protocol handshakes, or whenever a strong Tier 2 visual isn't available.
+
+## A Form for Every Course
+
+No two courses should feel alike, and no two lessons in a row should be built the same way. A course can have a form of its own, in `form` in its `meta.json`, but it always keeps its plain name, such as Encryption or Modern AI. In Encryption, every lesson is about one lock, the course page is the wall they hang on, and finishing a lesson shows how its lock fell. `public/js/locks.mjs` draws it.
+
+Lessons are written with a few set pieces, each a fenced block:
+
+| Block | What it becomes |
+|---|---|
+| `quiz` | Sage's Scroll: 3 to 5 questions that end the lesson. The format is described at the top of `public/js/quiz-text.mjs`. |
+| `bet` | One question in the middle of the text, answered before the explanation. |
+| `timeline` | Moments in order, one per line: `when \| title \| text`. |
+| `letter` | A message to judge, with `from:`, `to:`, `ask:`, and a `verdict:` to open. |
+
+`tests/scrolls.test.mjs` holds courses with a form to the rules: whole quizzes, a reason for every wrong answer, right answers that aren't given away by their length, no heading used twice, and no two neighbors with the same outline.
 
 ## Reusable In-Scroll Interactive Sandboxes
 
@@ -110,11 +126,19 @@ prompt: Encrypt a real payload with WebCrypto AES-256-GCM, then flip 1 ciphertex
 
 Every written course ships with a lab in every scroll:
 
-- **Encryption (10 labs):** live WebCrypto and math, `crypto-three-pillars` through `crypto-envelope-kms`, in `public/js/sandboxes.mjs`.
+- **Encryption (11 labs):** each in a room of its own, `crypto-three-pillars` through `crypto-envelope-kms`, plus `crypto-ten-thieves` on the closing page. See [Labs With a Room](#labs-with-a-room).
 - **Modern AI (15 labs):** small teaching models, in `public/js/ai-sandboxes.mjs`.
 - **How Databases Work (13 labs):** `db-file-vs-database` through `db-choose`. The simulations are in `public/js/database-engine.mjs`, with no page code, so the tests can check each one against what its lesson teaches. The screens are in `public/js/database-sandboxes.mjs`.
 - **Shipping Code Safely (12 labs):** `ship-bug-path` through `ship-safety-net`, split the same way: `public/js/shipping-engine.mjs` and `public/js/shipping-sandboxes.mjs`.
 
 The databases and shipping labs share their controls, tables, and goal list from `public/js/lab-kit.mjs`.
+
+### Labs With a Room
+
+In a lesson, such a lab is a door. Going through it fills the screen with a picture to work on by hand, and leaving puts the reader back at the door, on the same line.
+
+- `public/js/lab-room.mjs` hangs the door and runs the room: one task at a time, a line that says what the picture shows, and the way out. `lab-scene.mjs` holds what the pictures are drawn and dragged with, and `public/styles/rooms.css` styles all of it.
+- Each lab is one file, `public/js/lab-*.mjs`, listed in `encryption-labs.mjs`. The ciphers behind them are in `cipher-core.mjs`, with no page code, so the tests can check them against Node's own.
+- `tests/rooms.test.mjs` goes through every door on a phone and does every task by touch.
 
 Finishing a lab awards `+15 XP` and updates the Guild Hall Dashboard's `Labs Verified` counter and 14-day heatmap.

@@ -5,5 +5,83 @@
   "familiarity": "new",
   "scopeNote": "10-lesson beginner-to-production curriculum (🟢 New): spans core vocabulary, symmetric & asymmetric encryption, hashing/HMAC, TLS 1.3, E2EE, and production key management.",
   "createdAt": "2026-12-12T22:10:00.000Z",
-  "updatedAt": "2026-12-12T22:10:00.000Z"
+  "updatedAt": "2026-12-12T22:10:00.000Z",
+  "form": {
+    "kind": "locks",
+    "intro": "Each of these locks was the best there was, until somebody got past it. Finish a lesson to see how its lock fell, and why the next one had to be built.",
+    "locks": [
+      {
+        "name": "The Painted Box",
+        "art": "box",
+        "held": "Its tag is pure nonsense. Does that mean it’s locked?",
+        "fell": "It never needed a key."
+      },
+      {
+        "name": "The Brass Wheel",
+        "art": "wheel",
+        "held": "It guarded Caesar’s letters. You get a pencil.",
+        "fell": "Somebody counted the letters."
+      },
+      {
+        "name": "The Iron Grid",
+        "art": "grid",
+        "held": "Thieves have had the drawings since 2001.",
+        "fell": "It didn’t. Thieves learned to go around it."
+      },
+      {
+        "name": "The Mosaic",
+        "art": "mosaic",
+        "held": "The iron lock again, one tile at a time.",
+        "fell": "The picture showed through."
+      },
+      {
+        "name": "The One-way Stamp",
+        "art": "stamp",
+        "held": "What goes in never comes out.",
+        "fell": "Thieves guessed what went in, 22 billion times a second."
+      },
+      {
+        "name": "The Paint Pots",
+        "art": "paint",
+        "held": "Two strangers share a secret in front of everyone.",
+        "fell": "Somebody stood in the middle and mixed with both."
+      },
+      {
+        "name": "The Wax Seal",
+        "art": "wax",
+        "held": "Change one comma and it cracks.",
+        "fell": "People trusted a seal without asking whose it was."
+      },
+      {
+        "name": "The Front Door",
+        "art": "door",
+        "held": "It’s on every website you visit.",
+        "fell": "The house behind it reads everything."
+      },
+      {
+        "name": "The Ratchet",
+        "art": "ratchet",
+        "held": "Its key is gone a second after it’s used.",
+        "fell": "Somebody picked up the unlocked phone."
+      },
+      {
+        "name": "The Vault",
+        "art": "vault",
+        "held": "Millions of records, and you’re the keeper.",
+        "fell": "A key was left lying around."
+      }
+    ],
+    "ending": {
+      "file": "capstone/ten-thieves.md",
+      "name": "The last night",
+      "line": "Ten thieves are coming, one for every lock. Open the locks first, or take your chances now.",
+      "ready": "All ten locks are open. Ten thieves come tonight, one for each of them."
+    },
+    "pages": {
+      "capstone/ten-thieves.md": "The last night",
+      "capstone/cheatsheet.md": "The thief’s pocket guide",
+      "capstone/self-test.md": "The ten-lock exam",
+      "references/crypto-decision-matrix.md": "Which lock, by its proper name"
+    }
+  }
 }

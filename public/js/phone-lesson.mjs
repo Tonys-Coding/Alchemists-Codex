@@ -1,8 +1,9 @@
 /** The phone screens for reading: a lesson, and a course's cheat sheet, self-test, and guides. */
-import { escapeHtml } from './ai-sandboxes.mjs?v=9';
-import { renderMarkdown } from './markdown.mjs?v=11';
-import { DONE_SEAL, ICONS, WAX_SEAL, titleHtml } from './phone-parts.mjs?v=2';
-import { courseHref, fileHref, lessonHref, modelAnswer, ratingButtons, topBar } from './phone-screens.mjs?v=2';
+import { escapeHtml } from './ai-sandboxes.mjs?v=10';
+import { lockArt, lockCard, lockOf } from './locks.mjs?v=1';
+import { renderMarkdown } from './markdown.mjs?v=12';
+import { DONE_SEAL, ICONS, WAX_SEAL, titleHtml } from './phone-parts.mjs?v=3';
+import { courseHref, fileHref, lessonHref, modelAnswer, ratingButtons, topBar } from './phone-screens.mjs?v=3';
 import { dayKey, describeDay, reviewDay } from './review.mjs?v=1';
 
 /** Shorter names for the sections every lesson has. */
@@ -37,17 +38,21 @@ export function lessonScreen(detail, lesson, markdown, assetBaseUrl) {
         <button type="button" class="ph-button" data-act="write-lesson">Write it with AI</button>
       </article>`;
   }
-  return `
-    ${bar}
-    <article class="ph-lesson">
-      ${title}
-      <div class="prose" id="ph-prose">${renderMarkdown(markdown, { skipFirstHeading: true, stripActiveRecall: true, keepListNumbers: true, assetBaseUrl })}</div>
+  // A lesson with a quiz ends in it. The rest still end with one question to answer in your own words.
+  const check = `
       <section class="ph-check" id="ph-check">
         <h2 class="ph-section-title">Check yourself</h2>
         <div class="prose">${renderMarkdown(lesson.activeRecallPrompt || 'Explain the main idea of this lesson, and one mistake to avoid, in your own words.')}</div>
         ${answerBox('Your answer')}
         <div class="ph-stack" id="ph-compare"></div>
-      </section>
+      </section>`;
+  return `
+    ${bar}
+    <article class="ph-lesson">
+      ${lockCard(detail, lesson)}
+      ${title}
+      <div class="prose" id="ph-prose">${renderMarkdown(markdown, { skipFirstHeading: true, stripActiveRecall: true, keepListNumbers: true, assetBaseUrl })}</div>
+      ${lesson.quiz ? '' : check}
       <section class="ph-finish" id="ph-finish"></section>
     </article>`;
 }
@@ -61,6 +66,8 @@ export function comparePart(lesson, isShown) {
 const followUp = (detail, lesson) => {
   const next = detail.lessons.find((item) => item.number === lesson.number + 1);
   if (next) return { href: lessonHref(detail, next), text: `Next: ${next.title}` };
+  const ending = detail.form?.ending;
+  if (ending) return { href: fileHref(detail, ending.file), text: `Next: ${ending.name}` };
   const [cheatSheet] = detail.capstone;
   return cheatSheet ? { href: fileHref(detail, cheatSheet.filePath), text: 'Next: the cheat sheet' } : null;
 };
@@ -81,13 +88,14 @@ export function finishPart(detail, lesson) {
 
 export function finishedSheet(detail, lesson, review) {
   const isLast = detail.lessons.every((item) => item.completed);
-  const title = isLast ? `${detail.title}, finished` : `${lesson.title}, sealed`;
-  const text = `${isLast ? `That was the last of ${detail.lessons.length} lessons. ` : ''}${review ? `You’ll review it ${describeDay(review.due, dayKey())}.` : 'It’s in today’s reviews.'}`;
+  const lock = lockOf(detail, lesson);
+  const title = lock ? `${lock.name} is open` : isLast ? `${detail.title}, finished` : `${lesson.title}, sealed`;
+  const text = `${lock ? `${lock.fell} ` : ''}${isLast ? `That was the last of ${detail.lessons.length} lessons. ` : ''}${review ? `You’ll review it ${describeDay(review.due, dayKey())}.` : 'It’s in today’s reviews.'}`;
   return {
     title,
     html: `
       <div class="ph-sealed">
-        ${WAX_SEAL}
+        ${lock ? `<span class="lock-falls">${lockArt(lock.art, true)}</span>` : WAX_SEAL}
         <h2 class="ph-notice-title">${titleHtml(title)}</h2>
         <p class="ph-muted">${escapeHtml(text)}</p>
       </div>
@@ -98,8 +106,10 @@ export function finishedSheet(detail, lesson, review) {
   };
 }
 
+const hasQuiz = (markdown) => /^```quiz\b/m.test(markdown);
+
 export function fileScreen(detail, filePath, content, assetBaseUrl) {
-  const isSelfTest = filePath === 'capstone/self-test.md';
+  const isSelfTest = filePath === 'capstone/self-test.md' && !hasQuiz(content);
   return `
     ${readingBar(courseHref(detail), detail.title)}
     <article class="ph-lesson">
@@ -135,8 +145,10 @@ export function tidyHeadings(prose) {
 
 /** The lesson's parts, in order, for the contents sheet. */
 export function listSections(root) {
-  return [...root.querySelectorAll('#ph-prose > h2[id], #ph-prose > .ph-lab-card, #ph-check')].map((section, i) => {
+  return [...root.querySelectorAll('#ph-prose > h2[id], #ph-prose > .ph-lab-card, #ph-prose > .door-wall, #ph-prose > .quiz, #ph-check')].map((section, i) => {
     if (!section.id) section.id = `ph-part-${i}`;
+    if (section.matches('.door-wall')) return { id: section.id, title: `Lab: ${section.querySelector('.door-title').textContent}` };
+    if (section.matches('.quiz')) return { id: section.id, title: 'Sage’s scroll: the quiz' };
     if (section.matches('.ph-lab-card')) return { id: section.id, title: `Lab: ${section.querySelector('h3').textContent}` };
     return { id: section.id, title: (section.querySelector('h2') || section).textContent.trim() };
   });

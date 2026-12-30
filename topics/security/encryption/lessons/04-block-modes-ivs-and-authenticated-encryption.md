@@ -1,119 +1,103 @@
 # 📍 Lesson 4 of 10 — Block Modes, IVs & Authenticated Encryption
 
-**Quick Recall (from Lessons 1–2):**
-1. *Why is Base64 not encryption?* → It uses no secret key; anyone can reverse it immediately.
-2. *What does Kerckhoffs's Principle say?* → A cryptosystem must stay secure even if the algorithm is public; only the key must stay secret.
+In 2013, somebody walked out of Adobe with about 150 million passwords. They had been encrypted, with a real cipher and a key that never leaked. People were reading passwords out of the file within days.
 
-**Recap:** Last lesson we learned how AES scrambles a single 16-byte block using confusion and diffusion. Today we solve a huge practical question: **how do you safely encrypt a message longer than 16 bytes—and prove nobody tampered with it?**
+Nobody broke the lock. The lock was used badly. This lesson is about the three ways to do that.
 
-## Definition & Framing
+## Ruin it by locking every tile the same way
 
-A **block cipher mode of operation** is the rulebook for chaining a fixed 16-byte block cipher (like AES) across arbitrarily long messages. An **Initialization Vector (IV)**—or **nonce** ("number used once")—is a random or unique public value mixed into encryption so that encrypting the *exact same plaintext twice* with the same key produces *two completely different ciphertexts*. **Authenticated Encryption with Associated Data (AEAD)**—specifically **AES-256-GCM**—combines encryption (confidentiality) and tamper-detection (integrity) in one atomic step.
+A cipher like AES locks 16 bytes at a time. The obvious way to lock something longer is to cut it into tiles and lock them one by one. That is called **ECB**, and it's what Adobe did, with an older cipher.
 
-## Deep Explanation
-
-### 1. The Disaster of ECB Mode (Electronic Codebook)
-
-The naive way to encrypt a 1 MB file with AES is to chop it into 16-byte slices and encrypt each slice independently with the same key. That is **ECB mode**.
-
-Why is ECB famous for breaking security? Because **identical 16-byte plaintext blocks produce identical 16-byte ciphertext blocks**! If you encrypt a bitmap image of the Linux penguin (Tux) in ECB mode, every white background block turns into the same ciphertext block—so you can literally *still see the outline of the penguin* in the encrypted image! Even in databases, encrypting `"YES"` and `"NO"` in ECB lets an attacker immediately see which rows have the same value.
-
-![The famous Linux Tux Penguin encrypted in AES-ECB mode — identical blocks preserve the full penguin outline (Wikimedia Commons, Attribution)](assets/wikimedia/Tux_ecb.jpg)
-
-![The exact same Tux Penguin encrypted with a secure mode using a random IV — indistinguishable from random noise (Wikimedia Commons, Attribution)](assets/wikimedia/Tux_secure.jpg)
-
-> **How to read these two images:** Both pictures contain the exact same source image encrypted with the exact same AES key! In the **ECB image (top)**, every identical white or black 16-byte tile encrypts to the exact same ciphertext bytes, leaking the entire penguin silhouette. In the **secure mode image (bottom)**, mixing a fresh random **IV/nonce** into every block destroys all visual correlation—turning the output into uniform static.
-
-### 2. Adding Randomness: CBC & CTR Modes with IVs
-
-To destroy repeated patterns, we introduce a fresh random **IV / Nonce** for every single message:
-- **CBC (Cipher Block Chaining):** XORs each plaintext block with the *previous ciphertext block* before encrypting (and XORs the first block with a random 16-byte **IV**). Now two identical `"YES"` records produce completely unrelated ciphertexts!
-- **CTR (Counter Mode):** Turns AES into a stream cipher by encrypting `Nonce + Counter (0, 1, 2, ...)` to generate a keystream, then XORing it with the plaintext. Fast and parallelizable!
-
-**Important:** The IV/nonce is **not secret**—you safely store or send it right alongside the ciphertext (e.g., `iv + ciphertext`). Its job is uniqueness, not secrecy.
-
-### 3. The Missing Piece: Tampering & AEAD (AES-256-GCM)
-
-Plain CBC and CTR only guarantee **secrecy**, *not* **integrity**. In CTR mode, if an attacker knows byte 10 of your plaintext is `"1"` (as in `"$100"`), they can flip bits in byte 10 of the ciphertext to turn it into `"$900"` without knowing your key! And CBC is vulnerable to subtle **padding oracle attacks** if error messages leak decryption failures.
-
-**AES-256-GCM (Galois/Counter Mode)** solves both problems at once:
-1. Encrypts the data rapidly using CTR mode (confidentiality).
-2. Computes a 16-byte **Authentication Tag** over both the ciphertext and optional **Associated Data (AAD)**—metadata like a `userId` or `rowId` that stays readable for routing/queries but *cannot be modified* without invalidating decryption.
-3. If even **one single bit** of the IV, ciphertext, AAD, or auth tag is altered, decryption **throws an error and refuses to return plaintext**.
-
-```diagram-flow
-Plaintext + Secret Key + Unique 12B Nonce + AAD -> AES-256-GCM -> [Nonce | Ciphertext | 16B Auth Tag] -> Verify Tag & Decrypt
-caption: Store the public 12-byte nonce and 16-byte auth tag right next to the ciphertext in your database
-```
-
-| Mode | Hides Patterns? | Detects Tampering? | Parallelizable? | Verdict |
-|---|---|---|---|---|
-| **AES-ECB** | No (leaks identical blocks) | No | Yes | **Never use** |
-| **AES-CBC** | Yes (with random IV) | No (needs separate HMAC) | Decrypt only | Legacy / error-prone |
-| **AES-CTR** | Yes (with unique nonce) | No (bit-flipping trivial!) | Yes | Only with a MAC |
-| **AES-256-GCM (AEAD)** | Yes (with unique 12B nonce) | **Yes (built-in 16B Auth Tag)** | Yes | **Modern production default** |
-
-## Interactive Sandbox Lab
+Before I tell you what goes wrong, draw something.
 
 ```sandbox
 type: crypto-ecb-vs-gcm
-title: Live Lab — AES-256-GCM Tamper Detection & Visual ECB Grid
-prompt: Encrypt a real payload with AES-256-GCM and Associated Data (AAD), then flip 1 ciphertext bit or tamper the AAD header to watch WebCrypto reject the forged packet. Switch to Tab B to paint your own pixel grid and compare ECB vs. GCM leakage live.
 ```
 
-## Real-World Code Snippet
+Equal tiles come out equal. You could see your drawing because every blank tile turned into the same locked tile.
 
-Here is a production-grade TypeScript helper for encrypting and decrypting sensitive database columns (like OAuth refresh tokens in PostgreSQL) using **AES-256-GCM** with **AAD** binding the ciphertext to a specific `userId`:
+At Adobe, equal *passwords* came out equal. The most common locked password in the file belonged to nearly two million people. Many of those people had also written themselves a hint, and the hints weren't locked at all. Read a few hundred hints for one locked password, and you know the password for everyone who shares it.
 
-```ts
-import crypto from 'node:crypto';
+## Ruin it by using a number twice
 
-const ALGO = 'aes-256-gcm';
-const NONCE_BYTES = 12; // 96-bit nonce recommended by NIST for GCM
-const TAG_BYTES = 16;   // 128-bit authentication tag
+The cure is to mix a number into each message, so that nothing ever comes out the same way twice. That number is called a **nonce**, or an IV.
 
-export function encryptField(plaintext: string, key: Buffer, userId: string): string {
-  const nonce = crypto.randomBytes(NONCE_BYTES);
-  const cipher = crypto.createCipheriv(ALGO, key, nonce);
+It isn't a secret. You store it right next to the locked data, because you'll need it to open the thing again. It has one job, and that is to be different every time.
 
-  // Bind ciphertext to userId so an attacker can't copy-paste it into another user's row!
-  cipher.setAAD(Buffer.from(userId, 'utf8'));
+You saw what happens when it isn't: two pictures under one number, laid over each other, and both drawings appear. That's the pad used twice, from lesson 2. In 2017 it turned out that the locks on nearly every Wi-Fi network could be tricked into repeating a number, and every phone and router needed an update.
 
-  const ciphertext = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
-  const authTag = cipher.getAuthTag();
+## Ruin it by not looking at the seal
 
-  // Pack [nonce (12B) | authTag (16B) | ciphertext] into one storable base64 string
-  return Buffer.concat([nonce, authTag, ciphertext]).toString('base64');
-}
+When you scratched the locked picture, you couldn't read a thing. You could still change what its owner would see.
 
-export function decryptField(packedBase64: string, key: Buffer, userId: string): string {
-  const raw = Buffer.from(packedBase64, 'base64');
-  const nonce = raw.subarray(0, NONCE_BYTES);
-  const authTag = raw.subarray(NONCE_BYTES, NONCE_BYTES + TAG_BYTES);
-  const ciphertext = raw.subarray(NONCE_BYTES + TAG_BYTES);
+```bet
+A bank stores a transfer as `pay $100`, locked with a cipher that has no seal. A thief can't read it, but knows what it says. What can they do?
+- Nothing without the key | Hiding and protecting are two different jobs. This lock only hides.
+* Change the 1 into a 9 | In this kind of lock, flipping a bit of the locked text flips the same bit of the message. The bank opens it and pays $900.
+- Destroy it, but not choose what it becomes | That is true for some locks. Here every bit sits in its old place, so the thief can aim.
+```
 
-  const decipher = crypto.createDecipheriv(ALGO, key, nonce);
-  decipher.setAAD(Buffer.from(userId, 'utf8'));
-  decipher.setAuthTag(authTag);
+So the lock needs a seal that depends on every single byte. If anything has changed, it refuses to open. It's called an **authentication tag**.
 
-  // Throws immediately if key, nonce, AAD, tag, or any ciphertext byte was tampered with
-  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+## The version to use
+
+**AES-GCM** does all of this at once: a fresh number for each message, and a tag of 16 bytes on the result. This is how it looks in Node.
+
+```js
+const { createCipheriv, randomBytes } =
+  require('node:crypto');
+
+function lock(text, key, owner) {
+  // New every time, and not a secret
+  const nonce = randomBytes(12);
+  const cipher = createCipheriv(
+    'aes-256-gcm', key, nonce);
+  // Stays readable, but is part of the seal
+  cipher.setAAD(Buffer.from(owner));
+  const locked = Buffer.concat([
+    cipher.update(text), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return Buffer.concat([nonce, tag, locked]);
 }
 ```
 
-## Gotchas / Common Misconceptions
+The line with `setAAD` is easy to skip, and it stops a clever theft. Without it, a thief who can write to your database copies Ada's locked token into their own row. It opens perfectly, because it *is* a good token. With the owner's name in the seal, a token that was locked for Ada only opens for Ada.
 
-- **Catastrophic Nonce Reuse in GCM:** Reusing the *same* `(key, nonce)` pair even **once** in AES-GCM completely destroys confidentiality (like the two-time pad from Lesson 2) AND lets an attacker forge authentication tags! Always generate a fresh 12-byte random nonce per encryption (and rotate keys well before `2^32` messages under one key).
-- **Thinking the IV/Nonce must be kept secret:** You do *not* need to hide the nonce—storing it prepended to the ciphertext is standard and safe, as long as it is unique per encryption.
-- **Forgetting AAD ("confused deputy" / row-swapping):** Without `setAAD(userId)`, an attacker with DB write access could copy Alice's encrypted token blob into Bob's row and trick the app into decrypting Alice's token for Bob.
+```quiz
+title: Would you sign off on this lock?
 
-## Active Recall Check
+# line
+A teammate made the locking faster. Which line has to go back?
+| function lock(text, key) {
+>   const nonce = Buffer.alloc(12);
+|   const c = createCipheriv('aes-256-gcm', key, nonce);
+|   const out = [c.update(text), c.final()];
+|   return Buffer.concat([nonce, ...out, c.getAuthTag()]);
+| }
+= `Buffer.alloc(12)` is twelve zeros, every single time. All messages now share one number, so they can be laid over each other. With GCM, a repeated number even lets a thief forge the seal.
 
-Suppose you are storing encrypted credit-card tokens in PostgreSQL using `encryptField` above:
-1. Why is it safe to store the `nonce` in plaintext right next to the `ciphertext` in the same database column?
-2. What breaks if a developer "optimizes" `encryptField` by hardcoding `const nonce = Buffer.alloc(12, 0)` instead of calling `crypto.randomBytes(12)`?
+# pick
+You look at an encrypted column in a database. The rows for Finn and Hana hold exactly the same bytes. What do you know?
+- Two people picked the same key | The key belongs to the database, not to its guests.
+* Both have the same text there | Either it was locked tile by tile, or the number was repeated. A sound lock never gives the same result twice.
+- Nothing, since the column is encrypted | You know that they match. Learn one, and you have the other for free.
 
-## Model Answer
+# pick
+A reviewer is alarmed: the number is stored in the open, right beside the locked data. What do you say?
+* "It has to be new each time, not hidden." | Anyone may see it. Without the key it's just twelve random bytes.
+- "You're right, I'll encrypt it as well." | With which number? You'd need another one, and so on forever.
+- "You're right, I'll leave it out altogether." | Then nobody can open the data again, and that includes you.
 
-1. A nonce has to be **unique**, not secret. Knowing it doesn't help an attacker who lacks the key, and `decryptField` needs the same nonce to decrypt, so storing it beside the ciphertext is normal.
-2. Every record would then use the same key and nonce, so every record gets the same **keystream**. XOR two ciphertexts and the keystream cancels out, which exposes how the two plaintexts relate. That is the two-time pad from Lesson 2. In GCM, nonce reuse also lets an attacker **forge authentication tags**, so you lose tamper detection as well as secrecy.
+# pick
+A thief can write to your table but has no key. They copy Ada's locked token into their own row, and your app opens it for them. What would have stopped this?
+- A longer key | The key was never in danger.
+- A new number for each token that gets locked | Each one had its own. The copied token brought its number along.
+* Putting the owner's name into the seal | Then a token locked for Ada fails when the thief's row asks for it.
+
+# pick
+back: 2
+Repeating a number ruins AES-GCM. It ruined another lock too, one that had been proven perfect. Which?
+- The letter wheel | That one never needed any help.
+* The one-time pad | Same mistake, same result. Whatever covered both messages cancels out.
+- The keyword cipher | It fell because its key was repeating by design, which is a close relative.
+```

@@ -55,13 +55,16 @@ export async function launchChrome() {
       const reply = waiting.get(message.id);
       if (!reply) return;
       waiting.delete(message.id);
+      clearTimeout(reply.limit);
       if (message.error) reply.reject(new Error(message.error.message));
       else reply.resolve(message.result);
     };
     const send = (method, params = {}, sessionId) =>
       new Promise((resolve, reject) => {
         nextId += 1;
-        waiting.set(nextId, { resolve, reject });
+        // A page that stopped answering should fail its test, not hold up all the others.
+        const limit = setTimeout(() => reject(new Error(`Chrome did not answer ${method} within 30 seconds.`)), 30_000);
+        waiting.set(nextId, { resolve, reject, limit });
         socket.send(JSON.stringify({ id: nextId, method, params, sessionId }));
       });
 
@@ -94,6 +97,18 @@ export async function launchChrome() {
       };
       const navigate = (address) => send('Page.navigate', { url: address }, sessionId);
 
+      /** Put a finger down at the first point, move it through the others, and lift it. `hold` keeps it down for a while first. */
+      const drag = async (points, { hold = 0 } = {}) => {
+        const touch = (type, touchPoints) => send('Input.dispatchTouchEvent', { type, touchPoints }, sessionId);
+        await touch('touchStart', [points[0]]);
+        if (hold) await delay(hold);
+        for (const point of points.slice(1)) {
+          await touch('touchMove', [point]);
+          await delay(8);
+        }
+        await touch('touchEnd', []);
+      };
+
       /** Touch the middle of an element. Fails when something else covers it, as a finger would. */
       const tap = async (selector, text = '') => {
         const point = await evaluate(
@@ -114,8 +129,7 @@ export async function launchChrome() {
           text
         );
         if (point.problem) throw new Error(point.problem);
-        await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] }, sessionId);
-        await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }, sessionId);
+        await drag([point]);
       };
 
       if (phone) {
@@ -125,7 +139,7 @@ export async function launchChrome() {
         await navigate(url);
       }
       const close = () => send('Target.disposeBrowserContext', { browserContextId });
-      return { evaluate, waitFor, navigate, close, tap, setSize };
+      return { evaluate, waitFor, navigate, close, tap, drag, setSize };
     };
 
     return {

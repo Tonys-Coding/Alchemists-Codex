@@ -1,116 +1,90 @@
 # 📍 Lesson 6 of 10 — Asymmetric (Public-Key) Encryption
 
-**Recap:** Last lesson we covered one-way cryptographic hashes, salted password hashing (`scrypt`/`Argon2id`), and keyed tamper-detection (`HMAC`). Now we return to encryption to solve the biggest riddle left open in Lesson 3: **how can two strangers on the internet share a secret if they have never met?**
+You're in a strange town, and you need to tell a merchant something private. You've never met. Eve sits between you and hears every word that either of you says.
 
-## Definition & Framing
+AES would do it, if you had a key in common. But how do you agree on a key, out loud, in front of Eve?
 
-**Asymmetric encryption** (also called **public-key cryptography**) uses a mathematically linked **key pair**: a **public key** that you can broadcast to the entire world, and a **private key** that never leaves your device. Anything encrypted with your **public key** can *only* be decrypted by your **private key**—not even the person who encrypted it can undo it!
-
-It exists to solve the **key distribution problem**. Before public-key cryptography was invented in the 1970s (Diffie, Hellman, Rivest, Shamir, Adleman), banks and governments literally had to fly couriers with locked briefcases around the world to deliver symmetric keys before communicating.
-
-## Deep Explanation
-
-### The Physical Analogy: The Open Padlock Mailbox
-
-Imagine you want anyone on Earth to mail you secret letters without ever meeting you first:
-1. You manufacture thousands of identical **open padlocks** (your **public key**) and hand them out freely—post them on GitHub, put them on your website.
-2. You keep the **single metal key** that unlocks those padlocks locked in your safe (your **private key**).
-3. When Alice wants to send you a secret, she drops her letter in a box and snaps one of your **open padlocks** shut. Once it clicks shut, *even Alice can't open it again*—only your **private key** can unlock it!
-
-![Public-key encryption flow: sender locks with recipient's public key, only recipient's private key unlocks (Wikimedia Commons, Public Domain)](assets/wikimedia/Public_key_encryption.svg)
-
-> **How to read this diagram:** Follow the message from left to right. Alice encrypts plaintext (`"Hello Bob!"`) using **Bob's public key** (green key—freely shared). Once encrypted into ciphertext, even Alice's copy of the green key cannot reverse it; only **Bob's private key** (red key—kept strictly on Bob's device) decrypts it back into readable text.
-
-```diagram-compare
-CARD: Public Key (Open Padlock) | Shared freely (GitHub, DNS, HTTPS certs) | Locks (encrypts) messages OR verifies signatures | Safe if everyone on Earth has a copy
-GOOD: Private Key (Master Key) | Never leaves your device or HSM | Unlocks (decrypts) messages OR creates signatures | Compromising it breaks your identity
-caption: Asymmetric key pairs split locking and unlocking into two separate mathematical keys
+```bet
+For most of history the answer was the same. What was it?
+- Say the key quietly | Eve hears everything. That's the problem.
+* It can't be done. Send somebody with a suitcase | Banks and armies really did fly keys around the world. In 1976, Whitfield Diffie and Martin Hellman published a way to do without the suitcase.
+- Lock the key with another key | And how do you agree on that one?
 ```
 
-### How Does the Math Work? (Trapdoor One-Way Functions)
-
-Asymmetric algorithms rely on mathematical operations that are **effortless in one direction** and **astronomically hard to reverse without a secret shortcut (the trapdoor)**:
-
-1. **RSA (Integer Factorization):**
-   - Easy direction: Pick two massive 1,024-bit prime numbers `p` and `q`, and multiply them (`n = p × q`). A laptop does this in milliseconds.
-   - Hard direction: Given *only* the 2,048-bit product `n`, find `p` and `q`. The fastest supercomputers on Earth would take billions of years.
-   - Your **public key** contains `n` (and an exponent `e`); your **private key** is computed using the secret factors `p` and `q`.
-
-2. **ECC (Elliptic Curve Cryptography — e.g., X25519, P-256):**
-   - Instead of multiplying giant primes, ECC bounces a point around a finite elliptic curve `k` times (`Public = k × G`).
-   - Finding `Public` from `k` is fast; recovering `k` from `Public` (the **Elliptic Curve Discrete Logarithm Problem**) is practically impossible.
-   - **Why ECC dominates modern systems:** A **256-bit ECC key** provides roughly the same security as a **3,072-bit RSA key**—meaning keys are 12× smaller, mobile handshakes are far faster, and battery drain is dramatically lower!
-
-### Symmetric vs. Asymmetric Tradeoffs
-
-| Dimension | Symmetric (AES-256-GCM) | Asymmetric (RSA-2048 / ECC P-256) |
-|---|---|---|
-| **Keys** | 1 shared secret key | 2 keys: Public (shared) + Private (secret) |
-| **Speed** | ~1,000×–10,000× faster (GB/sec) | Slow (heavy big-integer / curve math) |
-| **Max Message Size** | Unlimited (gigabytes/streams) | Tiny (RSA-2048 encrypts <= ~190 bytes directly!) |
-| **Main Superpower** | Bulk data encryption | Key exchange & digital signatures between strangers |
-
-Because asymmetric encryption is slow and size-limited, real systems almost **never** encrypt large files directly with RSA—instead, they use asymmetric crypto to safely exchange a tiny 32-byte AES key (**Hybrid Encryption**, Lesson 8!).
-
-## Interactive Sandbox Lab
+It can be done with paint. Sit in all three chairs.
 
 ```sandbox
 type: crypto-diffie-hellman
-title: Live Lab — Diffie-Hellman Paint Mixing & Modular Math
-prompt: Adjust Alice's secret (a) and Bob's secret (b) — or randomize them — to watch both sides independently derive the exact same shared secret S over a public wire while Eve only sees p, g, A, and B.
 ```
 
-## Real-World Code Snippet
+## The same thing with numbers
 
-Here is real **RSA-OAEP** (Optimal Asymmetric Encryption Padding—the modern safe RSA encryption padding) in Node.js `node:crypto`, showing key pair generation, encrypting a small secret (like a 32-byte AES session key!) with the **public key**, and decrypting it with the **private key**:
+Mixing is easy, and unmixing isn't. Mathematicians went looking for numbers that behave like that, and found them on a clock.
 
-```ts
-import crypto from 'node:crypto';
+Take a clock with 23 hours. Everybody knows that you start at 5 and multiply, and that each time you pass 23 you begin again at 0. The rest goes like this.
 
-// 1. Recipient generates a 2048-bit RSA key pair once
-const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', {
-  modulusLength: 2048,
-});
+| | You | The merchant |
+|---|---|---|
+| Choose in secret | 6 | 15 |
+| Say out loud | 5⁶ → **8** | 5¹⁵ → **19** |
+| Use what you heard | 19⁶ → **2** | 8¹⁵ → **2** |
 
-// 2. Sender wants to share a 32-byte AES session key over an untrusted network
-const aesSessionKey = crypto.randomBytes(32);
+Both of you hold the number 2, and nobody ever said it. Eve knows 5, 23, 8, and 19. To get any further she has to find out how many times you multiplied, and there's no shortcut. She has to try.
 
-const encryptedKey = crypto.publicEncrypt(
-  {
-    key: publicKey,
-    padding: crypto.constants.RSA_PKCS1_OAEP_PADDING,
-    oaepHash: 'sha256',
-  },
-  aesSessionKey
-);
+With a clock of 23 hours she's done in seconds. Real clocks have a number of hours that is hundreds of digits long. This is **Diffie–Hellman**. Today it is mostly done on curves instead of clocks, because their keys are much shorter. The one you'll meet most is called **X25519**.
 
-// 3. Only the holder of privateKey can recover the AES session key
-const recoveredKey = crypto.privateDecrypt(
-  {
-    key: privateKey,
-    padding: crypto.constants.RSA_PKCS1_OAEP_PADDING,
-    oaepHash: 'sha256',
-  },
-  encryptedKey
-);
+## A padlock you can hand out
 
-console.log('Session key matched:', aesSessionKey.equals(recoveredKey)); // true
+There's a second trick that grew from the same idea. Make a padlock that anyone can snap shut and only you can open. Then hang a thousand of them in the market, open.
+
+- The open padlock is your **public key**. Everyone may have it.
+- The key that opens it is your **private key**. It never leaves you.
+
+Whoever wants to send you something puts it in a chest and snaps your padlock on it. From then on even they can't get it out again. **RSA** works like this. Its padlock is the product of two giant prime numbers, and opening it means finding out which two.
+
+It has a drawback, and it's a big one. An ordinary RSA padlock fits around 190 bytes. That isn't even this paragraph. And it's thousands of times slower than AES.
+
+So nobody locks a film with it. You lock the film with AES, using a fresh key, and put *only that key* under the padlock. This is called **hybrid encryption**, and nearly everything you do online works this way.
+
+## Who mixed the other glass?
+
+At the end of the lab, Eve took your glass and passed you one of her own. You ended up with a perfectly good secret, shared with the wrong person.
+
+Bigger numbers don't help here. Neither do better curves. The paint did its job. What's missing is an answer to a completely different question: *whose glass is this?* For that you need something that only one person can make and everybody can check.
+
+You need a seal.
+
+```quiz
+title: In front of Eve
+
+# pick
+Same clock: start at 5, with 23 hours. You choose 4 in secret. The merchant says "10". What is the number you share?
+- 4 | That's what you say out loud: 5 × 5 × 5 × 5 is 625, and 625 leaves 4 on this clock. Eve hears it.
+* 18 | 10 × 10 × 10 × 10 is 10,000, and dividing by 23 leaves 18. The merchant gets 18 as well.
+- 17 | That's 10 × 4. You have to multiply 10 by itself, four times over.
+
+# pick
+A colleague puts their public key on their website. Somebody warns them that thieves can now download it. What do you say?
+* Good, that's what it's for | All a thief can do with it is lock things that only your colleague can open.
+- Take it down and make a new pair | The new one would have to be public too, or nobody could write to them.
+- Put a password on it | Then a stranger can't write to them, and strangers are the whole point.
+
+# pick
+You want to send a video of 50 megabytes to someone who gave you their public key. What do you do?
+- Cut it into small pieces and lock each with the public key | That makes about 260,000 pieces, and every one of them is slow. Nobody would wait for it.
+* Lock it with a fresh AES key, and lock that key with theirs | Each does what it's good at. AES is fast, and the padlock takes care of a key you never had to meet for.
+- Ask for their private key | Then it isn't private any more, and neither is anything else they've ever received.
+
+# pick
+Eve swaps the glasses and ends up sharing a secret with each of you. Which change would stop her?
+- A clock with more hours | It makes unmixing harder. Eve isn't unmixing anything.
+- A new secret color for each conversation | A good habit, and you'll need it in lesson 9. But Eve would simply swap that one too.
+* A way to check who mixed your glass | The trick only works because nothing about the paint says whose it is.
+
+# pick
+back: 3
+If public keys let strangers talk in secret, why does anyone still use AES?
+- Out of habit, and it's slowly going away | Almost every byte on the internet is locked with AES or a cipher like it.
+* Because it's far faster, at any length | Public keys start the conversation. AES carries it.
+- Because AES keys are safer to publish | An AES key opens the lock as well as closing it. Publish it, and it's over.
 ```
-
-*(Real-world examples you already use: SSH login keys `~/.ssh/id_ed25519`, GitHub commit signing, PGP email encryption, and TLS website handshakes.)*
-
-## Gotchas / Common Misconceptions
-
-- **"Encrypting a 50 MB file directly with RSA."** Not only is it painfully slow, RSA literally *cannot* encrypt payloads larger than its key modulus minus padding (~190 bytes for RSA-2048). Always encrypt the file with AES-GCM and encrypt only the 32-byte AES key with RSA/ECC.
-- **"Textbook RSA without OAEP padding is fine."** Raw RSA (`m^e mod n`) is deterministic (same plaintext → same ciphertext) and mathematically malleable! Always specify `RSA_PKCS1_OAEP_PADDING` with `sha256`.
-- **"Public keys prove who owns them by themselves."** Careful! If an attacker intercepts your connection and hands you *their* public key pretending to be `bank.com`, you will happily lock your secrets with the attacker's padlock! That is the **Man-in-the-Middle (MITM)** problem—solved by **Digital Signatures & Certificates** in Lesson 7.
-
-## Active Recall Check
-
-1. Why can a developer safely upload their `~/.ssh/id_ed25519.pub` file to a public GitHub profile without compromising their account, while leaking `~/.ssh/id_ed25519` is an immediate emergency?
-2. Why does modern TLS prefer **256-bit ECC** over **3072-bit RSA** for mobile browsers?
-
-## Model Answer
-
-1. The `.pub` file is the **public key**, which is made to be shared. GitHub uses it to check that you hold the matching private key, and nobody can work backward from it to that private key. The other file **is** the private key. Anyone who has it can sign in as you until you remove the key from your account.
-2. A 256-bit ECC key gives roughly the same security as a 3,072-bit RSA key and is 12 times smaller. The handshake sends less data and needs less computation, so pages connect faster and use less battery.
