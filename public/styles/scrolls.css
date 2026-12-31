@@ -1562,6 +1562,506 @@
   }
 }
 
+/* ---------- The Shipping course: a sea chart with an island for each lesson ---------- */
+
+.sea-chart,
+.chart-slip,
+.arrival {
+  --sea: light-dark(oklch(79% 0.038 160), oklch(67% 0.035 165));
+  --sea-deep: light-dark(oklch(70% 0.045 175), oklch(58% 0.04 175));
+  --land: light-dark(oklch(90% 0.06 88), oklch(83% 0.06 86));
+}
+
+.island {
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  overflow: visible;
+}
+
+:is(.island, .arrival) {
+  .island-shallows,
+  .island-shore {
+    fill: none;
+    stroke: var(--r-ink-soft);
+    stroke-width: 1;
+    opacity: 0.45;
+  }
+
+  .island-shore {
+    opacity: 0.75;
+  }
+
+  .island-shallows {
+    fill: var(--sea);
+  }
+
+  .island-land {
+    fill: var(--land);
+    stroke: var(--r-ink);
+    stroke-width: 2.25;
+  }
+
+  .island-ink {
+    fill: none;
+    stroke: var(--r-ink);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2.4;
+  }
+
+  .island-flag {
+    fill: var(--r-wax-lit);
+    stroke: var(--r-ink);
+    stroke-linejoin: round;
+    stroke-width: 2.25;
+  }
+
+  .beam {
+    fill: var(--r-brass-lit);
+    opacity: 0.85;
+  }
+
+  .tower {
+    fill: var(--r-light);
+  }
+
+  .tower-stripe {
+    fill: var(--r-wax);
+  }
+
+  .tower-top {
+    fill: var(--r-brass);
+  }
+
+  .tower,
+  .tower-stripe,
+  .tower-top {
+    stroke: var(--r-ink);
+    stroke-linejoin: round;
+    stroke-width: 2;
+  }
+}
+
+.is-done .island-land {
+  fill: var(--r-brass-lit);
+}
+
+.ship {
+  animation: ship-rocks 4s ease-in-out infinite alternate;
+
+  path {
+    stroke: var(--r-ink);
+    stroke-linejoin: round;
+    stroke-width: 2;
+  }
+
+  .ship-sail {
+    fill: var(--r-light);
+  }
+
+  .ship-hull {
+    fill: var(--r-wood);
+  }
+}
+
+@keyframes ship-rocks {
+  from {
+    rotate: -3deg;
+  }
+
+  to {
+    rotate: 3deg;
+  }
+}
+
+/* A chart's edge: dark and light in turn, one piece for each mile */
+.sea-chart {
+  --mile: repeating-linear-gradient(var(--r-ink) 0 1.5rem, var(--land) 1.5rem 3rem);
+  --mile-across: repeating-linear-gradient(90deg, var(--r-ink) 0 1.5rem, var(--land) 1.5rem 3rem);
+  --island: 5.5rem;
+
+  position: relative;
+  display: grid;
+  padding: 0.5rem;
+  background:
+    var(--mile) 0 0 / 0.375rem 100% no-repeat,
+    var(--mile) 100% 0 / 0.375rem 100% no-repeat,
+    var(--mile-across) 0 0 / 100% 0.375rem no-repeat,
+    var(--mile-across) 0 100% / 100% 0.375rem no-repeat,
+    linear-gradient(oklch(24% 0.03 50 / 0.12) 1px, transparent 1px) 0 0 / 100% 7rem,
+    linear-gradient(90deg, oklch(24% 0.03 50 / 0.12) 1px, transparent 1px) 50% 0 / 7rem 100%,
+    var(--sea);
+  border: 3px solid var(--r-shadow);
+  outline: 0.5rem solid var(--r-wood-dark);
+  outline-offset: -0.125rem;
+  color: var(--r-ink);
+
+  p {
+    margin: 0;
+  }
+}
+
+.chart-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.5rem;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  padding: 1rem 0.75rem 0.5rem;
+}
+
+.compass {
+  grid-area: 1 / 2 / span 2;
+  overflow: visible;
+
+  circle {
+    fill: none;
+    stroke: var(--r-ink-soft);
+    stroke-width: 1.25;
+  }
+
+  path {
+    stroke: var(--r-ink);
+    stroke-linejoin: round;
+    stroke-width: 1;
+  }
+
+  .compass-far {
+    fill: var(--sea-deep);
+  }
+
+  .compass-dark {
+    fill: var(--r-wax);
+  }
+
+  .compass-light {
+    fill: var(--land);
+  }
+}
+
+.chart-intro {
+  align-self: end;
+  font: 1.125rem/1.45 var(--font-body);
+  text-wrap: pretty;
+}
+
+.chart-count {
+  align-self: start;
+  font: 600 1rem/1.35 var(--font-ui);
+
+  /* The phone says so above the chart already. */
+  :root[data-ui='phone'] & {
+    display: none;
+  }
+}
+
+/* The name of a stretch of sea, on a scroll of its own */
+.cartouche {
+  justify-self: center;
+  margin: 0.375rem auto 0;
+  padding: 0.75rem 1.25rem 0.875rem;
+  inline-size: min(100% - 1rem, 30rem);
+  background-color: var(--land);
+  border: 2px solid var(--r-ink);
+  outline: 1px solid var(--r-ink);
+  outline-offset: 3px;
+  text-align: center;
+
+  & > h2 {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font: 700 1.5rem/1.2 var(--font-display);
+    color: var(--r-ink);
+    text-align: center;
+  }
+
+  & > p {
+    margin-inline: auto;
+    font: 1.0625rem/1.38 var(--font-body);
+    text-wrap: balance;
+  }
+}
+
+.chart-section > ol {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & > li {
+    --at: calc(var(--island) / 2 + 0.25rem);
+
+    position: relative;
+    display: grid;
+    min-inline-size: 0;
+    margin: 0;
+    padding-block: 1.625rem;
+  }
+}
+
+/* The route: across the gap between two rows, and down through the island. Red once you have sailed it. */
+.route {
+  position: absolute;
+  overflow: visible;
+
+  path {
+    fill: none;
+    stroke: var(--r-ink-soft);
+    stroke-dasharray: 7 6;
+    stroke-width: 2.5;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .is-done > & path {
+    stroke: var(--r-wax);
+    stroke-dasharray: none;
+    stroke-width: 3;
+  }
+
+  &.is-in,
+  &.is-out {
+    block-size: 1.625rem;
+    inline-size: calc(50% - var(--at));
+    inset-inline-start: var(--at);
+  }
+
+  &.is-in {
+    inset-block-start: 0;
+  }
+
+  &.is-out {
+    inset-block-end: 0;
+  }
+
+  &.is-down {
+    block-size: calc(100% - 3.25rem);
+    inline-size: 1px;
+    inset-block-start: 1.625rem;
+    inset-inline-start: var(--at);
+  }
+
+  .is-right > &:is(.is-in, .is-out) {
+    inset-inline: auto var(--at);
+    scale: -1 1;
+  }
+
+  .is-right > &.is-down {
+    inset-inline: auto var(--at);
+  }
+
+  .is-next > &.is-in path {
+    stroke: var(--r-wax);
+    stroke-width: 3;
+  }
+}
+
+.stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--island) minmax(0, 1fr);
+  gap: 0.875rem;
+  align-items: center;
+  padding-inline: 0.25rem;
+  color: inherit;
+  text-decoration: none;
+
+  .is-right > & {
+    grid-template-columns: minmax(0, 1fr) var(--island);
+
+    .island {
+      grid-area: 1 / 2;
+    }
+  }
+
+  &:active .stop-text {
+    translate: 0 2px;
+  }
+
+  &:hover .stop-name {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.2em;
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--r-ink);
+    outline-offset: 3px;
+  }
+}
+
+.stop-text {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.25rem 0.375rem;
+
+  .is-next > .stop > & {
+    padding: 0.625rem 0.875rem 0.75rem;
+    background-color: var(--land);
+    border: 2px solid var(--r-ink);
+    box-shadow: 0 3px 0 var(--r-ink);
+  }
+}
+
+.stop-kicker {
+  font: 600 0.875rem/1.35 var(--font-ui);
+  letter-spacing: 0.03em;
+}
+
+.stop-name {
+  font: 700 1.25rem/1.2 var(--font-display);
+  text-wrap: balance;
+}
+
+.stop-line {
+  font: 1.0625rem/1.38 var(--font-body);
+  text-wrap: pretty;
+}
+
+.chart-ending {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  justify-self: center;
+  inline-size: min(100% - 0.75rem, 30rem);
+  margin-block: 0.375rem 0.5rem;
+  padding: 1rem 1rem 1.25rem;
+  background-color: var(--land);
+  border: 3px solid var(--r-wax);
+  color: var(--r-ink);
+  text-align: center;
+  text-decoration: none;
+
+  .island {
+    inline-size: 7rem;
+  }
+
+  .stop-name {
+    font-size: 1.5rem;
+  }
+
+  &:active {
+    translate: 0 2px;
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--r-ink);
+    outline-offset: 2px;
+  }
+}
+
+/* A strip of the chart above a lesson */
+.chart-slip {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+  padding: 0.875rem 1rem 0.875rem 0.75rem;
+  background:
+    repeating-linear-gradient(90deg, var(--r-ink) 0 1.5rem, var(--land) 1.5rem 3rem) 0 0 / 100% 0.375rem no-repeat,
+    repeating-linear-gradient(90deg, var(--r-ink) 0 1.5rem, var(--land) 1.5rem 3rem) 0 100% / 100% 0.375rem no-repeat,
+    var(--sea);
+  border: 2px solid var(--r-ink);
+  color: var(--r-ink);
+
+  p {
+    margin: 0;
+  }
+
+  .stop-line {
+    font-size: 1.125rem;
+  }
+
+  :root[data-ui='desktop'] & {
+    margin-block: 1.25rem 1.5rem;
+  }
+}
+
+@media (min-width: 60rem) {
+  :root[data-ui='desktop'] .sea-chart {
+    --island: 7.5rem;
+
+    .chart-top {
+      grid-template-columns: minmax(0, 1fr) 8rem;
+      padding: 1.5rem 2rem 0.5rem;
+    }
+
+    .chart-section > ol > li {
+      --at: calc(14% + var(--island) / 2);
+    }
+
+    .stop {
+      grid-template-columns: var(--island) minmax(0, 27rem);
+      gap: 1.25rem;
+      padding-inline: 14% 0;
+    }
+
+    .is-right > .stop {
+      grid-template-columns: minmax(0, 27rem) var(--island);
+      justify-content: end;
+      padding-inline: 0 14%;
+    }
+  }
+}
+
+/* A ship that reaches its island, on the sheet that says a lesson is finished */
+.arrival {
+  inline-size: 13.75rem;
+  margin-inline: auto;
+  border: 2px solid var(--r-ink);
+
+  .arrival-sea {
+    fill: var(--sea);
+  }
+
+  .arrival-waves,
+  .arrival-route {
+    fill: none;
+    stroke: var(--r-ink-soft);
+    stroke-linecap: round;
+    stroke-width: 1.5;
+  }
+
+  .arrival-route {
+    stroke: var(--r-wax);
+    stroke-width: 2.5;
+  }
+
+  .arrival-ship {
+    animation: ship-arrives 1400ms 150ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+  }
+
+  .arrival-flag {
+    animation: flag-rises 450ms 1450ms cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+    transform-origin: 27px -14px;
+  }
+}
+
+@keyframes ship-arrives {
+  from {
+    transform: translate(-96px, 14px);
+  }
+}
+
+@keyframes flag-rises {
+  from {
+    opacity: 0;
+    transform: scaleY(0.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ship,
+  .arrival :is(.arrival-ship, .arrival-flag) {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  :is(.island, .arrival, .compass) :is(path, circle) {
+    forced-color-adjust: none;
+  }
+}
+
 /* ---------- The parts of a scroll, beside it ---------- */
 
 .parts {

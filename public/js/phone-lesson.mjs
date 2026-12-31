@@ -1,9 +1,9 @@
 /** The phone screens for reading: a lesson, and a course's cheat sheet, self-test, and guides. */
-import { escapeHtml } from './lab-log.mjs?v=1';
-import { lessonCard, lessonEnd } from './course-form.mjs?v=2';
-import { renderMarkdown } from './markdown.mjs?v=15';
-import { DONE_SEAL, ICONS, WAX_SEAL, titleHtml } from './phone-parts.mjs?v=4';
-import { courseHref, fileHref, lessonHref, modelAnswer, ratingButtons, topBar } from './phone-screens.mjs?v=7';
+import { escapeHtml } from './lab-log.mjs?v=2';
+import { lessonCard, lessonEnd } from './course-form.mjs?v=3';
+import { renderMarkdown } from './markdown.mjs?v=16';
+import { DONE_SEAL, ICONS, WAX_SEAL, titleHtml } from './phone-parts.mjs?v=5';
+import { courseHref, fileHref, lessonHref, modelAnswer, ratingButtons, topBar } from './phone-screens.mjs?v=8';
 import { dayKey, describeDay, reviewDay } from './review.mjs?v=1';
 
 /** Shorter names for the sections every lesson has. */
@@ -137,7 +137,7 @@ export function tidyHeadings(prose) {
     if (SECTION_NAMES[name]) heading.textContent = SECTION_NAMES[name];
     if (name !== LAB_SECTION) continue;
     const lab = heading.nextElementSibling;
-    if (!lab?.matches('.ph-lab-card')) continue;
+    if (!lab?.matches('.door-wall')) continue;
     lab.id = heading.id;
     heading.remove();
   }
@@ -145,11 +145,10 @@ export function tidyHeadings(prose) {
 
 /** The lesson's parts, in order, for the contents sheet. */
 export function listSections(root) {
-  return [...root.querySelectorAll('#ph-prose > h2[id], #ph-prose > .ph-lab-card, #ph-prose > .door-wall, #ph-prose > .quiz, #ph-check')].map((section, i) => {
+  return [...root.querySelectorAll('#ph-prose > h2[id], #ph-prose > .door-wall, #ph-prose > .quiz, #ph-check')].map((section, i) => {
     if (!section.id) section.id = `ph-part-${i}`;
     if (section.matches('.door-wall')) return { id: section.id, title: `Lab: ${section.querySelector('.door-title').textContent}` };
     if (section.matches('.quiz')) return { id: section.id, title: 'Sage’s scroll: the quiz' };
-    if (section.matches('.ph-lab-card')) return { id: section.id, title: `Lab: ${section.querySelector('h3').textContent}` };
     return { id: section.id, title: (section.querySelector('h2') || section).textContent.trim() };
   });
 }

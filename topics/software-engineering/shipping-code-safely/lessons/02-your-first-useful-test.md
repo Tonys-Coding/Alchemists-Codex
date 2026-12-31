@@ -1,169 +1,159 @@
 # 📍 Lesson 2 of 12 — Your First Useful Test
 
-**Recap:** Small changes can break things far away, and the earlier you find out, the cheaper it is. The earliest check of all is one you can run every few seconds while you work. That is an automated test.
+An **automated test** is a small program that runs your code and compares the result with what it should be. It takes milliseconds, so you can run it after every change, and it still works on the day you've forgotten the code exists.
 
-## Definition & Framing
+Writing a test is easy. Writing one that would notice a mistake takes some thought, and that's what this lesson is about.
 
-An **automated test** is a small program that runs your code and checks the result. If the result is wrong, the test fails and tells you where.
+## Set up, run, check
 
-It works like a smoke alarm. You don't stand in the kitchen all day watching for smoke. You set up the alarm once, and it watches for you, including on the day you have forgotten all about it. **A test keeps checking long after you have stopped thinking about that code.**
-
-A smoke alarm that never goes off is only comforting if you once pressed its test button. The same goes for tests, as you will see.
-
-## Deep Explanation
-
-### Every test has three parts
-
-1. **Set up.** Prepare what the code needs, such as an order of $64.00.
-2. **Run.** Call the code once.
-3. **Check.** Compare the result with what you expected.
+Every test has three parts:
 
 ```js
-test('takes 10% off an ordinary order', () => {
-  const orderCents = 6400;                               // set up
-  const result = applyDiscount(orderCents, 'SAVE10');    // run
-  assert.equal(result.totalCents, 5760);                 // check
+test('takes 10% off', () => {
+  // set up
+  const order = 6400;
+  // run
+  const paid = priceAfterCode(order);
+  // check
+  assert.equal(paid, 5760);
 });
 ```
 
-You will often see these called **arrange, act, assert**. An *assertion* is the check itself: a statement that must be true, or the test fails.
+They are also called **arrange, act, assert**. An **assertion** is a statement that has to be true, or the test fails.
 
-One detail matters more than it seems. The number `5760` was worked out **by hand, from the rule**. If you copy the number from whatever the code prints, the test only says "the code does what the code does". It would agree with a bug.
+Where does `5760` come from? From the rule: 10% of $64.00 is $6.40, which leaves $57.60. You work it out by hand. If you copy the number from what the code prints, the test only says that the code does what it does, and it will defend a bug as faithfully as a correct result.
 
-### Which inputs should you try?
+Prices here are whole cents. Decimal fractions such as `0.1` can't be stored exactly in most languages, and small errors would add up.
 
-You can't try every order. There are thousands of possible totals and endless codes. So choose inputs that are **likely to expose a mistake**:
+## Which inputs to try
 
-| Kind of input | For `SAVE10` | What it catches |
+There are thousands of possible orders, and you can't try them all. You don't have to. Inputs fall into groups that the code treats alike, called **equivalence classes**. One input from each group is enough. The interesting places are the **boundaries** between them.
+
+The rule is: 10% off orders of $20 or more.
+
+| Input | Why this one | What it catches |
 |---|---|---|
-| **An ordinary case** | $64.00 | The rule is wrong altogether |
-| **Exactly on the edge** | $20.00 | "More than" where it should be "or more" |
-| **Just outside the edge** | $19.99 | No minimum at all |
-| **Awkward numbers** | $25.55 | Rounding, since 10% is 255.5 cents |
-| **Messy typing** | `" save10 "` | Capital letters and stray spaces |
-| **Wrong input** | `HELLO`, or nothing | A crash, or a discount for everyone |
+| $64.00 | An ordinary order | The rule is wrong altogether |
+| $19.99 | The last cent before the boundary | There is no minimum |
+| $20.00 | The first cent that counts | "More than" instead of "or more" |
+| $25.55 | 10% is 255.5 cents | Rounding in the wrong direction |
+| $140.00 | A large order | A limit somewhere above |
+| 0, or a negative amount | Values that make no sense | Crashes, or paying the customer |
 
-Edges deserve special attention. The rule says "$20 **or more**". In code that is `>=`, and it is very easy to type `>` instead. Both versions give the same answer for $64, $30, and $5. Only an order of **exactly** $20 can tell them apart.
+`>` and `>=` give the same answer for every order in the world except one: exactly $20.00. A test that isn't exactly on the boundary can't see the difference.
 
-### A passing test can prove nothing
-
-Try this one: does `SAVE10` make a $100 order cost $90? It does. It also costs $90 in a broken version that always takes **$10** off instead of 10%. On a $100 order, those are the same number.
-
-So a passing test isn't automatically a useful one. Ask of each test: **"What mistake would make this fail?"** If you can't think of one, choose a better input.
-
-### See it fail once
-
-The surest way to know that a test works is to watch it fail. Break the code on purpose, run the test, and put the code back. This is what Node.js prints when `<` becomes `<=` in the minimum check:
-
-```text
-✔ takes 10% off an ordinary order
-✖ works on an order of exactly $20
-✔ changes nothing when the order is one cent short
-✔ rounds to a whole cent
-✔ accepts small letters and stray spaces
-✔ an unknown code changes nothing and says so
-
-  AssertionError: Expected values to be strictly equal:
-  2000 !== 1800
-```
-
-One test failed, and its name says exactly what is wrong. That is why good names matter. `works on an order of exactly $20` is a finished sentence about the store. `test 2` would have sent you off to read code.
-
-Some people go further and write the failing test **before** the code. That is called **test-driven development**, or TDD.
-
-![The test-first cycle: write a failing test, write just enough code to pass it, then tidy up (Wikimedia Commons, CC0, by Kristijan Kralj)](assets/wikimedia/test-first-cycle.png)
-
-> **How to read this diagram:** Start at the red arrow and go clockwise. Red: write a test for something the code can't do yet, and watch it fail. Green: write just enough code to make it pass. Orange: tidy the code while the test keeps you safe. Then start again with the next small rule. You don't have to work this way all the time. It is especially good for fixing bugs, because the failing test proves you have found the bug, and the passing one proves you fixed it.
-
-### The same test in other tools
-
-The idea never changes. Only the spelling does:
-
-| Tool | Language | How the check looks |
-|---|---|---|
-| Node.js test runner | JavaScript | `assert.equal(total, 5760)` |
-| Vitest and Jest | JavaScript | `expect(total).toBe(5760)` |
-| pytest | Python | `assert total == 5760` |
-| JUnit | Java | `assertEquals(5760, total)` |
-
-The Node.js test runner is built in, so this course uses it. On a real project, use whatever is already there.
-
-## Interactive Sandbox Lab
+In the lab, five broken versions are waiting. You place the inputs.
 
 ```sandbox
 type: ship-pick-inputs
-title: Live Lab — Pick the Inputs That Catch Hidden Bugs
-prompt: Five broken versions of the discount code are hiding here. Choose an order total and a code, run the test, and see which versions your input exposes.
 ```
 
-## Real-World Code Snippet
+## Which mistake would make it fail?
 
-Here is the discount code itself, and the complete test file. Put them in one folder with a `package.json` that contains `{ "type": "module" }`, and run `node --test`:
+This test passes: an order of $100 costs $90. It also passes for a broken version that always takes off $10. At $100, both rules give the same number.
 
-```js
-// discount.js
-const CODES = {
-  SAVE10: { percentOff: 10, minimumCents: 2000 },
-};
+So ask of every test: **"Which mistake would make this fail?"** If you can't name one, choose another input.
 
-export function applyDiscount(totalCents, code) {
-  const rule = CODES[code.trim().toUpperCase()];
-  if (!rule) return { totalCents, message: 'We don’t know that code.' };
-  if (totalCents < rule.minimumCents) {
-    return { totalCents, message: 'This code needs an order of $20 or more.' };
-  }
-  const offCents = Math.round((totalCents * rule.percentOff) / 100);
-  return { totalCents: totalCents - offCents, message: `You saved $${(offCents / 100).toFixed(2)}.` };
-}
+## See it red once
+
+The surest way to know that a test works is to break the code on purpose. Here, `>=` became `>`:
+
+```text
+✔ takes 10% off
+✖ $20 is enough
+✔ $19.99 isn't
+✔ rounds to a whole cent
+  AssertionError: Expected values to be
+  strictly equal:
+  2000 !== 1800
 ```
+
+Then you put it back. A test that you've never seen fail might not be able to.
+
+The names matter here. "$20 is enough" tells you what's broken before you've opened a file. "test 2" wouldn't.
+
+## The whole file
 
 ```js
 // discount.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyDiscount } from './discount.js';
 
-test('takes 10% off an ordinary order', () => {
-  assert.equal(applyDiscount(6400, 'SAVE10').totalCents, 5760);
-});
+function priceAfterCode(cents) {
+  if (cents < 2000) return cents;
+  return cents - Math.round(cents / 10);
+}
 
-test('works on an order of exactly $20', () => {
-  assert.equal(applyDiscount(2000, 'SAVE10').totalCents, 1800);
-});
+const cases = [
+  ['takes 10% off', 6400, 5760],
+  ['$20 is enough', 2000, 1800],
+  ["$19.99 isn't", 1999, 1999],
+  ['rounds to a whole cent', 2555, 2299],
+];
 
-test('changes nothing when the order is one cent short', () => {
-  assert.equal(applyDiscount(1999, 'SAVE10').totalCents, 1999);
-});
-
-test('rounds to a whole cent', () => {
-  assert.equal(applyDiscount(2555, 'SAVE10').totalCents, 2299);
-});
-
-test('accepts small letters and stray spaces', () => {
-  assert.equal(applyDiscount(6400, ' save10 ').totalCents, 5760);
-});
-
-test('an unknown code changes nothing and says so', () => {
-  const result = applyDiscount(6400, 'HELLO');
-  assert.equal(result.totalCents, 6400);
-  assert.match(result.message, /don’t know/);
-});
+for (const [name, order, paid] of cases) {
+  test(name, () => {
+    assert.equal(priceAfterCode(order), paid);
+  });
+}
 ```
 
-Each test checks one idea, so a failure points at one problem. The code is easy to test because it takes everything it needs as input and returns an answer. It doesn't read a database, look at the clock, or change the page. **Keeping rules separate from everything else is the best favor you can do for your tests.**
+Save it in a folder with a `package.json` that contains `{ "type": "module" }`, and run `node --test`. In a real project, the function has its own file, and the test imports it. A list of cases like this one is a **table-driven test**. A new case costs one line.
 
-## Gotchas / Common Misconceptions
+## What makes code easy to test
 
-- **Copying the expected value from the output.** Work it out from the rule. Otherwise you are saving the bug as the correct answer.
-- **Testing how instead of what.** "It calls `Math.round` once" breaks when you tidy the code. "$25.55 becomes $22.99" only breaks when the store is wrong.
-- **One giant test.** It stops at the first failure and hides the rest. Several small ones tell you much more.
+`priceAfterCode` gets everything it needs as input and returns its answer. The same input always gives the same result, and nothing else changes. That's a **pure function**, and it's the easiest kind of code to test.
 
-## Active Recall Check
+Code that reads a database, asks for today's date, and updates the page all at once is the hardest. You can often split it: a pure function that decides, and a thin layer around it that fetches and saves. Test the first one thoroughly. Lesson 4 covers the second.
 
-1. The rule says "$20 or more". Which inputs would you test around that limit, and which mistake does each one catch?
-2. A test passes. Give two ways it could still be useless, and explain how you would find out.
+Also check **what** the code does, and not **how**. "It calls `Math.round` once" breaks when you tidy up the code. "$25.55 becomes $22.99" breaks only when the price is wrong.
 
-## Model Answer
+## Test first
 
-1. Test **exactly $20.00**, which catches `>` typed instead of `>=`, and **$19.99**, which catches a missing minimum. An ordinary order such as $64.00 checks the discount itself, but it can't tell those versions apart.
-2. The input might be one where **a broken version gives the same answer**, such as $100 for "10% off" and "$10 off". Or the expected value might have been **copied from the code's own output**, so it agrees with the bug. To find out, break the code on purpose and check that the test fails.
+You can also write the test before the code. This is **test-driven development**, or TDD:
+
+```diagram-flow
+Red: write a test that fails -> Green: write just enough code to pass -> Tidy up while the test watches
+caption: One small rule at a time, then again from the start
+```
+
+You don't have to work this way all the time. For fixing a bug, it's nearly always worth it: the red test proves that you've found the bug, and the green one proves that it's gone.
+
+## The same check elsewhere
+
+| Tool | Language | The check |
+|---|---|---|
+| Node.js test runner | JavaScript | `assert.equal(paid, 5760)` |
+| Vitest, Jest | JavaScript | `expect(paid).toBe(5760)` |
+| pytest | Python | `assert paid == 5760` |
+| JUnit | Java | `assertEquals(5760, paid)` |
+
+```quiz
+title: Tests that notice
+
+# pick
+The rule says: free entry for children under 12. Which two ages tell you the most?
+- 5 and 40 | Both are far from the boundary. `<` and `<=` give the same answers here.
+* 11 and 12 | These are the last age that's free and the first that isn't.
+- 0 and 120 | Good for strange input, but they say nothing about the limit.
+
+# line
+This test can't find a wrong rule. Which line is the reason?
+| const order = 6400;
+| const paid = priceAfterCode(order);
+> const expected = priceAfterCode(order);
+| assert.equal(paid, expected);
+= The expected value comes from the code itself, so both are always equal. Work it out from the rule: 5760.
+
+# pick
+A test says that a $100 order costs $90 with "10% off". Which broken version does it miss?
+* One that always takes off $10 | At $100, 10% and $10 are the same amount.
+- One that takes off 1% | That would give $99, and the test fails.
+- One that ignores the code | That would give $100, and the test fails.
+
+# pick
+You wrote a new test and it passes. What do you do next?
+- Write it again in a second tool | Two copies of a weak test are still weak.
+- Delete the older tests it overlaps with | They may catch something else.
+* Break the code on purpose and run it again | Then you know that it can fail, and that its message is clear.
+```

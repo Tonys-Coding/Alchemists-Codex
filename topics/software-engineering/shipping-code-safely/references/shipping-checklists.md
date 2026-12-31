@@ -8,7 +8,7 @@ Use this page when you are about to test, review, release, or repair something, 
 |---|---|---|
 | **A rule gives the right answer** | A unit test, with the edges | A browser test for each case |
 | **Two pieces agree with each other** | An integration test with the real pieces | A unit test with both sides faked |
-| **A shopper can finish the main journey** | One browser test | A hundred of them |
+| **A customer can finish the main journey** | One browser test | A hundred of them |
 | **Your fake still behaves like the real thing** | A contract test, run against both | A comment that says "keep in sync" |
 | **A bug you just fixed stays fixed** | The smallest test that fails without the fix | Nothing, because "it's fixed now" |
 

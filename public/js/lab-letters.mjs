@@ -1,5 +1,5 @@
 /** Encryption, lesson 2: encrypt with a Caesar wheel, then break ciphers by trying keys and by counting letters. */
-import { escapeHtml } from './lab-log.mjs?v=1';
+import { escapeHtml } from './lab-log.mjs?v=2';
 import { ALPHABET, ENGLISH, fitToEnglish, letterShares, shiftText } from './cipher-core.mjs?v=2';
 import { asSlider, backRoom, glide, group, label, makeStage, onDrag, pickOne, set, shape } from './lab-scene.mjs?v=2';
 

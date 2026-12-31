@@ -1,17 +1,80 @@
-# Capstone Self-Test: Shipping Code Safely
+# Self-Test
 
-Answer these 7 questions without looking back. Each one needs ideas from more than one lesson.
+Ten questions, and each one needs more than a single lesson. You get one try at each, and an explanation right after.
 
-1. **Plan the tests (Lessons 2, 3, and 4):** The store adds a new rule: free shipping on orders of $75 or more, but only until the end of March. List the inputs you would test and the right answer for each one. Say which size of test each needs, and which part of the outside world you would have to fake.
+```quiz
+title: Ten questions across twelve lessons
 
-2. **The green screen that lied (Lessons 4 and 5):** A test suite shows 100% coverage and every test is green, and the new checkout still fails for real shoppers. Give two different ways this can happen. For each one, say what you would change.
+# pick
+Free shipping starts at $75, and only until March 31. What's the best set of unit tests?
+- $50 and $100, on March 15 | Neither limit is ever touched. `>` instead of `>=` would go unnoticed.
+* $74.99 and $75.00, each on March 31 and on April 1 | Both sides of both limits, with a clock that the test sets.
+- Every whole amount from $1 to $200, on today's date | That's 200 tests, and none for the end date.
+- $75.00, checked in the browser on March 31 | That's one side of each limit, and you'd have to wait for the day.
 
-3. **Package the work (Lessons 6 and 11):** You need to rename a database column, update all the code that uses it, and reformat two old files on the way. Write down the pull requests you would open, in order. For each one, explain how the store keeps working after it is merged, and how you would undo it.
+# pick
+Coverage is 100%, everything is green, and real payments of $0.30 fail. Where's the gap?
+- In the coverage, which should have been measured by branch | Every branch may have run. The rule isn't in your code at all.
+- In the number of tests | A hundred more against the same fake would be green as well.
+* In the payment stand-in, which accepts amounts that the real service refuses | A contract test against both would show the difference.
 
-4. **Review this line (Lessons 7 and 10):** An assistant's pull request contains `const isAdmin = request.body.isAdmin;` and the summary says "Added the admin check, all tests pass". Write the comment you would leave. Then explain why the passing tests didn't help.
+# order
+You want to replace the column `total`, and tidy up two files on the way. In which order do you merge?
+1. Tidy up the two files, without changing what they do
+2. Add the new column
+3. Save to both columns
+4. Copy the older rows
+5. Read from the new column
+= Tidying up goes by itself, so that nobody has to look for the real change in it. After each step the app works, and you can still go back.
 
-5. **Close the gate (Lessons 5 and 8):** A team has 600 tests in a pipeline that takes 25 minutes and fails at random about once a day. People have started to merge without waiting. What would you fix first, and why in that order? How would you prove that a failing test can't reach the live site?
+# line
+An assistant wrote this. The summary says: "Added the admin check. All tests pass." Which line is the problem?
+| const { orderId, isAdmin } = request.body;
+| const user = await signedIn(request);
+> if (!isAdmin) throw new Error('No');
+| await deleteOrder(orderId, user);
+= The request says who's an admin, so anyone can claim it. The server has to look it up for the person who's signed in. The tests passed because they sent `isAdmin: true`, too.
 
-6. **Read the numbers (Lessons 9 and 11):** A new version has been live for 5% of shoppers for three hours. Errors are normal. Of 300 shoppers on the new version, 52% finished their checkout, compared with 60% of 5,700 on the old one. What do you do now, and what would you look at next? What would you have done with 20 shoppers instead of 300?
+# guess
+A team has 200 browser tests, and each fails by chance in 1 of 200 runs. How many of 100 runs are red for no reason?
+scale: 0 to 100
+unit: runs
+answer: 63
+within: 14
+= 1 − 0.995²⁰⁰ is about 0.63. No wonder that people press "Run again" without looking.
 
-7. **Design a net (Lessons 1 and 12):** Two friends run a booking site for a village sports hall. Around 40 bookings a day, and people pay online. They have no tests, no backups, and copy files to the server by hand. Choose the first four things to add, in order, and name one popular practice that you would leave out for now. Give a reason for each.
+# pick
+The tests run side by side with the build. The release has `needs: [build]`. Yesterday, a release went out with a red test. What's the repair?
+- Put the tests before the build in the file | The order in the file doesn't matter. Only `needs` does.
+* Add the tests to `needs` | Then the release waits for them, and doesn't start if they fail.
+- Ask everyone to look before merging | That works until someone's in a hurry.
+- Make the tests faster than the build | They'd finish first, and their result would still be ignored.
+
+# pick
+After an hour at 5%, 100 people have seen the new version. 54 of them finished, and it's 60% on the old one. No errors. What now?
+- Roll back, since six points are a lot | With 100 people, luck explains up to about 10.
+- Go on to 100%, since it's within the range of luck | It could just as well be six points worse. You don't know yet.
+* Stay at 5%, or go a little higher, and look again with more people | With 500 it's down to 4 points, and then six would mean something.
+
+# pick
+Errors rise right after a release. It has a flag, and it also removed a column that the previous version reads. What do you do?
+- Roll back to the previous version | It would ask for a column that's gone, and nothing would work.
+* Turn off the flag | The new code stays, and only the new part is off.
+- Restore last night's backup | You'd lose all orders since then, and it takes hours.
+- Search the 14 changes for the cause | Later. People are still running into it.
+
+# guess
+64 changes since the last good version. How many tests does `git bisect` need to find the bad one?
+scale: 1 to 64
+unit: tests
+answer: 6
+within: 1
+= 64, 32, 16, 8, 4, 2, 1: six halvings. That's also why small commits pay off. What you find is a change you can read.
+
+# pick
+Two friends run a booking page for a sports hall, with 40 bookings a day and online payment. They have no tests and no backups, and copy the files by hand. What can wait?
+- A backup that they've restored once | Lost bookings and payments can't be brought back in any other way.
+- A tested way to return to the previous version | That helps with every kind of mistake, from the first day.
+* Releasing to 1% of visitors first | With 40 bookings a day, 1% is one person every few days. It would take months to learn anything.
+- Tests for the price and for double bookings | Those are the mistakes that cost money and trust.
+```

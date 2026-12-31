@@ -1,159 +1,148 @@
 # 📍 Lesson 10 of 12 — Reviewing AI-Written Code
 
-**Recap:** You know how to test, review, and release a change that a person wrote. More and more code is now written by AI tools, in seconds and in large amounts. The same checks still work. But the mistakes look different, so you need to know where to look.
+An AI assistant can write in a minute what takes you an hour. Understanding it still takes as long as ever. So the work moves: you write less, and you check more.
 
-## Definition & Framing
+Everything in lesson 7 still applies. What's different is **which** mistakes to expect, and how good they look.
 
-An **AI coding assistant** writes code from a description. It has seen an enormous amount of code, and it's very good at producing something that **looks** right.
+## It always sounds sure
 
-Imagine a new colleague who types a hundred times faster than you, never gets tired, and has read every programming book. They also never say "I'm not sure", they didn't ask what you meant, and they won't be there when it breaks. You would be glad to have them. You'd also read their work. **The assistant writes the code, but your name is on it.**
+When people are unsure, you can often tell. The code gets clumsy, or there's a comment such as "not sure about this". A language model writes likely text. Its wrong code looks as tidy as its right code, with good names, helpful comments, and tests that pass.
 
-## Deep Explanation
+| | A person | An AI assistant |
+|---|---|---|
+| **Typical slip** | Typing mistakes, copied lines | Rare |
+| **Unclear request** | Asks, or guesses with doubt | Often picks one reading without saying so |
+| **Knows your project** | From months of work | Only what it has read this time |
+| **Size of the change** | As small as possible, it's work | Often larger than needed |
+| **When it's wrong** | Often looks wrong | Looks just as good |
 
-### Why these mistakes are hard to see
+So tidy code isn't a sign that it's correct. Read what it **does**.
 
-When a person writes code they don't fully understand, it usually shows. The names are vague, there's a strange comment, and one part looks messier than the rest. A reviewer learns to look there.
+## Tests that agree with the bug
 
-AI-written code has no messy parts. It is tidy, well named, and confident **everywhere**, including where it is wrong. Good looks used to be a small sign of careful thinking. That sign is gone.
-
-Developers know this. In a survey published in January 2026 by Sonar, a company that sells code-checking tools, 96% said they don't fully trust AI-written code. Only 48% said they always check it before they commit it. The gap between those two numbers is what this lesson is for.
-
-### Five things to look for
-
-**1. It answers a slightly different question.** You asked for a code that works *through* December 31. It gave you one that stops as December 31 *begins*. Read your request again, word by word, next to the result.
-
-**2. The tests repeat the mistake.** If the same tool writes the code and the tests, both come from the same misunderstanding. They agree with each other, and they're both wrong. More on this below.
-
-**3. It uses something that doesn't exist.** This can be a function, a setting, or a whole package. More on this below, too.
-
-**4. It changed more than you asked.** You wanted one line, and the change touches 23 files. Somewhere in there, it "improved" a rule that you needed. Look at the list of changed files **first**, before you read a single line.
-
-**5. It made the error go away instead of fixing it.** Watch for a test that was deleted or changed to match, an error that is caught and ignored, or a check that was switched off. The screen turns green, and the problem is still there.
-
-### When the test agrees with the bug
-
-Here is what came back for "SAVE10 should work through December 31":
+You ask for a code that works "through December 31". You get this, with a test, and it's green:
 
 ```js
 const ENDS = new Date('2026-12-31T00:00:00');
-export const isActive = (now) => now < ENDS;
+const isActive = (now) => now < ENDS;
 
-test('the code has ended on December 31', () => {
-  assert.equal(isActive(new Date('2026-12-31T12:00:00')), false);
-});
+const noon = new Date('2026-12-31T12:00:00');
+console.log(isActive(noon) === false);
+// true: the test "it has ended" passes
 ```
 
-The code is neat. The test passes. The message says "Done, all tests pass", and every word of that is true. But you said **through** December 31, and every shopper on the last day will be turned away.
+It ends at the **start** of December 31, so the last day is missing. The test says the same, because the same misunderstanding wrote both. A green test only proves that the two agree.
 
-A test is only worth something if it comes from the **rule**, not from the code. So for anything that matters, **decide on the test cases yourself.** You can let the assistant type them. Write down the inputs and the right answers first, in plain words:
+Code like this has a second gap: no time zone. It ends at a different moment on every computer that's set to a different zone.
 
-- December 31 at noon: works
-- December 31, one second before midnight: works
-- January 1 at midnight: ended
-
-Now the code has to agree with you, and not the other way around.
-
-### Packages that don't exist
-
-AI models sometimes suggest packages that nobody ever wrote. A study presented at the USENIX Security conference in 2025 tested 16 models. On average, at least **5.2%** of the packages suggested by commercial models didn't exist. For open-source models, it was **21.7%**. In total, the researchers collected over 205,000 different made-up names.
-
-That sounds like a harmless error: you try to install it, and it fails. But attackers can look for names that models often invent, and **register them** with harmful code inside. Then the install works.
-
-```diagram-flow
-The AI invents a package name -> An attacker registers that name -> You install it without looking -> Their code runs on your machine
-caption: Installing a package can run its code right away, before you have used it once.
-```
-
-So before you install anything you don't know, spend one minute on it:
-
-- Does it have a history, or did it appear last week?
-- Does it have real users, and a link to its source code?
-- Is the name exactly right? One letter can make the difference.
-- **Do you need it at all?** Often three lines of your own will do.
-
-### Accept, fix, or reject
-
-After you have looked, there are three good answers:
-
-| Answer | When | What you say |
-|---|---|---|
-| **Accept** | It does what you asked, it's small, and you've checked it | "Good. Merge it." |
-| **Fix** | The idea is right, and you can name what's wrong | "It must include December 31. Change the end to January 1 and correct the test." |
-| **Reject** | The approach is wrong, or you can't follow it | "Put the test back. The bug is in the discount rule." |
-
-Accepting is a real answer, too. Turning down good work because a machine wrote it is as careless as accepting bad work for the same reason.
-
-And there's a rule for the hard cases: **if you can't explain what the code does, it isn't ready.** Ask the assistant to explain it, or ask for something simpler. At three in the morning, when it breaks, you'll be the one reading it.
-
-### Make it easier to check
-
-What you ask for decides how hard the review will be.
-
-```diagram-compare
-BAD: Hard to check | “Add discount codes to the store.” | Forty files at once | Tests written afterwards, by the same tool
-GOOD: Easy to check | “Add the rule for SAVE10. Here are six cases and their answers.” | One small change at a time | You decide what “right” means before it starts
-caption: The same assistant, asked in two ways
-```
-
-You can also ask a second assistant, or the same one in a fresh session, to review the change. It'll often find real problems, and it costs very little. Treat it like a linter with better manners: a useful first look, and not the final decision.
-
-Two more habits are worth keeping. Never paste passwords or customers' data into a tool that you haven't approved for that. And if an assistant can run commands by itself, give it only the access it needs for the task. It shouldn't be able to release to the live store.
-
-## Interactive Sandbox Lab
-
-```sandbox
-type: ship-ai-review
-title: Live Lab — Accept, Fix, or Reject
-prompt: Six changes have arrived from an AI assistant, each with a cheerful summary. Look for evidence first, and then decide what to do with each one.
-```
-
-## Real-World Code Snippet
-
-Here is the corrected version. The test cases were written from the request, before anyone looked at the code:
+The protection is a value that comes **from you**. Before you read the code, write down two or three cases with their results, from the rule and not from the program:
 
 ```js
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-
-// The first moment that SAVE10 no longer works. "Z" means UTC.
 const ENDS = new Date('2027-01-01T00:00:00Z');
 const isActive = (now) => now < ENDS;
 
-test('works for all of December 31, and not after', () => {
-  assert.equal(isActive(new Date('2026-12-31T12:00:00Z')), true);
-  assert.equal(isActive(new Date('2026-12-31T23:59:59Z')), true);
-  assert.equal(isActive(new Date('2027-01-01T00:00:00Z')), false);
-});
+const cases = [
+  ['2026-12-31T12:00:00Z', true],
+  ['2026-12-31T23:59:59Z', true],
+  ['2027-01-01T00:00:00Z', false],
+];
+for (const [time, works] of cases) {
+  const now = new Date(time);
+  console.log(isActive(now) === works);
+}
+// true, true, true
 ```
 
-And this is a request that is easy to check afterwards. It could be for any assistant:
+## Names that don't exist
+
+A model may call a function that a library doesn't have, or an option that was removed long ago. That's a nuisance, but you notice as soon as you run it.
+
+Invented **packages** are worse. In a study from 2025, researchers had 16 models write code and checked the packages it asked for. Among the commercial models, at least 5% of the names didn't exist, and among the open ones, about 22%. Some of those names came up again and again.
+
+That can be abused. Someone registers the invented name and puts harmful code there, which then runs on your computer as you install it. This is called **slopsquatting**. Before you install a package you don't know:
+
+- Look it up in the registry. Who maintains it, since when, and how many people use it?
+- Follow the link to its source code.
+- Ask whether you need it at all. Ten lines of your own are often better.
+
+## Where to look
+
+Read these places in every change that an AI has written:
+
+1. **The limits.** `<` or `<=`, the first and last day, the empty list.
+2. **What happens on failure.** Watch for a `catch` that swallows the error and returns something harmless. The program continues, and nobody finds out.
+3. **Anything from outside.** Is it checked on the server, as in lesson 7?
+4. **What was deleted or weakened.** A test that's gone, or an exact check that became "is not empty", can turn red into green without repairing anything.
+5. **What you didn't ask for.** New packages, other files, a changed setting.
+
+Number 4 deserves extra care. If you ask for green tests, green tests are what you may get.
+
+## Ask so that you can check
+
+Most of the trouble starts with a vague request. A precise one gives you something to compare the result with:
 
 ```markdown
-Fix the end date of SAVE10. It should work through December 31, 2026, in UTC.
+Fix the end date of the code SAVE10.
+It should work through
+December 31, 2026, UTC.
 
-These must be true, and each one needs a test:
-- December 31 at 12:00:00 works
-- December 31 at 23:59:59 works
-- January 1 at 00:00:00 has ended
+Each of these needs a test:
+- December 31, 23:59:59 works
+- January 1, 00:00:00 has ended
 
-Change only the discount rule and its test file. Don't add any packages.
-If something in this request is unclear, ask me before you start.
+Only change the discount rule and
+its test. Don't add packages.
+If something is unclear, ask before
+you start.
 ```
 
-It names the cases, limits the files, rules out surprises, and invites a question. A person would also be happy to get a request like that.
+It has four parts: the **goal**, the **cases**, the **boundaries**, and permission to **ask**. The cases are the most valuable. You need them for checking anyway.
 
-## Gotchas / Common Misconceptions
+Ask for one step at a time. Fifty lines that you understand get you further than 800 that you don't.
 
-- **"It wrote tests too, so it's covered."** Read the tests first. If they were made from the code, they only prove that the code does what it does.
-- **"I'll review it all at the end."** A thousand lines of tidy code is the hardest review there is. Check small pieces while you still remember what you asked for.
-- **"It sounded sure."** It always sounds sure. Its tone tells you nothing about whether it is right.
+## Keep, repair, or start over
 
-## Active Recall Check
+| What you see | What to do |
+|---|---|
+| It does what you want, and you can explain every line | Keep it |
+| The idea is right, and a detail is wrong | Repair it, and add a test for the detail |
+| The approach is wrong, or you've corrected it three times | Throw it away and ask more precisely |
 
-1. An assistant writes both a feature and its tests, and all the tests pass. Why isn't that proof, and what would you do?
-2. An assistant suggests installing a package that you've never heard of. What do you check, and what could go wrong if you don't?
+Throwing it away feels wasteful, but the text cost almost nothing. A clear request and a fresh start are often quicker than a long series of corrections.
 
-## Model Answer
+## You're the author
 
-1. The code and the tests can share **the same misunderstanding**, so they agree with each other and are both wrong. Go back to the **request**, write down a few inputs with the right answers yourself, including the edges, and check that the code gives those answers. Read the tests as carefully as the code.
-2. Check that it **exists for real**: its history, its users, its source code, and the exact name. Then ask whether you need it at all. Models sometimes **invent package names**, and attackers can register those names with harmful code. That code can run on your machine as soon as you install it.
+Whoever puts a change forward answers for it, no matter who typed it. A good test is this: **could you explain the change to a colleague without looking at the assistant's explanation?** If not, it isn't ready.
+
+You can use a second AI review as an extra pair of eyes. It finds real problems, and it also shares blind spots with the first. So it adds to a person's review and doesn't replace it. For code that handles money, access, or people's data, someone who understands it should have read every line.
+
+```quiz
+title: Looks right, is right?
+
+# pick
+An assistant wrote a function and five tests for it. All are green. What do you know?
+- That the function does what you asked for | Function and tests may share the same misunderstanding.
+* That the function and its tests agree with each other | Now compare them with cases that you worked out yourself.
+- That it's well tested, since there are five | The number says nothing about what they check.
+
+# line
+Which line hides a problem from everyone?
+| try {
+|   await saveOrder(order);
+| } catch (error) {
+>   return { ok: true };
+| }
+= The order wasn't saved, and the program reports success. At the very least, it has to say that it failed.
+
+# pick
+The code needs a package called `fast-date-utils-pro`. You've never heard of it. What now?
+- Install it and see whether the tests pass | Installing can already run its code.
+- Ask the assistant whether it exists | It would answer with the same confidence either way.
+* Look it up in the registry, and at who maintains it | Then decide whether you need it at all.
+
+# pick
+You asked: "Make the tests pass." They're green now. Where do you look first?
+* At what changed in the tests | A test that's gone or checks less is green, too.
+- At the names of the new functions | They matter, but not first.
+- At how long the tests take | That doesn't tell you whether anything was repaired.
+```

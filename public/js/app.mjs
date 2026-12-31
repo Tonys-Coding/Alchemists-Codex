@@ -1,12 +1,12 @@
 import { api } from './api.mjs?v=3';
-import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=18';
-import { courseFront, howItWorks, lessonCard, numberStops } from './course-form.mjs?v=2';
-import { readingMinutes, renderMarkdown } from './markdown.mjs?v=15';
+import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=19';
+import { courseFront, howItWorks, lessonCard, numberStops } from './course-form.mjs?v=3';
+import { readingMinutes, renderMarkdown } from './markdown.mjs?v=16';
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { mountSandboxes } from './sandboxes.mjs?v=15';
-import { openForVisitors, visit } from './lab-room.mjs?v=4';
+import { mountSandboxes } from './sandboxes.mjs?v=16';
+import { openForVisitors, visit } from './lab-room.mjs?v=5';
 import { isHomeScreenApp, openUpdate, startOfflineCopy } from './offline.mjs?v=1';
-import { createPhoneUi } from './phone.mjs?v=8';
+import { createPhoneUi } from './phone.mjs?v=9';
 import { initThemeControls } from './theme.mjs?v=2';
 import {
   animateCount,
@@ -17,10 +17,10 @@ import {
   mountReader,
   restoreReadingPosition,
   unmountReader,
-} from './reader.mjs?v=10';
-import { partsSidebar } from './parts.mjs?v=2';
-import { mountQuestions } from './quiz.mjs?v=4';
-import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=6';
+} from './reader.mjs?v=11';
+import { partsSidebar } from './parts.mjs?v=3';
+import { mountQuestions } from './quiz.mjs?v=5';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=7';
 import { dayKey, describeDay, firstReview, rateReview, reviewDay } from './review.mjs?v=1';
 
 const TOME_COLORS = [
@@ -639,14 +639,7 @@ function wireCommonStageControls(detail) {
     });
   }
 
-  // Hydrate any declarative ```sandbox interactive labs in the active scroll
-  mountSandboxes(els.main, {
-    playSfx,
-    showToast: (message) => showToast(say(message, 'Lab finished (+15 XP)')),
-    onLabCompleted: () => {
-      recordStudyActivity('sandbox');
-    },
-  });
+  mountSandboxes(els.main, { playSfx, onLabCompleted: () => recordStudyActivity('sandbox') });
 
   // Wire direct Quest Log pixel checkboxes
   if (!isPhone()) {

@@ -133,7 +133,7 @@ describe('Courses with a form of their own', async () => {
     });
 
     test(`${slug}: the course page says what every lesson teaches, and every page goes by the same name everywhere`, async () => {
-      const entries = form.locks || form.drawers || form.wheels;
+      const entries = form.locks || form.drawers || form.wheels || form.stops;
       assert.equal(entries.length, lessons.length);
       for (const [i, { art, teaches, takeaway }] of entries.entries()) assert.ok(art && teaches && takeaway, `lesson ${i + 1}`);
       if (form.sections) assert.equal(form.sections.reduce((sum, section) => sum + section.lessons, 0), lessons.length);
@@ -143,9 +143,9 @@ describe('Courses with a form of their own', async () => {
     });
   }
 
-  test('Encryption, Databases, and Modern AI are among them, each with a course page of its own kind', () => {
+  test('Encryption, Databases, Modern AI, and Shipping Code Safely are among them, each with a course page of its own kind', () => {
     const kinds = courses.map(({ slug, form }) => [slug, form.kind]);
-    for (const slug of ['encryption', 'how-databases-work', 'modern-ai-concepts']) assert.ok(kinds.some(([name]) => name === slug), slug);
+    for (const slug of ['encryption', 'how-databases-work', 'modern-ai-concepts', 'shipping-code-safely']) assert.ok(kinds.some(([name]) => name === slug), slug);
     assert.equal(new Set(kinds.map(([, kind]) => kind)).size, kinds.length);
   });
 

@@ -1,136 +1,162 @@
 # 📍 Lesson 6 of 12 — Commits, Branches & Pull Requests
 
-**Recap:** Your tests now tell you, reliably, whether the code does what you expected. Next, the change has to join everyone else's work. How you package it decides how easy it will be to check, to understand, and to undo.
+When several people change the same program, someone has to combine their work, and someone has to be able to say what changed, when, and why. That's what **version control** is for. Nearly everyone uses **Git**.
 
-## Definition & Framing
+## A commit is a step with a reason
 
-Most teams keep their code in **Git**, which remembers every version of every file. Three words come up all day:
+A **commit** saves the state of all files at one moment, along with who saved it, when, and a message. A project's history is a chain of commits, and you can go back to any of them.
 
-- A **commit** is a saved step, with a message that says what changed and why.
-- A **branch** is a separate line of work. You can change things there without affecting anyone.
-- A **pull request**, or PR, asks for your branch to be added to the main one. GitLab calls it a **merge request**.
+The code shows **what** changed. The message is the only place that says **why**:
 
-Think of a group writing one cookbook. Each person copies a chapter, works on it at home, and brings it back. Before it goes into the book, someone reads it. **The copy is a branch, each saved draft is a commit, and "please read my chapter" is a pull request.**
+| Message | A year later |
+|---|---|
+| `fix` | You know nothing |
+| `Change 5000 to 6000` | The code says that already |
+| `Raise free shipping to $60, as decided for spring` | You know whether you can change it back |
 
-## Deep Explanation
+Commit whenever one small thing works. If the next idea fails, you're one step away from a good state.
 
-### How the history grows
+## A branch is a line of its own
 
-The main branch is usually called `main`. It should always be in a state that you could release. You start a branch from it, make a few commits, and then **merge** them back.
-
-![A version history: the main line runs down the middle, side branches leave it, and red arrows merge them back (Wikimedia Commons, CC BY-SA 3.0, traced by Stannered from an original by Sami Kerola)](assets/wikimedia/version-history.svg)
-
-> **How to read this diagram:** Read from top to bottom. The green boxes are the main line, and each number is a saved version. A yellow box is work on a branch, which starts from the main line and runs beside it. A red arrow is a merge, where the branch's work comes back. The blue boxes are **tags**, which are names for important versions, such as "the one we released on Friday". The pink box at the bottom is a branch that was given up and never merged.
-
-### Good commits tell a story
-
-Six months from now, somebody will look at a strange line and ask why it's there. The commit message is your chance to answer. Compare these:
-
-```diagram-compare
-BAD: Messages that hide the story | fix | more changes | asdf | final version 2
-GOOD: Messages that answer “why?” | Add the SAVE10 discount rule | Refuse a code that the customer has already used | Base free shipping on the price before discounts
-caption: The same work, described in two ways
-```
-
-Write what the change **does**, in a short first line. If the reason isn't obvious, add a sentence below it. "Base free shipping on the price before discounts" is good. "Otherwise a $52 order costs more with the code than without it" makes it excellent.
-
-### When two people change the same line
-
-Git merges most work by itself. If you changed the checkout and Ben changed the footer, there is nothing to decide. But suppose you raised free shipping to $60 while Ben lowered it to $40. Git can't know who is right, so it stops and asks. This is a **merge conflict**, and it looks like this:
-
-```text
-<<<<<<< HEAD
-export const FREE_SHIPPING_CENTS = 6000;
-=======
-export const FREE_SHIPPING_CENTS = 4000;
->>>>>>> main
-```
-
-The top part is your branch, and the bottom part is what is on `main` now. Delete the three marker lines, keep the version that is right, and commit. The important word is **right**. Don't simply keep yours. Find out why Ben changed it, because sometimes the answer is a third number.
-
-After a merge, run the tests again, even when there was no conflict. Git compares **lines of text**. It has no idea whether the two changes make sense together. Remember the discount and the free shipping in Lesson 1: two different lines, no conflict, and a bug.
-
-Long-lived branches cause the most conflicts. A branch that lives for a day rarely has any. One that lives for a month is a project of its own to merge.
-
-### Why small pull requests win
-
-Reviewers are human, and attention runs out. SmartBear studied reviews at Cisco and found that people miss more problems once a change goes beyond about **200 to 400 lines**, or once they have been reading for about an hour. (SmartBear sells review tools, so it has a reason to care. Google's own advice to its engineers points the same way: about 100 lines is usually reasonable, and 1,000 is usually too much.)
-
-There's an old joke about this. Ask someone to review 10 lines, and they find 10 problems. Ask them to review 1,000 lines, and they say "looks good to me".
-
-### How to split a big change
-
-The discount code, done carelessly, could be one pull request of more than 1,000 lines. Here is how to break it up:
-
-1. **Move the tidying out.** Renaming `price` to `priceCents` in 31 files is safe and dull. Mixed in with a new rule, it buries the lines that matter. Give it its own pull request.
-2. **Send the database change first, alone.** Adding a new, empty column breaks nothing. The code that uses it can follow. (Lesson 11 explains why this order makes it safe to undo.)
-3. **Add the rules and their tests.** Nothing uses them yet, and that's fine.
-4. **Connect them** to the checkout, and then to the page.
-
-Two rules keep you out of trouble. **Each pull request does one kind of thing**, and **the store still works after every merge**. That second rule means you can stop halfway, go on vacation, and nothing is broken.
-
-What if a half-finished feature would be visible to shoppers? Hide it behind a switch until it is ready. That is a feature flag, and Lesson 9 covers it.
-
-### A description worth reading
-
-A reviewer opens your pull request knowing nothing. Three short parts are enough:
-
-- **What and why.** One or two sentences.
-- **How you checked it.** Which tests, and what you tried by hand.
-- **Where to look.** Point at the part that you are least sure about. It feels like admitting a weakness, and it's the most useful sentence you can write.
-
-## Interactive Sandbox Lab
-
-```sandbox
-type: ship-split-pr
-title: Live Lab — Split One Huge Change Into Safe Pieces
-prompt: The discount code has become one pull request of 1,068 lines. Give each piece a pull request number, so that every one is small, does one kind of thing, and leaves the store working.
-```
-
-## Real-World Code Snippet
-
-Here is a normal day with Git, from a new branch to a pull request. The last command uses GitHub's own tool, called `gh`:
+A **branch** lets you work on a copy of the history without disturbing anyone. The shared one is usually called `main`, and it should always work.
 
 ```bash
 git switch main
-git pull                          # start from the newest version
-git switch -c discount-rules      # make a branch and move onto it
+git pull
+git switch -c free-shipping-60
 
-# ...write the rule and its tests, then look before you save:
-git diff                          # what did I actually change?
-git add discount.js discount.test.js
-git commit -m "Add the SAVE10 discount rule"
-
-git push -u origin discount-rules
-gh pr create --title "Add the SAVE10 discount rule" --body-file description.md
+# change something, then look at it
+git diff
+git add shipping.js shipping.test.js
+git commit -m 'Raise free shipping to $60'
+git push -u origin free-shipping-60
 ```
 
-And this could be `description.md`:
+`git diff` deserves a moment every time. It shows exactly what you're about to save, including the line you added for debugging and forgot.
+
+## How two branches come together
+
+To **merge** two branches, Git looks at three versions: yours, theirs, and the one where both began, called the **base**. It compares them piece by piece:
+
+| Compared with the base | Result |
+|---|---|
+| Nobody changed it | Stays |
+| Only you changed it | Yours |
+| Only they changed it | Theirs |
+| Both made the same change | That change |
+| Both changed it differently | **Conflict**: a person decides |
+
+Without the base, Git couldn't know whether a line is new in one version or deleted in the other.
+
+A conflict isn't an error. It's a question. Git marks the place in the file:
+
+```text
+<<<<<<< HEAD
+const FREE_FROM = 6000;
+=======
+const FREE_FROM = 4000;
+>>>>>>> main
+```
+
+Above the line is your version, and below it is theirs. You replace all of it with what should be there. That might be one of the two, or a third. If you don't know why they changed it, ask.
+
+In the lab, you merge line by line.
+
+```sandbox
+type: ship-split-pr
+```
+
+## No conflict doesn't mean correct
+
+Git compares text. It doesn't know what the text means:
+
+```js
+// You renamed the function.
+const priceOf = (item) => item.cents;
+
+// They added a line that uses the old name.
+const sum = (items) => items
+  .reduce((all, one) => all + costOf(one), 0);
+
+try {
+  sum([{ cents: 4000 }]);
+} catch (error) {
+  console.log(error.message);
+}
+// costOf is not defined
+```
+
+The two changes are in different places, so Git merges them without a word, and the result is broken. Each branch worked on its own. So the tests have to run again on the **merged** code. Lesson 8 automates that.
+
+The longer a branch lives, the more of this collects. Bring the newest `main` into your branch often, and merge your work back within a day or two.
+
+## A pull request asks for a second look
+
+A **pull request**, or PR, says: here's a branch, please check it and take it in. GitLab calls it a **merge request**. It shows the difference, and people and automatic checks can comment on it.
+
+A good description answers three questions:
 
 ```markdown
-Adds the rule for SAVE10: 10% off orders of $20 or more, through December 31.
-Nothing uses it yet. The checkout comes in the next pull request.
+Raises free shipping from $50 to $60.
 
-**Checked:** 6 new unit tests. I broke the $20 minimum on purpose, and a test failed.
-
-**Please look closely at:** the rounding. 10% of $25.55 is 255.5 cents, and I round
-half a cent in the shopper's favor.
+**Why:** decided for spring.
+**Checked:** new tests at $59.99
+and $60.00.
+**Look closely at:** gift cards. They
+count toward the $60 now, and I'm
+not sure that's right.
 ```
 
-Notice `git diff` before the commit. Reading your own change first is the cheapest review there is. You'll often find a leftover `console.log`, or a file that you never meant to include.
+The last one is the most useful. You know better than anyone where you were unsure.
 
-## Gotchas / Common Misconceptions
+## Keep it small
 
-- **"No conflict means the merge is safe."** Git only compares text. Two changes can fit together perfectly on the page and still disagree.
-- **Committing secrets.** A password in a commit stays in the history after you delete the line. If it happens, change the password first, and clean up second.
-- **"Small pull requests are slower."** You open more of them. But each one is reviewed today, instead of waiting a week for somebody to find an hour.
+| Lines changed | What happens |
+|---|---|
+| Up to about 100 | Someone reads it properly, today |
+| 200 to 400 | About as much as one person can check with care |
+| 1,000 | People skim it and approve |
 
-## Active Recall Check
+These are rough numbers. A renamed function can touch 1,000 lines and be easy to check, while 20 lines of payment code may take an hour.
 
-1. Your change renames a word in 31 files, adds a database column, and adds a new discount rule. How would you split it, and why?
-2. Git merged your branch with no conflicts. Why should you still run the tests?
+A large task becomes small pull requests if you cut it so that **the app works after every one**:
 
-## Model Answer
+1. Tidy up first, without changing what the program does.
+2. Add the new column or table. Nothing uses it yet.
+3. Add the rule, with its tests. Nothing calls it yet.
+4. Connect it to the page.
 
-1. Make **three pull requests**: the rename alone, the new column alone, and then the rule with its tests. The rename is dull and would **hide the lines that matter**. The column goes in **before** the code that needs it, so that the store works after every merge. Each one can be reviewed quickly and undone by itself.
-2. Git compares **lines of text**, not meaning. Two people can change different lines that affect each other, such as a discount and a free-shipping limit. There is no conflict, but the result can still be wrong, and only running it will show that.
+Each can be checked by itself. And if step 4 causes trouble, you take back only step 4.
+
+## Never commit a secret
+
+Passwords and API keys don't belong in Git. Deleting one in the next commit doesn't help, because the history keeps the old version, and everyone with a copy has it. If it happens, **change the key right away**. Cleaning up the history comes second.
+
+```quiz
+title: Bringing work together
+
+# pick
+You changed line 12. A colleague changed line 40. Neither touched the other's line. What does Git do?
+- It reports a conflict, since both changed the same file | Files don't matter here. It compares piece by piece.
+* It takes both changes | For each piece, only one side differs from the base.
+- It keeps the newer of the two versions | Git doesn't go by time when it merges.
+
+# pick
+Two branches merge without a conflict. What does this tell you?
+- That the combined code works | Git compares text and doesn't run anything.
+- That they changed different files | They may well have changed the same file.
+* That no piece of text was changed in two different ways | Whether the parts still fit together is up to the tests.
+
+# order
+A discount needs a new column, a rule, and a field on the page. In which order do you merge the parts so that the app always works?
+1. The new column, which nothing uses yet
+2. The rule and its tests, which nothing calls yet
+3. The field on the page, connected to the rule
+= Each part only relies on what's already there. The other way around, the page would ask for something that doesn't exist.
+
+# pick
+You notice that you committed an API key yesterday and pushed it. What do you do first?
+- Delete the line and commit again | The key is still in yesterday's commit.
+- Rewrite the history so that it's gone | That's worth doing, but copies may already exist.
+* Get a new key and switch off the old one | From then on, it doesn't matter who has it.
+```

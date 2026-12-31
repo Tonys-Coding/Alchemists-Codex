@@ -1,148 +1,148 @@
 # 📍 Lesson 5 of 12 — Tests You Can Trust
 
-**Recap:** You can now test rules, connections, and code that talks to the outside world. As the tests pile up, a new problem appears. Some of them fail for no clear reason, and then pass when you run them again.
+A red test should mean one thing: something is broken. If tests also turn red for no reason, people learn to run them again until they're green, and one day they do that with a real bug.
 
-## Definition & Framing
+A test that sometimes passes and sometimes fails, while the code stays the same, is called **flaky**.
 
-A **flaky test** gives different answers for the same code. You change nothing, run it twice, and it passes once and fails once.
+## A small rate adds up
 
-Think of a smoke alarm that goes off at random. The first time, everybody leaves the building. By the tenth time, nobody looks up. Then there is a real fire. **A flaky test does its harm slowly: it teaches people to ignore red.**
+One test that fails by chance once in 100 runs doesn't sound bad. But a run is only green when every test in it passes:
 
-## Deep Explanation
+```js
+const falseAlarm = (tests, rate) =>
+  1 - (1 - rate) ** tests;
 
-### This happens to everyone
+const show = (x) => `${Math.round(x * 100)}%`;
+console.log(show(falseAlarm(1, 0.01)));
+// 1%
+console.log(show(falseAlarm(100, 0.01)));
+// 63%
+```
 
-Google wrote about this in 2016. Almost **16% of its tests** had failed at random at some point. When a test went from passing to failing, about **84%** of the time a flaky test was involved. If five out of six alarms are false, people stop believing the sixth.
+With 100 such tests, 63% of all runs are red without any reason. That's why a team can't shrug off a single flaky test. The share that you can afford is close to zero.
 
-### Why tests fail at random
+## Where chance gets in
 
-| Cause | In our store | The real fix |
+The same code and the same test give different results, so something else must differ:
+
+| What differs | Typical sign | Repair |
 |---|---|---|
-| **Fixed waits** | The test presses Apply, waits 200 ms, then looks. Sometimes the answer takes 300 ms | Wait **until** the answer appears |
-| **Shared data** | Two tests both use Ana's one and only `SAVE10` | Each test makes its own customer |
-| **Order** | A test passes only if another one ran before it | Each test sets up everything it needs |
-| **The clock** | It fails at midnight, or in another time zone | Hand the test a clock (Lesson 4) |
-| **The network** | It calls a real website that is sometimes slow | Use a fake for everyday runs |
-| **A real bug** | Two shoppers sometimes both buy the last lamp | **Fix the store, not the test** |
+| **How long something takes** | Fails on a busy computer | Wait for the event, not for a time |
+| **Leftovers** of other tests | Passes alone, fails with the others | Give each test its own data |
+| **The order** of the tests | Fails when shuffled | The same: rely on no other test |
+| **The clock** | Fails at night, or on the 31st | Hand in a fixed time |
+| **The network** | Fails when a service is down | Use a stand-in |
+| **Your code itself** | Fails now and then, everywhere | It's a real bug. Repair the code |
 
-Read the last row again. The test isn't always the problem.
+Don't skip the last row. If two things happen at once in your program and the result depends on which finishes first, that's a **race condition**. Your users have it too.
 
-### Waiting the right way
+## Waiting for the right thing
 
-Fixed waits are the most common cause, so they deserve a closer look. How long should a test wait for the discount to appear? If you choose 200 ms, it fails on a slow day. If you choose 10 seconds, it's steady, and every run wastes almost 10 seconds.
-
-![A test that waits a fixed 200 ms and sometimes looks too early, next to one that waits until the answer arrives](assets/fixed-wait.svg)
-
-> **How to read this diagram:** Time runs from left to right, and each bar is how long the answer took. In the top half, the test always looks at the same moment, marked with a line. The third answer arrives after it, so the test fails. In the bottom half, the test keeps checking and moves on the moment each answer arrives. It is faster on good days and patient on bad ones.
-
-So don't ask "how long does it take?" Ask **"how will I know that it's done?"** and wait for that. Browser tools such as Playwright do this for you when you use their built-in checks.
-
-### Is it the test, or the store?
-
-When a test fails now and then, it's tempting to add "try again up to three times" and move on. Sometimes that's reasonable for a short while. But look at what it can hide.
-
-Suppose the test says "the last lamp is only sold once", and it fails in about one run out of ten. The cause is in the store. It reads the stock, then writes it back, and two shoppers can slip in between. That is the **race condition** from the databases course. If the test tries three times, it'll almost always pass in the end. Your screen is green, and real shoppers still sometimes buy a lamp that doesn't exist.
-
-**A test that fails once in ten runs may have found a bug that happens once in ten orders.** So before you call a test flaky, find out *why* it failed.
-
-Here is a routine that works:
-
-1. **Repeat it.** Run it 50 times and count. Now you know how often it happens, and later you can prove that it's fixed.
-2. **Read the failure**, not only its color. What did the test see?
-3. **Ask which side is wrong**, the test or the store.
-4. **Fix the cause.** Then run it 50 times again.
-5. **If you can't fix it today**, move it out of the way of everyone else, and write down who will fix it and when. This is called **quarantine**. A quarantined test with no owner is only a deleted test that still takes up space.
-
-### What a coverage score tells you
-
-**Code coverage** measures which lines of your code ran while the tests were running. It sounds like a grade for your tests, but it isn't. Here's a test for the discount code from Lesson 2:
+The most common cause is waiting. A page asks for a price, and the answer comes a moment later. The test has to wait, and the obvious way is a fixed time:
 
 ```js
-test('discounts', () => {
-  applyDiscount(6400, 'SAVE10');
-  applyDiscount(1000, 'SAVE10');
-  applyDiscount(6400, 'HELLO');
-});
+await sleep(200);
+assert.equal(page.total, '$57.60');
 ```
 
-It checks **nothing**. There is no `assert` anywhere. Yet Node.js reports this:
+How long is long enough? Answers are usually quick and sometimes slow. If the wait is short, slow answers fail the test. If it's long enough for the slowest, every run pays for it.
 
-```text
-file        | line % | branch % | funcs % | uncovered lines
-discount.js | 100.00 |   100.00 |  100.00 |
-```
-
-A perfect score, from a test that can't notice a single wrong price. Coverage tells you which code ran. It can't tell you whether anybody looked at the result.
-
-So use it one way only. **Low coverage is a real warning:** those lines were never even run. High coverage promises nothing. If you want a tougher check, **mutation testing** tools such as Stryker make small breaks in your code and see whether any test notices. That is the "see it fail once" idea from Lesson 2, done by a machine.
-
-## Interactive Sandbox Lab
-
-```sandbox
-type: ship-flaky
-title: Live Lab — Run a Test 50 Times and Find Out Why It Fails
-prompt: Three tests pass most of the time. Run each one 50 times, work out the cause, and choose the fix that gets it to 50 out of 50 for the right reason.
-```
-
-## Real-World Code Snippet
-
-This small helper replaces fixed waits. The second test shows how to use it:
+The way out is to stop guessing. Look again and again, and go on as soon as the answer is there:
 
 ```js
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-
-/** Checks again and again until something is true, and gives up after a while. */
-async function waitFor(check, { timeoutMs = 5000 } = {}) {
-  const giveUpAt = Date.now() + timeoutMs;
+async function waitFor(check, limit = 5000) {
+  const end = Date.now() + limit;
   while (!(await check())) {
-    if (Date.now() > giveUpAt) throw new Error(`Still not true after ${timeoutMs} ms`);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    if (Date.now() > end) {
+      throw new Error('Waited too long');
+    }
+    await sleep(20);
   }
 }
 
-// A stand-in for the page. The answer takes between 50 and 400 ms to arrive.
-function pressApply(page) {
-  setTimeout(() => { page.message = 'You saved $6.40.'; }, 50 + Math.random() * 350);
-}
-
-// Flaky: right most of the time, and wrong whenever the answer takes over 200 ms.
-test('shows the saving (fixed wait)', { skip: 'kept here only to compare' }, async () => {
-  const page = { message: '' };
-  pressApply(page);
-  await new Promise((resolve) => setTimeout(resolve, 200));
-  assert.equal(page.message, 'You saved $6.40.');
-});
-
-// Steady: moves on as soon as the answer is there, however long it takes.
-test('shows the saving', async () => {
-  const page = { message: '' };
-  pressApply(page);
-  await waitFor(() => page.message !== '');
-  assert.equal(page.message, 'You saved $6.40.');
-});
+await waitFor(() => page.total !== '');
+assert.equal(page.total, '$57.60');
 ```
 
-There is still a limit of five seconds. Without one, a page that never answers would leave the test hanging forever. The limit is only for when something is broken, so it can be generous.
+The limit is only for the case that nothing ever comes. You can set it high, because a normal run never reaches it. Browser test tools such as Playwright wait this way by themselves.
 
-To run a test many times, use a loop in your terminal. This one stops at the first failure:
+In the lab, you see 50 answers arrive and place the wait yourself.
+
+```sandbox
+type: ship-flaky
+```
+
+## Leave nothing behind
+
+Suppose one test saves a customer called Ana, and another counts all customers and expects one. The second only passes if it runs first.
+
+Three habits prevent this:
+
+- **Fresh data for each test.** Create what you need inside the test, or in a function that every test calls.
+- **Unique names** where tests share a database, such as an email address with a random part.
+- **A shuffled order**, now and then. It brings hidden dependencies to light.
+
+## When a test turns red
+
+1. **Read the message.** What was expected, and what came?
+2. **Repeat it**, without changing anything. If it fails every time, it isn't flaky.
+3. **Decide who's wrong.** It can be the code, the test, or the rule that both follow.
+4. **Repair the cause.** Changing the expected value until it's green isn't a repair.
+
+To find out how often a test fails, repeat it many times and stop at the first failure:
 
 ```bash
-for i in $(seq 50); do node --test discount.test.js || break; done
+for i in $(seq 50); do
+  node --test price.test.js || break
+done
 ```
 
-## Gotchas / Common Misconceptions
+If you can't repair a flaky test today, take it out of the required checks, write down who will look at it, and set a date. That's called **quarantine**. Without a name and a date, it's just deleting.
 
-- **"It passed the second time, so it's fine."** It gave two answers to one question. One of them is wrong, and you don't know which yet.
-- **"We need 100% coverage."** People then write tests that run lines and check nothing. Ask for tests that would catch a mistake.
-- **"I'll make the wait longer."** That makes it rarer and every run slower. It comes back on the first busy day.
+Many tools can also **retry** a failed test and count it as passed if the second try works. That keeps people moving, and it also hides every race condition that a test would have shown you. If you use it, keep a list of the tests that needed it.
 
-## Active Recall Check
+## What coverage tells you
 
-1. A test for "the last lamp is only sold once" fails about one time in ten. A teammate suggests trying it again automatically when it fails. What would you say?
-2. A file has 100% code coverage. What do you know for certain, and what do you still not know?
+**Coverage** measures how much of your code ran during the tests. These three lines reach 100%:
 
-## Model Answer
+```js
+test('discounts', () => {
+  priceAfterCode(6400);
+  priceAfterCode(2000);
+  priceAfterCode(1999);
+});
+```
 
-1. Find out **why** it fails first. Here the test may be right and the **store may be wrong**: two shoppers can both read the stock before either saves it. Trying again would turn the screen green while real shoppers still buy a lamp that doesn't exist. Run it 50 times, read the failure, fix the store, and run it 50 times again.
-2. You know that **every line ran** while the tests were running. You don't know whether **anyone checked the results**. A test with no checks at all can reach 100%. Low coverage is a useful warning, but high coverage isn't proof.
+Every line ran, and nothing was checked. So a high number doesn't say that the tests are good. A low number is more useful: it shows you code that no test has ever touched.
+
+A stricter method is **mutation testing**. A tool such as Stryker changes your code in small ways, for example `>=` to `>`, and runs the tests each time. If they stay green, no test would notice that mistake. It's what you did by hand in lesson 2.
+
+```quiz
+title: Red for a reason
+
+# pick
+A test passes when you run it alone and fails when you run the whole file. What do you check first?
+- Whether the computer is fast enough | Speed would show up when it runs alone, too.
+* What the tests before it leave behind | Something in the shared data is different by the time it runs.
+- Whether the expected value is right | Then it would fail alone as well.
+
+# guess
+You have 50 tests. Each fails by chance in 2 of 100 runs. How many of 100 runs are red for no reason?
+scale: 0 to 100
+unit: runs
+answer: 64
+within: 14
+= 1 − 0.98⁵⁰ is about 0.64. Small rates multiply quickly.
+
+# pick
+Answers usually take 0.1 seconds, and sometimes 0.8. How should the test wait?
+- 1 second each time, to be on the safe side | It's slow on every run, and still fails if an answer takes 1.1 seconds.
+- 0.2 seconds, and retry if it fails | That hides the failures instead of removing them.
+* Until the answer is there, for up to 5 seconds | Normal runs stay quick, and slow answers get their time.
+
+# pick
+A file has 100% coverage. What do you know?
+* Every line ran while the tests ran | Whether anyone looked at the results is another question.
+- Every line was checked by a test | Running a line and checking its result are different things.
+- There are no bugs in these lines | A line can run in every test and be wrong each time.
+```

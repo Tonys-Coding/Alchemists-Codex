@@ -1,9 +1,10 @@
 /** Courses that have a shape of their own. Everything that shows such a course asks here, so each shape stays in its own file. */
-import { cabinet, drawerOf, indexCard, openDrawer } from './cabinet.mjs?v=2';
-import { clockwork, namePlate, wheelOf, wheelTurns } from './clockwork.mjs?v=1';
-import { lockArt, lockCard, lockOf, lockWall } from './locks.mjs?v=4';
+import { cabinet, drawerOf, indexCard, openDrawer } from './cabinet.mjs?v=3';
+import { chartSlip, seaChart, shipArrives, stopOf } from './chart.mjs?v=1';
+import { clockwork, namePlate, wheelOf, wheelTurns } from './clockwork.mjs?v=2';
+import { lockArt, lockCard, lockOf, lockWall } from './locks.mjs?v=5';
 
-export { numberStops } from './locks.mjs?v=4';
+export { numberStops } from './locks.mjs?v=5';
 
 /**
  * For each shape: the course's front page, the card above a lesson, what the course says about a lesson,
@@ -30,6 +31,13 @@ const SHAPES = {
     entryOf: wheelOf,
     finish: wheelTurns,
     how: 'Read a scroll, try its lab where it has one, then take the quiz at the end. Stamp the seal and its wheel starts to turn.',
+  },
+  chart: {
+    front: seaChart,
+    card: chartSlip,
+    entryOf: stopOf,
+    finish: shipArrives,
+    how: 'Read a scroll, try its lab where it has one, then take the quiz at the end. Stamp the seal and your ship sails on.',
   },
 };
 const shapeOf = (detail) => SHAPES[detail.form?.kind];

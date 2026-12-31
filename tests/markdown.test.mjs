@@ -48,6 +48,12 @@ describe('Markdown renderer', { concurrency: true }, () => {
     assert.match(html, /<td>1<\/td><td>2<\/td>/);
   });
 
+  test('colors code, and leaves the words of a plain text alone', async () => {
+    const words = 'Raises it from $50, for new customers. I\'m not sure.';
+    for (const lang of ['text', 'markdown']) assert.doesNotMatch(await renderSafely(`\`\`\`${lang}\n${words}\n\`\`\``), /tok-/, lang);
+    assert.match(await renderSafely('```js\nconst a = 1;\n```'), /<span class="tok-kw">const<\/span>/);
+  });
+
   test('draws steps and conversations as lists that fit any screen, and reads them out', async () => {
     const flow = await renderSafely('```diagram-flow\nAsk -> Search <all> -> Answer\ncaption: Three steps\n```');
     assert.match(flow, /<ol class="flow"><li>Ask<\/li><li>Search &lt;all&gt;<\/li><li>Answer<\/li><\/ol><figcaption>Three steps<\/figcaption>/);

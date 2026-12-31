@@ -3,7 +3,102 @@
   "category": "software-engineering",
   "categoryLabel": "Software Engineering",
   "familiarity": "new",
-  "scopeNote": "12-lesson beginner-to-production arc (🟢 New): testing, code review, automatic checks, safe releases, and recovery, following one discount code from its first test to the night it breaks. Includes a full lesson on reviewing AI-written code.",
+  "scopeNote": "12 lessons for beginners (🟢 New): how to test a change, share it, check it automatically, release it to a few people first, and take it back when something goes wrong. Includes a full lesson on code written by an AI.",
   "createdAt": "2026-12-26T18:00:00.000Z",
-  "updatedAt": "2026-12-26T18:00:00.000Z"
+  "updatedAt": "2026-12-31T18:00:00.000Z",
+  "form": {
+    "kind": "chart",
+    "intro": "Twelve lessons, from what can go wrong to a safety net that fits your project. Finish a lesson, and your ship sails on to the next island.",
+    "stops": [
+      {
+        "art": "ripple",
+        "teaches": "How a change can break something it never touched, and why small changes are safer.",
+        "takeaway": "Follow the dependencies forward to see what a change can reach. The earlier you find a mistake, the less it costs."
+      },
+      {
+        "art": "check",
+        "teaches": "How to choose the few inputs that show a mistake, and how to tell a good test from a useless one.",
+        "takeaway": "Test both sides of every limit, work out the result from the rule, and see the test fail once."
+      },
+      {
+        "art": "sizes",
+        "teaches": "What a test of one function can see, what a test of the whole app can see, and what each one costs.",
+        "takeaway": "Small tests point at the cause, and large ones notice what lies in between. Use the smallest that could catch it."
+      },
+      {
+        "art": "mask",
+        "teaches": "How to test code that needs a payment service, an email server, or a certain date.",
+        "takeaway": "Hand in from outside what you don’t control. A stand-in that’s kinder than the real thing hides mistakes."
+      },
+      {
+        "art": "glass",
+        "teaches": "Why some tests fail for no reason, and how to wait, clean up, and measure so that they don’t.",
+        "takeaway": "Wait until something is there, never for a fixed time. Coverage shows what ran, not what was checked."
+      },
+      {
+        "art": "branch",
+        "teaches": "How Git brings two people’s work together, and how to cut a big task into small pull requests.",
+        "takeaway": "Git compares text, not meaning. Keep each pull request small, and the app working after every one."
+      },
+      {
+        "art": "lens",
+        "teaches": "What to look for in someone else’s change, in which order, and how to say it.",
+        "takeaway": "Follow each value back to where it came from. If that’s the browser, don’t rely on it."
+      },
+      {
+        "art": "gate",
+        "teaches": "How a clean computer checks every change, and how to make it quick and impossible to walk around.",
+        "takeaway": "The release has to wait for every check. The longest chain decides how long that takes."
+      },
+      {
+        "art": "tide",
+        "teaches": "How to let a few people go first, and how many it takes until a number means something.",
+        "takeaway": "Small groups show big problems. For small ones you need more people, and four times as many for half the range."
+      },
+      {
+        "art": "quill",
+        "teaches": "Which mistakes to expect in code that an AI has written, and how to ask so that you can check it.",
+        "takeaway": "Tidy doesn’t mean correct. Write down the cases first, and only keep what you can explain."
+      },
+      {
+        "art": "anchor",
+        "teaches": "What to do first when a release breaks something, and how to change a database so that you can go back.",
+        "takeaway": "Stop the harm, then look for the cause. Going back brings back the code, never the database."
+      },
+      {
+        "art": "net",
+        "teaches": "How to choose checks that fit your project, and what to add first.",
+        "takeaway": "Checks help most when they don’t share a blind spot. Noticing and undoing quickly counts just as much."
+      }
+    ],
+    "sections": [
+      {
+        "name": "Tests",
+        "about": "How to find out by yourself, and early, that something is wrong.",
+        "lessons": 5
+      },
+      {
+        "name": "Working with others",
+        "about": "How changes come together, and who looks at them on the way.",
+        "lessons": 3
+      },
+      {
+        "name": "Going live",
+        "about": "How to release with care, and how to get back when it goes wrong.",
+        "lessons": 4
+      }
+    ],
+    "ending": {
+      "file": "capstone/final-challenge.md",
+      "name": "Final Challenge",
+      "line": "A release has gone wrong, and one of 32 changes did it. It’s best after all twelve lessons, but you can try it any time.",
+      "ready": "You’ve finished all twelve lessons. Now stop the harm, and find the one change of 32 that did it."
+    },
+    "pages": {
+      "capstone/final-challenge.md": "Final Challenge",
+      "capstone/cheatsheet.md": "Cheat Sheet",
+      "capstone/self-test.md": "Self-Test",
+      "references/shipping-checklists.md": "Shipping Checklists"
+    }
+  }
 }

@@ -2,13 +2,13 @@
  * The phone version of the site: which screen is showing, and what every button on it does.
  * Its screens are its own. What is saved, and how, is shared with the desktop version.
  */
-import { escapeHtml } from './lab-log.mjs?v=1';
+import { escapeHtml } from './lab-log.mjs?v=2';
 import { api } from './api.mjs?v=3';
-import { QUIZ_BANKS, saveLastVisited, scoreQuizAnswer } from './dashboard.mjs?v=18';
-import { showLab, tuckLabsAway } from './phone-lab.mjs?v=7';
-import { comparePart, fileScreen, finishPart, finishedSheet, lessonScreen, liftTitle, listSections, tidyHeadings } from './phone-lesson.mjs?v=7';
-import { lessonCard, numberStops } from './course-form.mjs?v=2';
-import { ICONS, plainSubject, row } from './phone-parts.mjs?v=4';
+import { QUIZ_BANKS, saveLastVisited, scoreQuizAnswer } from './dashboard.mjs?v=19';
+import { openForVisitors, visit } from './lab-room.mjs?v=5';
+import { comparePart, fileScreen, finishPart, finishedSheet, lessonScreen, liftTitle, listSections, tidyHeadings } from './phone-lesson.mjs?v=8';
+import { lessonCard, numberStops } from './course-form.mjs?v=3';
+import { ICONS, plainSubject, row } from './phone-parts.mjs?v=5';
 import {
   cardPath,
   cardsScreen,
@@ -29,16 +29,16 @@ import {
   searchScreen,
   todayScreen,
   youScreen,
-} from './phone-screens.mjs?v=7';
-import { mountQuestions, mountReview } from './quiz.mjs?v=4';
-import { closeSheet, dropSheets, makeDraggable, openSheet } from './phone-sheet.mjs?v=3';
+} from './phone-screens.mjs?v=8';
+import { mountQuestions, mountReview } from './quiz.mjs?v=5';
+import { closeSheet, dropSheets, makeDraggable, openSheet } from './phone-sheet.mjs?v=4';
 import {
   bindTypeScaleControls,
   mountHighlights,
   restoreReadingPosition,
   saveReadingPosition,
   stepTypeScale,
-} from './reader.mjs?v=10';
+} from './reader.mjs?v=11';
 import { buildReviewQueue, dayKey } from './review.mjs?v=1';
 import { chooseScheme, getRenderedScheme, readStoredScheme } from './theme.mjs?v=2';
 
@@ -253,7 +253,7 @@ export function createPhoneUi(app) {
     dropSheets();
     if (isSamePage) {
       route = target;
-      showLab(main, target.lab);
+      visit(main, target.lab);
       return;
     }
 
@@ -377,9 +377,8 @@ export function createPhoneUi(app) {
     const prose = document.getElementById('ph-prose');
     if (!prose) return;
     app.wireLessonExtras();
-    tuckLabsAway(prose, {
-      category: detail.category,
-      labHref: (index) => `${lessonHref(detail, lesson)}/lab/${index + 1}`,
+    openForVisitors(main, {
+      hrefOf: (index) => `${lessonHref(detail, lesson)}/lab/${index + 1}`,
       leave: () => goUp(lessonHref(detail, lesson)),
     });
     tidyHeadings(prose);
@@ -387,7 +386,7 @@ export function createPhoneUi(app) {
     mountHighlights(prose, detail.category, detail.slug, lesson.number, { event: 'selectionchange', signal: leaveScreen.signal });
     mountQuestions(prose, () => app.quizFor(detail, lesson, { onSaved: redrawLesson }));
     document.getElementById('ph-finish').innerHTML = finishPart(detail, lesson);
-    showLab(main, route.lab);
+    visit(main, route.lab);
     if (lesson.quiz) return;
     keepAnswer({
       value: detail.notes?.lessons?.[lesson.number]?.answer || '',
@@ -401,13 +400,13 @@ export function createPhoneUi(app) {
     const href = fileHref(detail, filePath);
     liftTitle(prose);
     app.wireLessonExtras();
-    tuckLabsAway(prose, { category: detail.category, labHref: (index) => `${href}/lab/${index + 1}`, leave: () => goUp(href) });
+    openForVisitors(main, { hrefOf: (index) => `${href}/lab/${index + 1}`, leave: () => goUp(href) });
     mountQuestions(prose, () => app.quizFor(detail, { number: filePath }));
     keepAnswer({
       value: detail.notes?.selfTest || '',
       save: (selfTestNote) => api.saveNote(detail.category, detail.slug, { selfTestNote }),
     });
-    showLab(main, route.lab);
+    visit(main, route.lab);
   }
 
   function openContents() {
@@ -524,7 +523,6 @@ export function createPhoneUi(app) {
     up: (el) => goUp(el.getAttribute('href')),
     swap: (el) => swapTo(el.getAttribute('href')),
     'go-to-course': () => goUp(courseHref(drawn.detail)),
-    'close-lab': () => goUp(lessonHref(drawn.detail, drawn.lesson)),
 
     contents: openContents,
     jump: (el, dialog) => {
@@ -705,15 +703,6 @@ export function createPhoneUi(app) {
     document.addEventListener('click', () => document.querySelectorAll('.toast').forEach((toast) => toast.remove()), { capture: true, signal });
     main.addEventListener('click', onClick, { signal });
     main.addEventListener('input', onInput, { signal });
-    main.addEventListener(
-      'cancel',
-      (event) => {
-        if (!event.target.matches('.ph-lab')) return;
-        event.preventDefault();
-        actions['close-lab']();
-      },
-      { capture: true, signal }
-    );
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintBrowserBar, { signal });
     for (const dialog of document.querySelectorAll('dialog.atelier-dialog')) {
       makeDraggable(dialog, { handle: dialog.querySelector('.dialog-header'), signal });

@@ -218,30 +218,8 @@ function renderVisualToggle(raw, assetBaseUrl) {
 }
 
 function renderSandboxBlock(raw) {
-  const fields = {};
-  for (const line of String(raw || '').split(/\r?\n/)) {
-    const m = line.trim().match(/^([a-z0-9_-]+)\s*:\s*(.+)$/i);
-    if (m) fields[m[1].toLowerCase()] = m[2].trim();
-  }
-  const type = fields.type || 'unknown';
-  const title = fields.title || 'Interactive In-Scroll Sandbox';
-  const prompt = fields.prompt || 'Experiment directly inside this scroll using live browser computation.';
-  blockSeq += 1;
-  const headingId = `sandbox-heading-${blockSeq}`;
-
-  return `
-    <section class="sandbox-card" data-sandbox-type="${escapeHtml(type)}" aria-labelledby="${headingId}">
-      <header class="sandbox-head">
-        <div class="sandbox-head-left">
-          <span class="sandbox-status-badge">${pxIcon('bolt')} LIVE SANDBOX</span>
-          <h3 id="${headingId}" class="sandbox-title">${escapeHtml(title)}</h3>
-        </div>
-        <span class="sandbox-runtime-tag">Local · Browser</span>
-      </header>
-      <p class="sandbox-prompt">${renderInline(prompt)}</p>
-      <div class="sandbox-body"></div>
-    </section>
-  `;
+  const type = raw.match(/^\s*type\s*:\s*(\S+)/im)?.[1] || 'unknown';
+  return `<section data-sandbox-type="${escapeHtml(type)}"></section>`;
 }
 
 /** Moments in order, one to a line: `when | title | what happened`. */

@@ -681,6 +681,10 @@
   font-weight: 500;
 }
 
+.s-tiny.is-tight {
+  font-size: 9.5px;
+}
+
 .s-tiny.is-lit {
   fill: var(--r-brass-lit);
 }
@@ -1760,7 +1764,7 @@
   }
 }
 
-.s-label.is-alarm {
+:is(.s-label, .s-small).is-alarm {
   fill: oklch(80% 0.12 40);
 }
 
@@ -2658,12 +2662,511 @@
   stroke-width: 2;
 }
 
+/* ---------- Shipping Code Safely ---------- */
+
+/* Lesson 1: rings that spread from a change, and the parts they reach */
+.ripple-ring {
+  fill: none;
+  stroke: var(--r-brass-lit);
+  stroke-width: 3;
+
+  &.is-far {
+    opacity: 0.55;
+  }
+}
+
+.ripple-part {
+  & > rect {
+    fill: var(--r-wood-dark);
+    stroke: var(--r-wood-lit);
+    stroke-width: 2;
+  }
+
+  & > .ripple-ring {
+    opacity: 0;
+  }
+
+  &.is-start > rect {
+    fill: var(--r-wax);
+    stroke: var(--r-wax-lit);
+  }
+
+  &.is-reached {
+    & > rect {
+      fill: var(--r-brass);
+      stroke: var(--r-shadow);
+    }
+
+    & > .s-label {
+      fill: var(--r-ink);
+    }
+  }
+
+  &.is-hit > .ripple-ring {
+    animation: ripple-spreads 700ms ease-out;
+  }
+}
+
+@keyframes ripple-spreads {
+  from {
+    opacity: 1;
+    r: 20px;
+  }
+
+  to {
+    opacity: 0;
+    r: 64px;
+  }
+}
+
+/* Lesson 2: pins with a letter on their heads */
+.pin-needle {
+  fill: none;
+  stroke: var(--r-iron-lit);
+  stroke-width: 3;
+}
+
+.tool-page ~ .pin-needle {
+  stroke: var(--r-wax);
+}
+
+.pin-head {
+  fill: var(--r-wax);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.pin.is-now > .pin-head {
+  fill: var(--r-wax-lit);
+  stroke: var(--r-brass-lit);
+  stroke-width: 3;
+}
+
+.pin-hole {
+  fill: none;
+  stroke: var(--r-ink-soft);
+  stroke-width: 1.5;
+}
+
+/* Lesson 3: a test that spans some pieces of an app */
+.span-cover {
+  fill: oklch(89% 0.095 90 / 0.16);
+  pointer-events: none;
+}
+
+.span-end {
+  fill: none;
+  stroke: var(--r-brass-lit);
+  stroke-width: 5;
+}
+
+.span-shaft {
+  stroke: var(--r-iron);
+  stroke-width: 8;
+}
+
+.span-joint {
+  fill: var(--r-iron-lit);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+
+  &.is-suspect {
+    fill: var(--r-wax-lit);
+  }
+
+  &.is-fine {
+    fill: var(--r-moss);
+  }
+}
+
+.span-piece {
+  &:not(.is-in) {
+    opacity: 0.5;
+  }
+
+  &.is-running > .result-board {
+    fill: var(--r-brass-dark);
+    stroke: var(--r-brass-lit);
+  }
+
+  &.is-fine > .result-board {
+    fill: var(--r-moss-dark);
+  }
+
+  &.is-suspect > .result-board {
+    fill: var(--r-wax-dark);
+    stroke: var(--r-wax-lit);
+  }
+}
+
+.search-place {
+  fill: var(--r-wood);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+
+  &.is-suspect {
+    fill: var(--r-wax);
+  }
+}
+
+.chance-bar.is-over {
+  fill: var(--r-wax-lit);
+}
+
+/* Lesson 4: a clock that a test brings along, and what two services answer */
+.clock-hand {
+  fill: none;
+  stroke: var(--r-ink);
+  stroke-linecap: round;
+  stroke-width: 4;
+
+  &.is-hour {
+    stroke-width: 7;
+  }
+}
+
+.calendar-top {
+  fill: var(--r-wax);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.result-board.is-sound {
+  fill: var(--r-moss-dark);
+}
+
+.coin-rim {
+  fill: none;
+  stroke: var(--r-brass-dark);
+  stroke-width: 2;
+}
+
+.service-roof {
+  fill: none;
+  stroke: var(--r-wax);
+  stroke-width: 9;
+}
+
+.answer-lamp {
+  fill: var(--r-shadow);
+  stroke: var(--r-iron-dark);
+  stroke-width: 2;
+
+  &.is-yes {
+    fill: var(--r-moss);
+  }
+
+  &.is-no {
+    fill: var(--r-wax-lit);
+  }
+}
+
+.answer-mark {
+  fill: none;
+  stroke-width: 3.5;
+
+  &.is-yes {
+    stroke: var(--r-moss);
+  }
+
+  &.is-no {
+    stroke: var(--r-wax-lit);
+  }
+}
+
+.still-open {
+  fill: oklch(89% 0.095 90 / 0.25);
+}
+
+.fake-range {
+  fill: oklch(72% 0.13 146 / 0.22);
+}
+
+.fake-stop {
+  fill: none;
+  stroke: var(--r-brass-lit);
+  stroke-width: 5;
+}
+
+.s-label.is-lit {
+  fill: var(--r-brass-lit);
+}
+
+/* Lesson 5: 50 answers, and how long the test waits for them */
+.waited {
+  fill: oklch(76% 0.125 82 / 0.2);
+
+  &.is-limit {
+    fill: oklch(72% 0.13 146 / 0.12);
+  }
+}
+
+.run-dot {
+  fill: var(--r-moss);
+
+  &.is-late {
+    fill: var(--r-wax-lit);
+  }
+}
+
+/* Lesson 6: whose line is it? */
+.merge-card {
+  &.is-mine.is-changed > .tag-paper,
+  &.is-mine.is-taken > .tag-paper {
+    fill: oklch(85% 0.1 84);
+  }
+
+  &.is-theirs.is-changed > .tag-paper,
+  &.is-theirs.is-taken > .tag-paper {
+    fill: oklch(80% 0.05 215);
+  }
+
+  &:not(.is-changed, .is-taken) > .tag-paper {
+    fill: var(--r-parchment-dark);
+  }
+
+  &.is-conflict > .tag-paper {
+    stroke: var(--r-wax-lit);
+    stroke-width: 4;
+  }
+
+  & > .tag-paper.is-torn {
+    fill: oklch(83% 0.09 34);
+  }
+
+  & > .tag-paper.is-lit {
+    stroke: var(--r-brass-lit);
+  }
+}
+
+/* Lesson 7: values in code, and a request whose numbers can be changed */
+.code-mark {
+  fill: transparent;
+  stroke: var(--r-parchment-dark);
+  stroke-width: 1.5;
+}
+
+.code-place {
+  &.is-passed > .code-mark {
+    fill: oklch(85% 0.1 84);
+    stroke: var(--r-brass-dark);
+  }
+
+  &.is-now > .code-mark {
+    fill: oklch(85% 0.1 84);
+    stroke: var(--r-wax);
+    stroke-width: 3;
+  }
+}
+
+.sight.is-crossed {
+  stroke: var(--r-wax-lit);
+  stroke-width: 3;
+}
+
+.tool-lines.is-thick {
+  stroke-width: 4;
+}
+
+.wheel-arrows {
+  fill: none;
+  stroke: var(--r-iron-lit);
+  stroke-width: 1.5;
+}
+
+/* Lesson 8: jobs in time */
+.job {
+  & > .job-bar {
+    fill: var(--r-brass);
+    stroke: var(--r-shadow);
+    stroke-width: 1.5;
+  }
+
+  &.is-lint > .job-bar {
+    fill: var(--r-brass-lit);
+  }
+
+  &.is-browser > .job-bar {
+    fill: oklch(80% 0.05 215);
+  }
+
+  &.is-build > .job-bar {
+    fill: var(--r-parchment-dark);
+  }
+
+  &.is-release > .job-bar {
+    fill: var(--r-wood-lit);
+  }
+
+  &.is-passed > .job-bar {
+    fill: var(--r-moss);
+  }
+
+  &.is-failed > .job-bar {
+    fill: var(--r-wax-lit);
+  }
+
+  &.is-skipped > .job-bar {
+    fill: var(--r-shadow);
+    stroke: var(--r-brass-dark);
+    stroke-dasharray: 3 3;
+  }
+
+  &.is-skipped > .s-tiny {
+    fill: var(--r-light-soft);
+  }
+}
+
+/* Lesson 9: people on their way to one of two versions */
+.stream {
+  fill: none;
+  stroke: oklch(89% 0.095 90 / 0.16);
+}
+
+.walker {
+  fill: var(--r-light-soft);
+
+  &.is-new {
+    fill: var(--r-brass-lit);
+  }
+
+  &.is-hurt {
+    fill: var(--r-wax-lit);
+  }
+}
+
+.luck-range {
+  & > rect {
+    fill: oklch(76% 0.125 82 / 0.35);
+    stroke: var(--r-brass);
+    stroke-width: 1.5;
+  }
+
+  & > circle {
+    fill: var(--r-brass-lit);
+    stroke: var(--r-shadow);
+    stroke-width: 2;
+  }
+
+  &.is-worse > rect {
+    fill: oklch(60% 0.19 30 / 0.45);
+    stroke: var(--r-wax-lit);
+  }
+
+  &.is-fine > rect {
+    fill: oklch(72% 0.13 146 / 0.4);
+    stroke: var(--r-moss);
+  }
+}
+
+/* Lesson 11: six steps, and the way back */
+.step-kind {
+  stroke: var(--r-shadow);
+  stroke-width: 1;
+
+  &.is-table {
+    fill: var(--r-wood);
+  }
+
+  &.is-code {
+    fill: var(--r-iron);
+  }
+}
+
+.step-card {
+  &.is-done > .tag-paper {
+    fill: oklch(82% 0.055 135);
+  }
+
+  &.is-stuck > .tag-paper {
+    fill: oklch(83% 0.09 34);
+  }
+}
+
+.way-back {
+  fill: none;
+  stroke: var(--r-brass-lit);
+  stroke-width: 4;
+}
+
+/* Lesson 12: planks with holes, and the problems that fall through */
+.plank {
+  fill: var(--r-wood-lit);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.plank-rod {
+  stroke: var(--r-iron-lit);
+  stroke-width: 5;
+}
+
+.trouble {
+  fill: var(--r-wax-lit);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+
+  &.is-caught {
+    fill: var(--r-moss);
+  }
+}
+
+.harm-area {
+  fill: oklch(60% 0.19 30 / 0.6);
+}
+
+/* Final Challenge: a string of changes, and the lens that tests one of them */
+.bead {
+  & > circle {
+    fill: var(--r-wood);
+    stroke: var(--r-brass);
+    stroke-width: 2;
+  }
+
+  &.is-good > circle {
+    fill: var(--r-moss-dark);
+    stroke: var(--r-moss);
+  }
+
+  &.is-bad > circle {
+    fill: var(--r-wax-dark);
+    stroke: var(--r-wax);
+  }
+
+  &.is-tested > circle {
+    stroke-width: 4;
+  }
+
+  &.is-found > circle {
+    fill: var(--r-wax-lit);
+    stroke: var(--r-brass-lit);
+    stroke-width: 4;
+  }
+}
+
+.lens-ring {
+  fill: oklch(89% 0.095 90 / 0.14);
+  stroke: var(--r-brass-lit);
+  stroke-width: 4;
+}
+
+.test-pip {
+  fill: none;
+  stroke: var(--r-light-soft);
+  stroke-width: 1.5;
+
+  &.is-used {
+    fill: var(--r-wax-lit);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .door-leaf {
     transition: none;
   }
 
-  .stage .s-glow {
+  .stage .s-glow,
+  .ripple-part.is-hit > .ripple-ring {
     animation: none;
   }
 }

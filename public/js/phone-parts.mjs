@@ -2,7 +2,7 @@
  * Small pieces that every phone screen is built from: icons, seals, progress beads, and list rows.
  * Each one returns HTML.
  */
-import { escapeHtml } from './lab-log.mjs?v=1';
+import { escapeHtml } from './lab-log.mjs?v=2';
 import { pxIcon } from './pixel-icons.mjs';
 
 /* ---------- Pixel pictures ---------- */
