@@ -1,9 +1,9 @@
-/** Encryption, lesson 7: seal a letter with a real signature, crack it with one word, and find a forgery. */
-import { asButton, backRoom, fromText, glide, group, label, makeStage, onDrag, onTap, set, shape, shuffled, waxStamp } from './lab-scene.mjs?v=1';
+/** Encryption, lesson 7: sign a message with a real private key, break the signature, and check four more. */
+import { asButton, backRoom, fromText, glide, group, label, makeStage, onDrag, onTap, set, sha256, shape, shuffled, toHex, waxStamp } from './lab-scene.mjs?v=1';
 
 const SIGNING = { name: 'ECDSA', namedCurve: 'P-256' };
 const WITH = { name: 'ECDSA', hash: 'SHA-256' };
-const LETTER = [['Pay'], ['the bearer', 'my brother', 'nobody'], ['ten', 'ninety', 'two'], ['crowns for the'], ['grey horse', 'old mill', 'gold ring'], ['by'], ['Friday', 'tonight', 'spring'], ['.']];
+const LETTER = [['Install'], ['version 2.1', 'version 1.0', 'version 9.9'], ['on'], ['all servers', 'one server', 'no servers'], ['by'], ['Friday', 'Monday', 'tonight'], ['.']];
 const HOLD = 850;
 
 const makeKeys = () => crypto.subtle.generateKey(SIGNING, false, ['sign', 'verify']);
@@ -26,7 +26,7 @@ function breakableSeal(bytes, size) {
 }
 
 async function build(room) {
-  const [mira, stranger] = await Promise.all([makeKeys(), makeKeys()]);
+  const [publisher, stranger] = await Promise.all([makeKeys(), makeKeys()]);
   let words = LETTER.map(() => 0);
   let seal = null;
   let hasCracked = false;
@@ -36,12 +36,17 @@ async function build(room) {
   desk.innerHTML = `
     <div class="letter">
       <p class="letter-text"></p>
-      <p class="letter-from">Mira, the brewer</p>
       <button type="button" class="letter-seal"></button>
+      <dl class="letter-facts">
+        <div><dt>SHA-256 of the message</dt><dd></dd></div>
+        <div><dt>Signature</dt><dd></dd></div>
+        <div><dt>Checked with the public key</dt><dd></dd></div>
+      </dl>
     </div>`;
   room.stage.append(desk);
   const textEl = desk.querySelector('.letter-text');
   const sealButton = desk.querySelector('.letter-seal');
+  const [hashEl, signatureEl, checkEl] = desk.querySelectorAll('dd');
   const text = () => LETTER.map((options, i) => options[words[i]]).join(' ').replace(' .', '.');
 
   const stamp = shape('svg', { viewBox: '-60 -60 120 120', 'aria-hidden': 'true' });
@@ -63,6 +68,13 @@ async function build(room) {
       })
     );
     sealButton.classList.toggle('is-broken', !isWhole);
+    signatureEl.textContent = seal ? `${toHex(seal).slice(0, 20)}…` : 'none yet';
+    checkEl.textContent = !seal ? '–' : isWhole ? 'valid' : 'not valid';
+    checkEl.className = !seal ? '' : isWhole ? 'is-good' : 'is-bad';
+    const now = text();
+    sha256(fromText(now)).then((hash) => {
+      if (now === text()) hashEl.textContent = `${toHex(hash).slice(0, 20)}…`;
+    });
   }
 
   textEl.addEventListener('click', async (event) => {
@@ -70,31 +82,31 @@ async function build(room) {
     if (!button) return;
     const i = Number(button.dataset.word);
     words = words.map((at, n) => (n === i ? (at + 1) % LETTER[i].length : at));
-    const isWhole = !seal || (await fits(mira, seal, text()));
+    const isWhole = !seal || (await fits(publisher, seal, text()));
     drawLetter(isWhole);
     textEl.querySelector(`[data-word="${i}"]`).focus({ preventScroll: true });
     if (!seal) {
       room.sound('tick');
-      room.say('Nobody has sealed this yet, so it can say anything. Press and hold the wax when the letter is as Mira wants it.');
+      room.say('A different message has a different hash. It isn’t signed yet, so you can still change it. Press and hold the seal to sign it.');
       return;
     }
     if (!isWhole) {
       if (!hasCracked) room.sound('crack');
       else room.sound('tick');
       hasCracked = true;
-      room.say(`Cracked. Now it says “${text()}” The seal was made for the other words, down to the last letter.`, 'is-bad');
+      room.say('Not valid. The message has a different hash now, and the signature was made for the old one. An attacker can change the words, but can’t make a new signature without the private key.', 'is-bad');
       return;
     }
     room.sound('seal');
     if (!hasCracked) return;
     room.reach(1);
-    room.say('Whole again. Nobody pressed it anew. It fits because every word is back where it was. A signature belongs to one exact text.', 'is-good');
+    room.say('Valid again, with the same signature. The message has its old hash back. A signature fits one exact message, down to the last letter.', 'is-good');
   });
 
   function askForSeal() {
     stamp.replaceChildren(shape('circle', { r: 40, class: 'seal-place' }), ring);
-    press.textContent = 'Press and hold';
-    sealButton.setAttribute('aria-label', 'Press and hold to seal the letter');
+    press.textContent = 'Press and hold to sign';
+    sealButton.setAttribute('aria-label', 'Press and hold to sign the message');
   }
 
   let holding = 0;
@@ -105,7 +117,7 @@ async function build(room) {
     await glide(HOLD, (t) => mine === holding && set(ring, { 'stroke-dashoffset': 327 * (1 - t) }), (t) => t);
     if (mine !== holding || seal) return;
     words = LETTER.map((_, i) => words[i]);
-    seal = await sign(mira, text());
+    seal = await sign(publisher, text());
     // What was sealed becomes the letter's true text, so changes are measured from here.
     LETTER.forEach((options, i) => options.length > 1 && words[i] && options.unshift(...options.splice(words[i], 1)));
     words = LETTER.map(() => 0);
@@ -113,11 +125,11 @@ async function build(room) {
     sealButton.classList.add('is-sealed');
     stamp.replaceChildren(breakableSeal(seal, 92));
     press.textContent = '';
-    sealButton.setAttribute('aria-label', 'Mira’s seal');
+    sealButton.setAttribute('aria-label', 'The signature');
     drawLetter();
     room.sound('seal');
     room.reach(0);
-    room.say('Sealed with Mira’s private key, which never leaves her pocket. Anyone can check it with her public key, and nobody else can make one.', 'is-good');
+    room.say('Signed. The message was hashed, and the hash was signed with your private key. Anyone who has your public key can check it, and only you can make it.', 'is-good');
   }
   function letGo() {
     if (seal) return;
@@ -132,9 +144,9 @@ async function build(room) {
   sealButton.addEventListener('keydown', (event) => (event.key === ' ' || event.key === 'Enter') && !event.repeat && (event.preventDefault(), hold()));
   sealButton.addEventListener('keyup', letGo);
 
-  /* ---------- Four letters, one of them real ---------- */
+  /* ---------- Four messages, one of them to be trusted ---------- */
 
-  const stage = makeStage({ height: 344, name: 'Four letters on a counter and a magnifying glass' });
+  const stage = makeStage({ height: 344, name: 'Four signed messages and a magnifying glass' });
   const lettersLayer = group({});
   const lens = group(
     { class: 'lens' },
@@ -146,16 +158,16 @@ async function build(room) {
   stage.append(backRoom({ height: 344, light: [180, 150, 230] }), lettersLayer, lens);
   let letters = [];
   let chosen = null;
-  let lensAt = [180, 318];
 
   async function layOut() {
-    const real = 'Two barrels of dark ale to the mill.';
-    const realSeal = await sign(mira, real);
+    const real = 'Version 2.1 fixes the login page.';
+    const realSeal = await sign(publisher, real);
+    const forged = 'Install this extra program as well.';
     letters = shuffled([
-      { text: real, seal: realSeal, keys: mira, isReal: true },
-      { text: 'Ninety crowns to the bearer.', seal: await sign(mira, 'Nine crowns to the bearer.'), keys: mira, flaw: 'The seal doesn’t fit the words. Mira sealed a letter, and somebody rewrote it afterwards.' },
-      { text: 'Free ale for the smith, for life.', seal: realSeal, keys: mira, flaw: 'This seal was lifted from another letter. It is Mira’s, but it was made for different words.' },
-      { text: 'Give my horse to the new guard.', seal: await sign(stranger, 'Give my horse to the new guard.'), keys: stranger, flaw: 'The seal is whole, but the key isn’t Mira’s. Anyone can make a key and write “Mira” on it. The guild has never heard of this one.' },
+      { text: real, seal: realSeal, keys: publisher, isReal: true },
+      { text: 'Version 2.2 needs your password.', seal: await sign(publisher, 'Version 2.2 needs a restart.'), keys: publisher, flaw: 'The publisher signed a message, and somebody changed the words afterwards. The hash is different, so the signature doesn’t fit.' },
+      { text: 'Turn off the firewall first.', seal: realSeal, keys: publisher, flaw: 'This is a real signature of the publisher, copied from another message. It fits that message’s hash and no other.' },
+      { text: forged, seal: await sign(stranger, forged), keys: stranger, flaw: 'The signature is valid, but only for the key that came with the message. No certificate says that this key is the publisher’s. Anyone can make a key pair and sign with it.' },
     ]);
     lettersLayer.replaceChildren(
       ...letters.map((letter, i) => {
@@ -173,10 +185,10 @@ async function build(room) {
           for (const item of letters) item.el.classList.toggle('is-aimed', item === letter);
           pickButton.disabled = false;
           const isWhole = await fits(letter.keys, letter.seal, letter.text);
-          const whose = letter.keys === mira ? 'The guild vouches for this key: it is Mira’s.' : 'The key says “Mira”. The guild doesn’t know it.';
-          room.say(`Letter ${i + 1}. ${isWhole ? 'The seal fits every word.' : 'The seal doesn’t fit these words.'} ${whose}`);
+          const whose = letter.keys === publisher ? 'Certificate: this public key belongs to the publisher.' : 'Certificate: none for this public key.';
+          room.say(`Message ${i + 1}. Signature: ${isWhole ? 'valid' : 'not valid'}. ${whose}`);
         };
-        onTap(letter.el, `Letter ${i + 1}: ${letter.text}`, () => {
+        onTap(letter.el, `Message ${i + 1}: ${letter.text}`, () => {
           room.sound('tick');
           moveLens(...letter.at);
           letter.read();
@@ -184,12 +196,11 @@ async function build(room) {
         return letter.el;
       })
     );
-    moveLens(180, 172);
-    room.say('All four say they’re from Mira. Drag the glass over each seal and read what it tells you.');
+    moveLens(180, 304);
+    room.say('All four claim to come from the publisher of an app. Drag the glass over each signature to check it.');
   }
 
   function moveLens(x, y) {
-    lensAt = [x, y];
     lens.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
   }
   asButton(lens, 'Magnifying glass', () => {
@@ -208,12 +219,12 @@ async function build(room) {
     },
   });
 
-  const [pickButton] = room.bench.buttons([['This one is real', pick, 'is-main']]);
+  const [pickButton] = room.bench.buttons([['I trust this one', pick, 'is-main']]);
   function pick() {
     if (!chosen) return;
     if (chosen.isReal) {
       room.reach(2);
-      room.say('That’s the one. The seal fits the words, and someone you trust vouches for the key. You need both. A certificate is that second part, written down.', 'is-good');
+      room.say('Right. The signature fits the message, and a certificate says whose key it is. You always need both: the first proves that nothing was changed, and the second proves who signed.', 'is-good');
       return;
     }
     room.sound('crack');
@@ -230,13 +241,13 @@ async function build(room) {
       room.stage.style.setProperty('--stage-shape', 360 / 344);
       layOut();
     } else if (index === 1) {
-      room.say('Now play the thief. Tap one of the underlined words to change it.');
+      room.say('Now change the signed message. Tap one of the underlined parts, and watch the hash and the check.');
     }
   };
   askForSeal();
   drawLetter();
   room.onTask(0);
-  room.say('This is Mira’s order. Change the underlined words if you like, then press and hold the wax to seal it.');
+  room.say('You publish an app, and this message goes to everyone who runs it. Press and hold the seal to sign it with your private key.');
 }
 
 const emblem = () =>
@@ -247,12 +258,11 @@ const emblem = () =>
     group({ transform: 'translate(12 18)' }, waxStamp([21, 14, 27, 10, 31, 6, 9], { size: 44 }))
   );
 
-export const sealLab = {
-  title: 'Mira’s wax seal',
-  sign: 'The sealer’s desk',
-  invite: 'Seal a letter with a real signature. Then change one word, and later catch three forgers.',
+export const signatureLab = {
+  title: 'Sign and verify',
+  invite: 'Sign a message with a real private key, break the signature by changing a word, then check four more.',
   emblem,
   size: { width: 360, height: 344 },
-  goals: ['Press the seal onto Mira’s letter', 'Crack the seal, then make it whole again', 'Four letters claim to be from Mira. Find the real one'],
+  goals: ['Sign the message with your private key', 'Change it until the signature fails, then make it valid again', 'Find the one message out of four that you can trust'],
   build,
 };

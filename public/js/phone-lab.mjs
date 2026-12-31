@@ -4,9 +4,9 @@
  */
 import { escapeHtml } from './ai-sandboxes.mjs?v=10';
 import { OLDER_LAB_GOALS } from './phone-lab-goals.mjs?v=2';
-import { openForVisitors, visit } from './lab-room.mjs?v=1';
+import { openForVisitors, visit } from './lab-room.mjs?v=2';
 import { ICONS, beads, tile } from './phone-parts.mjs?v=3';
-import { getCompletedLabs } from './sandboxes.mjs?v=12';
+import { getCompletedLabs } from './sandboxes.mjs?v=13';
 
 /** Controls taller than this share of the screen stay above the result, so they can't cover it. */
 const TALLEST_FOOTER = 0.42;

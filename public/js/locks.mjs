@@ -1,4 +1,4 @@
-/** The Encryption course's own shape: ten locks on a wall, one for each lesson, and how each of them fell. */
+/** The Encryption course's own shape: a wall of locks, one for each lesson, that open as the lessons are finished. */
 import { escapeHtml } from './ai-sandboxes.mjs?v=10';
 
 /** What is on the front of each lock, drawn in a box of 60 by 48 around the middle. */
@@ -16,8 +16,8 @@ const FACES = {
 };
 const BODIES = { box: 'wood', stamp: 'wood', wheel: 'brass', paint: 'brass', door: 'brass', wax: 'wood' };
 
-/** A lock's name, with hyphenated words kept in one piece. */
-const nameHtml = (name) => escapeHtml(name).replace(/\w+-\w+/g, '<span class="lock-keep">$&</span>');
+/** A lesson's title. Names like "Public-Key" and "End-to-End" stay on one line. */
+const titleHtml = (title) => escapeHtml(title).replace(/\w+(-\w+)+/g, '<span class="lock-keep">$&</span>');
 
 /** A padlock for one lesson. An open one has its shackle swung out. */
 export function lockArt(art, isOpen) {
@@ -30,10 +30,10 @@ export function lockArt(art, isOpen) {
     </svg>`;
 }
 
-/** The lock a lesson is about, in a course that is a wall of locks. */
+/** The lock that belongs to a lesson, in a course that is a wall of locks: { art, teaches, takeaway }. */
 export const lockOf = (detail, lesson) => (detail.form?.kind === 'locks' && detail.form.locks[lesson.number - 1]) || null;
 
-/** Everything a lesson shows above its title: the lock it is about, and whether that lock is open yet. */
+/** What a lesson shows above its title: what it teaches, or its main idea once it is finished. */
 export function lockCard(detail, lesson) {
   const lock = lockOf(detail, lesson);
   if (!lock) return '';
@@ -41,9 +41,8 @@ export function lockCard(detail, lesson) {
     <aside class="lock-card" id="lock-card">
       ${lockArt(lock.art, lesson.completed)}
       <div>
-        <p class="lock-kicker">Lock ${lesson.number} of ${detail.form.locks.length}</p>
-        <p class="lock-name">${nameHtml(lock.name)}</p>
-        <p class="lock-line">${escapeHtml(lesson.completed ? lock.fell : lock.held)}</p>
+        <p class="lock-kicker">${lesson.completed ? 'The main idea' : 'What you’ll learn'}</p>
+        <p class="lock-line">${escapeHtml(lesson.completed ? lock.takeaway : lock.teaches)}</p>
       </div>
     </aside>`;
 }
@@ -54,7 +53,7 @@ export function lockCard(detail, lesson) {
 export function lockWall(detail, linkTo) {
   const { form, lessons } = detail;
   const next = lessons.find((lesson) => lesson.hasContent && !lesson.completed);
-  const open = lessons.filter((lesson) => lesson.completed).length;
+  const done = lessons.filter((lesson) => lesson.completed).length;
   const items = lessons.map((lesson) => {
     const lock = lockOf(detail, lesson);
     const state = lesson.completed ? 'is-open' : lesson === next ? 'is-next' : '';
@@ -62,10 +61,11 @@ export function lockWall(detail, linkTo) {
       <li class="${state}">
         <a ${linkTo({ lesson })} ${lesson === next ? 'aria-current="step"' : ''}>
           ${lockArt(lock.art, lesson.completed)}
-          <span class="lock-kicker">${lesson.completed ? 'Open' : `Lock ${lesson.number}`}</span>
-          <span class="lock-name">${nameHtml(lock.name)}</span>
-          <span class="lock-line">${escapeHtml(lesson.title)}</span>
-          ${lesson.completed ? `<span class="lock-line is-fell">${escapeHtml(lock.fell)}</span>` : ''}
+          <span class="lock-words">
+            <span class="lock-kicker">Lesson ${lesson.number}${lesson.completed ? ', done' : ''}</span>
+            <span class="lock-name">${titleHtml(lesson.title)}</span>
+            <span class="lock-line">${escapeHtml(lesson.completed ? lock.takeaway : lock.teaches)}</span>
+          </span>
         </a>
       </li>`;
   });
@@ -73,13 +73,13 @@ export function lockWall(detail, linkTo) {
   return `
     <section class="lock-wall" aria-label="Lessons">
       <p class="lock-intro">${escapeHtml(form.intro)}</p>
-      <p class="lock-count">${open ? `${open} of ${lessons.length} open` : `${lessons.length} locks, all shut`}</p>
+      <p class="lock-count">${done ? `${done} of ${lessons.length} lessons done` : `${lessons.length} lessons`}</p>
       <ol>${items.join('')}</ol>
       ${
         ending
           ? `<a class="lock-ending" ${linkTo({ filePath: ending.file })}>
                <span class="lock-name">${escapeHtml(ending.name)}</span>
-               <span class="lock-line">${escapeHtml(open === lessons.length ? ending.ready : ending.line)}</span>
+               <span class="lock-line">${escapeHtml(done === lessons.length ? ending.ready : ending.line)}</span>
              </a>`
           : ''
       }

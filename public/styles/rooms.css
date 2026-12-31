@@ -681,6 +681,10 @@
   font-weight: 500;
 }
 
+.s-tiny.is-lit {
+  fill: var(--r-brass-lit);
+}
+
 .s-big {
   font: 700 19px/1 var(--font-display);
 }
@@ -734,7 +738,7 @@
   fill: var(--r-brass-lit);
 }
 
-/* ---------- The brass wheel ---------- */
+/* ---------- Letter ciphers ---------- */
 
 .wheel-shadow {
   fill: var(--r-shadow);
@@ -798,6 +802,12 @@
   pointer-events: none;
 }
 
+.pair-arrow {
+  fill: none;
+  stroke: var(--r-brass-lit);
+  stroke-width: 2.5;
+}
+
 .sky-bar {
   fill: var(--r-glass);
   stroke: var(--r-shadow);
@@ -821,7 +831,8 @@
 
 .room-note {
   display: grid;
-  align-items: center;
+  align-content: start;
+  gap: 0.25rem;
   min-block-size: 5.5rem;
   padding: 0.75rem 0.875rem;
   background-color: var(--r-parchment);
@@ -853,9 +864,9 @@
     }
   }
 
-  &:has(> .is-covered) {
-    background: repeating-linear-gradient(45deg, var(--r-wax-dark) 0 10px, oklch(39% 0.13 26) 10px 20px);
-    color: var(--r-light);
+  & > small {
+    color: var(--r-ink-soft);
+    font: 600 0.8125rem/1.4 var(--font-ui);
   }
 }
 
@@ -867,7 +878,7 @@
   }
 }
 
-/* ---------- Three sealed boxes ---------- */
+/* ---------- Encode, hash, encrypt ---------- */
 
 .box-wood {
   fill: var(--r-wood);
@@ -879,44 +890,8 @@
   }
 }
 
-.box-line {
-  fill: none;
-  stroke: var(--r-wood-dark);
-  stroke-width: 2;
-}
-
-.box-inside {
-  fill: var(--r-shadow);
-}
-
-.box-shadow {
-  fill: var(--r-shadow);
-  opacity: 0.45;
-}
-
-.box-glow {
-  fill: oklch(88% 0.13 86);
-}
-
-.box-plate,
-.box-lock {
-  fill: var(--r-brass);
-  stroke: var(--r-shadow);
-  stroke-width: 1.5;
-}
-
-.box-lock {
-  fill: var(--r-iron-lit);
-}
-
 .box-keyhole {
   fill: var(--r-shadow);
-}
-
-.box-ribbon {
-  fill: var(--r-wax-lit);
-  stroke: var(--r-shadow);
-  stroke-width: 1.5;
 }
 
 .tag-paper {
@@ -925,38 +900,44 @@
   stroke-width: 1.5;
 }
 
-.tag-string {
-  stroke: var(--r-light-soft);
-  stroke-width: 1.5;
-}
-
-.s-code,
-.tag-message {
+.s-code {
   fill: var(--r-ink-soft);
   font: 500 11.5px/1 var(--font-ui);
   pointer-events: none;
-}
 
-.tag-message {
-  fill: oklch(36% 0.11 148);
-  font: 700 13.5px/1 var(--font-display);
-
-  &.is-guess {
-    fill: var(--r-wax-dark);
+  & > .is-new {
+    fill: oklch(45% 0.18 28);
+    font-weight: 700;
   }
 }
 
-.box {
+.result-board {
+  fill: var(--r-wood-dark);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.result-answer {
+  fill: var(--r-wax-dark);
+  font: 700 18px/1 var(--font-display);
+  text-anchor: middle;
+  pointer-events: none;
+
+  &.is-good {
+    fill: oklch(36% 0.11 148);
+  }
+}
+
+.result {
   outline-offset: -4px;
 
-  &.is-aimed .tag-paper {
-    fill: oklch(94% 0.09 92);
+  &.is-aimed .result-board {
     stroke: var(--r-brass-lit);
-    stroke-width: 4;
+    stroke-width: 3;
   }
 
-  &.is-aimed .box-plate {
-    fill: var(--r-brass-lit);
+  &.is-open .tag-paper {
+    fill: oklch(89% 0.07 135);
   }
 }
 
@@ -990,13 +971,10 @@
   stroke-width: 1.5;
 }
 
-.room-guesses {
-  display: grid;
-  gap: 0.375rem;
-
-  &:empty {
-    display: none;
-  }
+.box-plate {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
 }
 
 .room-choice.is-wrapped {
@@ -1004,7 +982,7 @@
   grid-template-columns: 1fr 1fr;
 }
 
-/* ---------- One drop of ink ---------- */
+/* ---------- Inside AES ---------- */
 
 .ink-card,
 .ink-tile {
@@ -1061,7 +1039,7 @@
   fill: var(--r-brass);
 }
 
-.is-turning > .s-label {
+.is-turning > .s-small {
   fill: var(--r-brass-lit);
 }
 
@@ -1076,18 +1054,18 @@
     stroke-dasharray: 3 3;
   }
 
-  & .s-label {
+  & .s-small {
     fill: var(--r-light-soft);
     text-decoration: line-through;
   }
 }
 
-.gear.s-press .s-label {
+.gear.s-press .s-small {
   text-decoration: underline dotted 1.5px;
   text-underline-offset: 4px;
 }
 
-/* ---------- The locked picture ---------- */
+/* ---------- Encrypt a picture ---------- */
 
 .tiles {
   display: grid;
@@ -1122,7 +1100,7 @@
   }
 }
 
-/* ---------- The guessing machine ---------- */
+/* ---------- Cracking hashes ---------- */
 
 .ledger {
   fill: var(--r-parchment);
@@ -1209,6 +1187,16 @@
   pointer-events: none;
 }
 
+.message-text {
+  fill: var(--r-ink);
+  font: 700 18px/1 var(--font-ui);
+  pointer-events: none;
+
+  &.is-forged {
+    fill: oklch(45% 0.18 28);
+  }
+}
+
 .room-balance {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1240,7 +1228,19 @@
   }
 }
 
-/* ---------- Paint across the table ---------- */
+/* ---------- Public and private keys ---------- */
+
+.number-big {
+  fill: var(--r-ink);
+  font: 700 36px/1 var(--font-display);
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.tag-paper.is-lit {
+  stroke: var(--r-brass-lit);
+  stroke-width: 4;
+}
 
 .glass-wall {
   fill: oklch(90% 0.03 210 / 0.16);
@@ -1308,7 +1308,7 @@
   }
 }
 
-/* ---------- Mira's wax seal ---------- */
+/* ---------- Sign and verify ---------- */
 
 .letter-desk {
   padding: 1rem;
@@ -1333,9 +1333,37 @@
   font: 700 1.4375rem/2.1 var(--font-display);
 }
 
-.letter-from {
-  font: italic 1.125rem/1.4 var(--font-body);
-  text-align: end;
+.letter-facts {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding-block-start: 0.625rem;
+  border-block-start: 2px solid var(--r-parchment-dark);
+
+  & > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 0.75rem;
+  }
+
+  & dt {
+    color: var(--r-ink-soft);
+    font: 0.9375rem/1.4 var(--font-body);
+  }
+
+  & dd {
+    margin: 0;
+    font: 600 0.875rem/1.5 var(--font-ui);
+
+    &.is-good {
+      color: oklch(36% 0.11 148);
+    }
+
+    &.is-bad {
+      color: oklch(45% 0.18 28);
+    }
+  }
 }
 
 .letter-word {
@@ -1362,7 +1390,7 @@
   display: grid;
   justify-items: center;
   align-content: start;
-  min-block-size: 10rem;
+  min-block-size: 9.5rem;
   padding: 0;
   background: none;
   border: 0;
@@ -1443,7 +1471,7 @@
   stroke-linecap: square;
 }
 
-/* ---------- Before the password ---------- */
+/* ---------- The TLS handshake ---------- */
 
 .wire {
   fill: none;
@@ -1451,8 +1479,7 @@
   stroke-width: 3;
 }
 
-.wire-shackle,
-.pot-handle {
+.wire-shackle {
   fill: none;
   stroke: var(--r-iron-lit);
   stroke-width: 3;
@@ -1499,7 +1526,38 @@
   fill: oklch(83% 0.07 34);
 }
 
-/* ---------- The wheel that won't turn back ---------- */
+.message-card.is-sent .tag-paper {
+  fill: oklch(86% 0.07 135);
+}
+
+.room-marks {
+  display: grid;
+  gap: 0.375rem;
+
+  & > ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  & li {
+    padding: 0.25rem 0.625rem;
+    border: 2px dashed var(--r-brass-dark);
+    color: var(--r-light-soft);
+    font: 600 0.875rem/1.4 var(--font-ui);
+
+    &.is-marked {
+      background-color: var(--r-wax);
+      border: 2px solid var(--r-wax-lit);
+      color: oklch(98% 0.012 84);
+    }
+  }
+}
+
+/* ---------- The ratchet ---------- */
 
 .ratchet-teeth {
   fill: var(--r-brass);
@@ -1530,12 +1588,6 @@
   stroke-width: 2;
 }
 
-.fresh-paint {
-  fill: oklch(66% 0.13 195);
-  stroke: var(--r-shadow);
-  stroke-width: 2;
-}
-
 .note.is-open .tag-paper {
   fill: oklch(83% 0.07 34);
 }
@@ -1546,68 +1598,12 @@
   pointer-events: none;
 }
 
-/* ---------- A week at the vault ---------- */
+/* ---------- Envelope encryption ---------- */
 
 .shelf {
   fill: var(--r-wood-lit);
   stroke: var(--r-shadow);
   stroke-width: 1.5;
-}
-
-.vault-sky {
-  fill: oklch(72% 0.08 230);
-}
-
-.vault-sun {
-  fill: oklch(90% 0.15 92);
-}
-
-.is-night .vault-sky {
-  fill: oklch(27% 0.05 270);
-}
-
-.is-night .vault-sun {
-  fill: oklch(93% 0.02 90);
-}
-
-.vault-frame {
-  fill: none;
-  stroke: var(--r-wood-lit);
-  stroke-width: 4;
-}
-
-.vault-dark {
-  fill: oklch(14% 0.03 270);
-  pointer-events: none;
-}
-
-.candle {
-  fill: var(--r-parchment);
-  stroke: var(--r-shadow);
-  stroke-width: 1.5;
-}
-
-.candle-flame {
-  fill: oklch(86% 0.16 80);
-}
-
-.candle.is-out,
-.is-out > .candle {
-  opacity: 0.4;
-}
-
-.is-out > .candle-flame {
-  visibility: hidden;
-}
-
-.rosa-line {
-  stroke: var(--r-wax);
-  stroke-width: 3.5;
-  visibility: hidden;
-}
-
-.is-struck .rosa-line {
-  visibility: visible;
 }
 
 .safe-body {
@@ -1620,11 +1616,6 @@
   fill: var(--r-iron-dark);
   stroke: var(--r-iron-lit);
   stroke-width: 2;
-}
-
-.safe-spoke {
-  stroke: var(--r-brass);
-  stroke-width: 4;
 }
 
 .chest-plate {
@@ -1650,13 +1641,14 @@
     fill: oklch(76% 0.11 150);
   }
 
-  &.is-aimed .box-wood {
-    stroke: var(--r-brass-lit);
-    stroke-width: 3;
-  }
+  &.is-leaked {
+    & .box-wood {
+      fill: var(--r-wax);
+    }
 
-  &.is-risky .chest-plate {
-    fill: var(--r-wax-lit);
+    & .chest-plate {
+      fill: oklch(83% 0.07 34);
+    }
   }
 
   &.is-empty {
@@ -1664,28 +1656,13 @@
       fill: var(--r-wood-dark);
     }
 
-    & .chest-plate,
-    & .chest-key {
+    & .chest-front {
       visibility: hidden;
     }
   }
 }
 
-.vault-day {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  color: var(--r-light);
-  font: 600 0.9375rem/1.4 var(--font-ui);
-
-  & strong {
-    color: var(--r-brass-lit);
-    font: 700 1.25rem/1.3 var(--font-display);
-  }
-}
-
-/* ---------- Ten thieves ---------- */
+/* ---------- Ten attacks ---------- */
 
 .house {
   fill: var(--r-wood-dark);

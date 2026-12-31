@@ -2,7 +2,7 @@
  * Labs that have a room of their own. In a lesson such a lab is a door. Going through it fills the screen
  * with the room, and leaving puts the learner back at the door, on the same line of the lesson.
  *
- * A lab is { title, sign, invite, emblem, picture, goals, build }:
+ * A lab is { title, invite, emblem, goals, build }, and it shows what its lesson teaches, in the lesson's own words:
  *   emblem()     what can be seen through the half-open door
  *   goals        what to do in here, one at a time
  *   build(room)  draws the picture and its controls, and calls room.reach(n) when goal n is met
@@ -57,7 +57,7 @@ export function hangDoor(card, lab, hooks) {
   door.dataset.door = type;
   door.innerHTML = `
     <span class="door-words">
-      <span class="door-sign">${escapeHtml(lab.sign)}</span>
+      <span class="door-sign">Interactive lab</span>
       <span class="door-title" id="door-${type}">${escapeHtml(lab.title)}</span>
       <span class="door-invite">${escapeHtml(lab.invite)}</span>
       <span class="door-go"></span>

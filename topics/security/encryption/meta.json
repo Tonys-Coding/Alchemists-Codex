@@ -8,77 +8,67 @@
   "updatedAt": "2026-12-12T22:10:00.000Z",
   "form": {
     "kind": "locks",
-    "intro": "Each of these locks was the best there was, until somebody got past it. Finish a lesson to see how its lock fell, and why the next one had to be built.",
+    "intro": "Ten lessons, from what a key is to running encryption in a real app. Finish a lesson and its lock opens.",
     "locks": [
       {
-        "name": "The Painted Box",
         "art": "box",
-        "held": "Its tag is pure nonsense. Does that mean it’s locked?",
-        "fell": "It never needed a key."
+        "teaches": "What sets encoding, hashing, and encryption apart, and when to use which.",
+        "takeaway": "Only encryption has a key, so only encryption keeps a secret."
       },
       {
-        "name": "The Brass Wheel",
         "art": "wheel",
-        "held": "It guarded Caesar’s letters. You get a pencil.",
-        "fell": "Somebody counted the letters."
+        "teaches": "How simple ciphers work, how each one is broken, and why only the key should be secret.",
+        "takeaway": "A cipher needs many keys, no visible patterns, and no key used twice."
       },
       {
-        "name": "The Iron Grid",
         "art": "grid",
-        "held": "Thieves have had the drawings since 2001.",
-        "fell": "It didn’t. Thieves learned to go around it."
+        "teaches": "What AES does to 16 bytes, step by step, and what makes a good key.",
+        "takeaway": "AES is safe as long as its key is random."
       },
       {
-        "name": "The Mosaic",
         "art": "mosaic",
-        "held": "The iron lock again, one tile at a time.",
-        "fell": "The picture showed through."
+        "teaches": "ECB, CBC, CTR, and GCM, what a nonce is for, and how a tag detects changes.",
+        "takeaway": "Use AES-GCM, with a new nonce for every message."
       },
       {
-        "name": "The One-way Stamp",
         "art": "stamp",
-        "held": "What goes in never comes out.",
-        "fell": "Thieves guessed what went in, 22 billion times a second."
+        "teaches": "How to store passwords with a salt and a slow hash, and check messages with HMAC.",
+        "takeaway": "Passwords need a salt and a slow hash. Messages need an HMAC."
       },
       {
-        "name": "The Paint Pots",
         "art": "paint",
-        "held": "Two strangers share a secret in front of everyone.",
-        "fell": "Somebody stood in the middle and mixed with both."
+        "teaches": "Public and private keys, RSA, and how two sides agree on a secret in public.",
+        "takeaway": "Two strangers can calculate a shared secret in public, but they still have to check who the other one is."
       },
       {
-        "name": "The Wax Seal",
         "art": "wax",
-        "held": "Change one comma and it cracks.",
-        "fell": "People trusted a seal without asking whose it was."
+        "teaches": "How signing works, and how a certificate proves who owns a key.",
+        "takeaway": "A signature proves who approved a message. A certificate proves whose key it is."
       },
       {
-        "name": "The Front Door",
         "art": "door",
-        "held": "It’s on every website you visit.",
-        "fell": "The house behind it reads everything."
+        "teaches": "The TLS 1.3 handshake, message by message, and what HTTPS doesn’t hide.",
+        "takeaway": "HTTPS protects data on its way. It ends at the server."
       },
       {
-        "name": "The Ratchet",
         "art": "ratchet",
-        "held": "Its key is gone a second after it’s used.",
-        "fell": "Somebody picked up the unlocked phone."
+        "teaches": "How messengers keep changing keys, so one stolen key doesn’t open everything.",
+        "takeaway": "A key that has been deleted can’t be stolen."
       },
       {
-        "name": "The Vault",
         "art": "vault",
-        "held": "Millions of records, and you’re the keeper.",
-        "fell": "A key was left lying around."
+        "teaches": "Key services, envelope encryption, rotation, and the mistakes that leak keys.",
+        "takeaway": "Keep keys away from the data, and be ready to replace them."
       }
     ],
     "ending": {
-      "file": "capstone/ten-thieves.md",
+      "file": "capstone/final-challenge.md",
       "name": "Final Challenge",
-      "line": "Ten thieves are coming, one for every lock. Open the locks first, or take your chances now.",
-      "ready": "All ten locks are open. Ten thieves come tonight, one for each of them."
+      "line": "One lab with ten attacks, one from each lesson. It’s best after all ten, but you can try it any time.",
+      "ready": "You’ve finished all ten lessons. Now use them together against ten attacks."
     },
     "pages": {
-      "capstone/ten-thieves.md": "Final Challenge",
+      "capstone/final-challenge.md": "Final Challenge",
       "capstone/cheatsheet.md": "Cheat Sheet",
       "capstone/self-test.md": "Self-Test",
       "references/crypto-decision-matrix.md": "Encryption Decision Guide"

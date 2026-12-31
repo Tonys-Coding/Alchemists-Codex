@@ -99,16 +99,17 @@ topics/
 
 ## A Form for Every Course
 
-No two courses should feel alike, and no two lessons in a row should be built the same way. A course can have a form of its own, in `form` in its `meta.json`, but it always keeps its plain name, such as Encryption or Modern AI, and so do its pages, such as Cheat Sheet, Self-Test, and Final Challenge. In Encryption, every lesson is about one lock, the course page is the wall they hang on, and finishing a lesson shows how its lock fell. `public/js/locks.mjs` draws it.
+No two courses should feel alike, and no two lessons in a row should be built the same way. A course can have a form of its own, in `form` in its `meta.json`, but it always keeps its plain name, such as Encryption or Modern AI, and so do its pages, such as Cheat Sheet, Self-Test, and Final Challenge. In Encryption, the course page is a wall of locks, one for each lesson, and finishing a lesson opens its lock. `public/js/locks.mjs` draws it.
+
+The form is for the look, never for the text. Lessons explain their subject directly: what it is, how it works, its terms, how it compares, how it looks in code, and what goes wrong. They aren't wrapped in a story, a case, or the history of the field.
 
 Lessons are written with a few set pieces, each a fenced block:
 
 | Block | What it becomes |
 |---|---|
 | `quiz` | Sage's Scroll: 3 to 5 questions that end the lesson. The format is described at the top of `public/js/quiz-text.mjs`. |
-| `bet` | One question in the middle of the text, answered before the explanation. |
+| `bet` | A quick check: one question in the middle of the text, answered on the spot. |
 | `timeline` | Moments in order, one per line: `when \| title \| text`. |
-| `letter` | A message to judge, with `from:`, `to:`, `ask:`, and a `verdict:` to open. |
 
 `tests/scrolls.test.mjs` holds courses with a form to the rules: whole quizzes, a reason for every wrong answer, right answers that aren't given away by their length, no heading used twice, and no two neighbors with the same outline.
 
@@ -126,7 +127,7 @@ prompt: Encrypt a real payload with WebCrypto AES-256-GCM, then flip 1 ciphertex
 
 Every written course ships with a lab in every scroll:
 
-- **Encryption (11 labs):** each in a room of its own, `crypto-three-pillars` through `crypto-envelope-kms`, plus `crypto-ten-thieves` on the closing page. See [Labs With a Room](#labs-with-a-room).
+- **Encryption (11 labs):** each in a room of its own, `crypto-three-pillars` through `crypto-envelope-kms`, plus `crypto-ten-thieves`, the ten attacks of the Final Challenge. See [Labs With a Room](#labs-with-a-room).
 - **Modern AI (15 labs):** small teaching models, in `public/js/ai-sandboxes.mjs`.
 - **How Databases Work (13 labs):** `db-file-vs-database` through `db-choose`. The simulations are in `public/js/database-engine.mjs`, with no page code, so the tests can check each one against what its lesson teaches. The screens are in `public/js/database-sandboxes.mjs`.
 - **Shipping Code Safely (12 labs):** `ship-bug-path` through `ship-safety-net`, split the same way: `public/js/shipping-engine.mjs` and `public/js/shipping-sandboxes.mjs`.
@@ -136,6 +137,8 @@ The databases and shipping labs share their controls, tables, and goal list from
 ### Labs With a Room
 
 In a lesson, such a lab is a door. Going through it fills the screen with a picture to work on by hand, and leaving puts the reader back at the door, on the same line.
+
+A lab shows what its lesson teaches, in the lesson's own terms, and works without having read the lesson first. A small scenario is fine if a task needs one, as long as it stays inside the lab.
 
 - `public/js/lab-room.mjs` hangs the door and runs the room: one task at a time, a line that says what the picture shows, and the way out. `lab-scene.mjs` holds what the pictures are drawn and dragged with, and `public/styles/rooms.css` styles all of it.
 - Each lab is one file, `public/js/lab-*.mjs`, listed in `encryption-labs.mjs`. The ciphers behind them are in `cipher-core.mjs`, with no page code, so the tests can check them against Node's own.

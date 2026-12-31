@@ -9,13 +9,13 @@ import {
   formatRelativeDate,
   getLastVisited,
   resolveContinueTarget,
-} from './dashboard.mjs?v=15';
-import { lockWall } from './locks.mjs?v=1';
-import { renderMarkdown } from './markdown.mjs?v=12';
+} from './dashboard.mjs?v=16';
+import { lockWall } from './locks.mjs?v=2';
+import { renderMarkdown } from './markdown.mjs?v=13';
 import { DONE_SEAL, EMBLEM, ICONS, WAX_SEAL, bar, beads, group, row, tile, titleHtml } from './phone-parts.mjs?v=3';
-import { renderRatings } from './recall-card.mjs?v=3';
+import { renderRatings } from './recall-card.mjs?v=4';
 import { buildReviewQueue, dayKey, describeDay, reviewDay } from './review.mjs?v=1';
-import { LAB_COUNT, getCompletedLabs } from './sandboxes.mjs?v=12';
+import { LAB_COUNT, getCompletedLabs } from './sandboxes.mjs?v=13';
 
 export const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export const courseHref = ({ category, slug }) => `#/${category}/${slug}`;

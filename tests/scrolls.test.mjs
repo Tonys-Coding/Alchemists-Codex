@@ -123,10 +123,17 @@ describe('Courses with a form of their own', async () => {
       lessons.slice(1).forEach(({ name, text }, i) => assert.notEqual(outline(text), outline(lessons[i].text), name));
     });
 
-    test(`${slug}: every lesson has its lock, and every page goes by the same name everywhere`, async () => {
+    test(`${slug}: every lesson teaches: it defines its terms, shows them in a table or in code, and has one lab`, () => {
+      for (const { name, text } of lessons) {
+        assert.ok(text.match(/\*\*[^*\n]+\*\*/g).length >= 5, `${name} defines too little`);
+        assert.match(text, /^```js$|^\|[-| ]+\|$/m, name);
+        assert.equal(text.match(/^```sandbox$/gm).length, 1, name);
+      }
+    });
+
+    test(`${slug}: the course page says what every lesson teaches, and every page goes by the same name everywhere`, async () => {
       assert.equal(form.locks.length, lessons.length);
-      assert.equal(new Set(form.locks.map((lock) => lock.name)).size, lessons.length);
-      for (const lock of form.locks) assert.ok(lock.art && lock.held && lock.fell, lock.name);
+      for (const [i, lock] of form.locks.entries()) assert.ok(lock.art && lock.teaches && lock.takeaway, `lesson ${i + 1}`);
       for (const [page, name] of [[form.ending.file, form.ending.name], ...Object.entries(form.pages)]) {
         assert.equal((await fs.readFile(new URL(page, folder), 'utf8')).split('\n')[0], `# ${name}`);
       }

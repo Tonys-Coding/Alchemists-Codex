@@ -1,18 +1,25 @@
-/** Encryption, lesson 3: change one letter, pull it through AES, and watch the change spread like ink. */
-import { AES_STEPS, aesStages, countBits, expandKey } from './cipher-core.mjs?v=1';
+/** Encryption, lesson 3: follow one changed letter through the rounds of real AES. */
+import { AES_STEPS, aesStages, countBits, expandKey } from './cipher-core.mjs?v=2';
 import { backRoom, between, fromText, glide, group, isCalm, label, makeStage, onTap, pause, randomBytes, shape } from './lab-scene.mjs?v=1';
 
-const MESSAGE = 'MEET AT THE MILL';
+const MESSAGE = 'SIXTEEN BYTES OK';
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const TILE = 50;
-const GRID = { x: 22, y: 108 };
+const GRID = { x: 18, y: 108 };
 const LAST = 40;
-const GEARS = { swap: 'Swap', slide: 'Slide', mix: 'Mix', key: 'Key' };
+const STEPS = { swap: 'SubBytes', slide: 'ShiftRows', mix: 'MixColumns', key: 'AddRoundKey' };
 const WORDS = {
-  swap: 'Swap: every tile is traded for another by a fixed table.',
-  slide: 'Slide: each row moves along by a different amount.',
-  mix: 'Mix: the four tiles of a column are blended together.',
-  key: 'Key: a fresh piece of the secret key is laid over everything.',
+  swap: 'SubBytes replaced every byte, using the S-box.',
+  slide: 'ShiftRows moved row 2 by one place, row 3 by two, and row 4 by three.',
+  mix: 'MixColumns blended the four bytes of each column.',
+  key: 'AddRoundKey XORed every byte with this round’s key.',
+};
+/** What goes wrong in each step's absence. */
+const WITHOUT = {
+  swap: 'Without SubBytes the change still spreads, but everything left is simple XOR. One known message would be enough to decrypt all the others.',
+  slide: 'Without ShiftRows, no byte ever leaves its column.',
+  mix: 'Without MixColumns, a byte can move but never affects another byte.',
+  key: 'Without AddRoundKey the change still spreads, but the rounds no longer use the key. Anyone could undo them.',
 };
 const BLOT = 'M0 -19c8 -3 15 1 18 8c4 7 1 13 0 17c-3 9 -11 14 -19 13c-9 1 -16 -4 -18 -12c-3 -7 -1 -14 3 -19c4 -5 10 -8 16 -7z';
 
@@ -26,7 +33,7 @@ const gearPath = (reach) => {
 };
 
 function build(room) {
-  const stage = makeStage({ height: 330, name: 'A message of sixteen letters above a grid of sixteen tiles, with four gears beside it' });
+  const stage = makeStage({ height: 330, name: 'A block of 16 letters above the AES state, a grid of 4 by 4 bytes, with the four steps of a round beside it' });
   const lettersLayer = group({});
   const tilesLayer = group({ 'clip-path': 'url(#ink-grid)' });
   const gearsLayer = group({});
@@ -34,7 +41,7 @@ function build(room) {
   stage.append(
     shape('clipPath', { id: 'ink-grid' }, shape('rect', { x: GRID.x, y: GRID.y, width: TILE * 4, height: TILE * 4 })),
     backRoom({ height: 330, light: [122, 200, 190] }),
-    label('Tap a letter to change it', 180, 24, { class: 's-small' }),
+    label('One block, 16 bytes. Tap a letter to change it', 180, 24, { class: 's-small' }),
     lettersLayer,
     shape('rect', { x: GRID.x - 5, y: GRID.y - 5, width: TILE * 4 + 10, height: TILE * 4 + 10, class: 'ink-frame' }),
     tilesLayer,
@@ -59,20 +66,17 @@ function build(room) {
     return { el, blot, text };
   });
 
-  const gears = Object.entries(GEARS).map(([id, name], i) => {
+  const gears = Object.entries(STEPS).map(([id, name], i) => {
     const wheel = shape('path', { d: gearPath(21), class: 'ink-gear' });
     const el = group(
-      { class: `gear is-${id}`, transform: `translate(262 ${130 + i * 52})` },
+      { class: `gear is-${id}`, transform: `translate(248 ${130 + i * 52})` },
       shape('circle', { r: 4, class: 'ink-peg' }),
       wheel,
       shape('circle', { r: 5, class: 'ink-peg' }),
-      label(name, 31, 5, { 'text-anchor': 'start' })
+      label(name, 27, 4, { class: 's-small', 'text-anchor': 'start' })
     );
-    const canMove = id === 'slide' || id === 'mix';
-    if (canMove) {
-      el.append(shape('rect', { x: -25, y: -25, width: 118, height: 50, fill: 'transparent' }));
-      onTap(el, name, () => takeOut(id));
-    }
+    el.append(shape('rect', { x: -25, y: -25, width: 134, height: 50, fill: 'transparent' }));
+    onTap(el, `Take ${name} out`, () => takeOut(id));
     gearsLayer.append(el);
     return { id, el, wheel };
   });
@@ -86,11 +90,11 @@ function build(room) {
   });
 
   const slider = room.bench.slide({
-    name: 'Pull it through',
+    name: 'Step',
     min: 0,
     max: LAST,
     value: 0,
-    read: (at) => (at ? `Round ${Math.ceil(at / 4)}, ${GEARS[AES_STEPS[(at - 1) % 4]].toLowerCase()}` : 'The start'),
+    read: (at) => (at ? `Round ${Math.ceil(at / 4)}, ${STEPS[AES_STEPS[(at - 1) % 4]]}` : 'Plaintext'),
     change: (to) => {
       playing += 1;
       moveTo(to);
@@ -98,7 +102,7 @@ function build(room) {
   });
   const [play] = room.bench.buttons([['Run all ten rounds', run, 'is-main']]);
 
-  const inked = (stageIndex) => before[stageIndex].filter((byte, i) => byte !== after[stageIndex][i]).length;
+  const changedBytes = (stageIndex) => before[stageIndex].filter((byte, i) => byte !== after[stageIndex][i]).length;
 
   function calculate() {
     const other = [...MESSAGE];
@@ -139,7 +143,7 @@ function build(room) {
       text.classList.toggle('is-wet', ink > 0.3);
     });
     const settled = Math.round(at);
-    count.textContent = changed ? `${countBits(before[settled], after[settled])} of 128 bits differ` : 'Both messages are the same';
+    count.textContent = changed ? `${countBits(before[settled], after[settled])} of 128 bits changed` : 'The state: 4 × 4 bytes';
     const running = AES_STEPS[(Math.ceil(at) - 1) % 4];
     for (const gear of gears) {
       gear.el.classList.toggle('is-turning', at > 0 && gear.id === running);
@@ -149,34 +153,34 @@ function build(room) {
 
   function settle() {
     if (!changed) {
-      room.say('Both copies of the message are the same, so there’s no difference to follow yet. Tap a letter.');
+      room.say(place ? `${WORDS[AES_STEPS[(place - 1) % 4]]} Change a letter to see how far one change spreads.` : 'This is one block on its way into AES. Change a letter, and AES runs twice with the same key: once for each version. Red shows where the two differ.');
       return;
     }
-    const spread = inked(place);
+    const spread = changedBytes(place);
     const bits = countBits(before[place], after[place]);
     if (!place) {
-      room.say(`${MESSAGE[changed.at]} became ${changed.to}. Two messages, one letter apart. Pull the slider and follow the ink.`);
+      room.say(`${MESSAGE[changed.at]} became ${changed.to}, so 1 of the 16 bytes is different. Move the slider and follow the change.`);
       return;
     }
     const step = AES_STEPS[(place - 1) % 4];
-    const lead = missing.has(step) ? `${GEARS[step]} is out, so nothing happens here.` : place === LAST - 1 ? 'The last round skips the mixing.' : WORDS[step];
+    const lead = missing.has(step) ? `${STEPS[step]} is out, so nothing happens here.` : place === LAST - 1 ? 'The last round leaves out MixColumns.' : WORDS[step];
     if (missing.size) {
-      if (place >= 12 && spread < 16) {
+      const why = [...missing].map((id) => WITHOUT[id]).join(' ');
+      if (place >= 12 && spread < 16 && (missing.has('slide') || missing.has('mix'))) {
         room.reach(1);
-        room.say(`Ten rounds, and the ink still sits in ${spread === 1 ? 'one tile' : `${spread} tiles`}. A thief could now attack a small piece by itself.`, 'is-good');
-        return;
-      }
-      room.say(`${lead} ${spread} of 16 tiles inked.`);
+        room.say(`Round ${Math.ceil(place / 4)}, and only ${spread} of 16 bytes changed. ${why} An attacker could work on a small piece by itself.`, 'is-good');
+      } else if (place >= 12) room.say(why);
+      else room.say(`${lead} ${spread} of 16 bytes changed.`);
       return;
     }
     if (spread === 16) room.reach(0);
-    if (room.isMet(1) && place >= 8 && bits > 52 && bits < 76) {
+    if (room.task() === 2 && place >= 8 && bits > 52 && bits < 76) {
       room.reach(2);
-      room.say(`${bits} of 128, about half. That is what a coin flip for every bit would give, so nothing here points back to the letter you changed.`, 'is-good');
+      room.say(`${bits} of 128 bits changed, which is about half. A coin flip for each bit would do the same, so the result gives no hint about what you changed. This is the avalanche effect.`, 'is-good');
       return;
     }
-    if (spread === 16) room.say(`${lead} Every tile is inked${place > 8 ? ', and has been since round 2' : ', and this is only round 2 of 10'}.`, 'is-good');
-    else room.say(`${lead} ${spread} of 16 tiles inked.`);
+    if (spread === 16) room.say(`${lead} All 16 bytes are different now${place > 8 ? ', and have been since round 2' : ', and this is only round 2 of 10'}.`, 'is-good');
+    else room.say(`${lead} ${spread} of 16 bytes changed.`);
   }
 
   async function moveTo(to, ms = 160) {
@@ -190,7 +194,7 @@ function build(room) {
 
   async function run() {
     if (!changed) {
-      room.say('Change a letter first, so there’s something to follow.');
+      room.say('Change a letter first, so there’s a difference to follow.');
       return;
     }
     const mine = (playing += 1);
@@ -235,18 +239,17 @@ function build(room) {
     const gear = gears.find((item) => item.id === id);
     const isOut = missing.has(id);
     gear.el.classList.toggle('is-out', isOut);
-    gear.el.setAttribute('aria-label', isOut ? `Put ${GEARS[id]} back` : `Take ${GEARS[id]} out`);
+    gear.el.setAttribute('aria-label', isOut ? `Put ${STEPS[id]} back` : `Take ${STEPS[id]} out`);
     room.sound('crack');
     calculate();
     draw(Math.round(place));
-    if (isOut) room.say(`${GEARS[id]} is out. Pull the message through again and see how far the ink gets.`);
+    if (isOut) room.say(`${STEPS[id]} is out. Go through the rounds again and see how far the change gets.`);
     else settle();
   }
 
-  for (const id of ['slide', 'mix']) gears.find((item) => item.id === id).el.setAttribute('aria-label', `Take ${GEARS[id]} out`);
   room.onTask = (index) => {
-    if (index === 1) room.say('Slide and Mix lift off. Tap one of them, then pull the slider again.');
-    if (index === 2) room.say(missing.size ? 'Tap the empty peg to put the gear back, then look for the halfway point.' : 'Now watch the count under the tiles.');
+    if (index === 1) room.say('Tap a step to take it out, then go through the rounds again. Two of the four are what makes a change spread.');
+    if (index === 2) room.say(missing.size ? 'Tap the missing step to put it back, then go through the rounds and watch the number of changed bits.' : 'Go through the rounds and watch the number of changed bits.');
   };
   calculate();
   draw(0);
@@ -263,11 +266,10 @@ const emblem = () =>
     })
   );
 
-export const inkLab = {
-  title: 'One drop of ink',
-  sign: 'The locksmith’s bench',
-  invite: 'Change a single letter, run it through a real AES lock, and see how far the change gets.',
+export const aesLab = {
+  title: 'Inside AES',
+  invite: 'Change one letter of a block, go through the ten rounds, and see what each step is for.',
   emblem,
-  goals: ['Change one letter and pull it through until every tile is inked', 'Take out a gear so that the ink gets stuck', 'Put the gear back and find where half the bits differ'],
+  goals: ['Change a letter, and find the round where all 16 bytes are different', 'Take out a step so that the change stops spreading', 'Put it back, and find where about half of the bits are different'],
   build,
 };

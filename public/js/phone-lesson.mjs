@@ -1,9 +1,9 @@
 /** The phone screens for reading: a lesson, and a course's cheat sheet, self-test, and guides. */
 import { escapeHtml } from './ai-sandboxes.mjs?v=10';
-import { lockArt, lockCard, lockOf } from './locks.mjs?v=1';
-import { renderMarkdown } from './markdown.mjs?v=12';
+import { lockArt, lockCard, lockOf } from './locks.mjs?v=2';
+import { renderMarkdown } from './markdown.mjs?v=13';
 import { DONE_SEAL, ICONS, WAX_SEAL, titleHtml } from './phone-parts.mjs?v=3';
-import { courseHref, fileHref, lessonHref, modelAnswer, ratingButtons, topBar } from './phone-screens.mjs?v=4';
+import { courseHref, fileHref, lessonHref, modelAnswer, ratingButtons, topBar } from './phone-screens.mjs?v=5';
 import { dayKey, describeDay, reviewDay } from './review.mjs?v=1';
 
 /** Shorter names for the sections every lesson has. */
@@ -89,8 +89,8 @@ export function finishPart(detail, lesson) {
 export function finishedSheet(detail, lesson, review) {
   const isLast = detail.lessons.every((item) => item.completed);
   const lock = lockOf(detail, lesson);
-  const title = lock ? `${lock.name} is open` : isLast ? `${detail.title}, finished` : `${lesson.title}, sealed`;
-  const text = `${lock ? `${lock.fell} ` : ''}${isLast ? `That was the last of ${detail.lessons.length} lessons. ` : ''}${review ? `You’ll review it ${describeDay(review.due, dayKey())}.` : 'It’s in today’s reviews.'}`;
+  const title = lock ? `Lesson ${lesson.number} is done` : isLast ? `${detail.title}, finished` : `${lesson.title}, sealed`;
+  const text = `${lock ? `${lock.takeaway} ` : ''}${isLast ? `That was the last of ${detail.lessons.length} lessons. ` : ''}${review ? `You’ll review it ${describeDay(review.due, dayKey())}.` : 'It’s in today’s reviews.'}`;
   return {
     title,
     html: `

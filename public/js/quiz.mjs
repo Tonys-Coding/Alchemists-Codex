@@ -1,6 +1,6 @@
 /** Sage's scrolls on the page: one question at a time, an answer you can't take back, and why it was right. */
 import { escapeHtml } from './ai-sandboxes.mjs?v=10';
-import { renderInline } from './markdown.mjs?v=12';
+import { renderInline } from './markdown.mjs?v=13';
 import { isClose, parseQuiz, questionsForReview, ratingFor } from './quiz-text.mjs?v=1';
 
 const SAVED_PREFIX = 'codex-scroll-quiz:';
@@ -310,7 +310,7 @@ export function mountReview(el, { path, lesson, playSfx, rate, leave }) {
   });
 }
 
-/** A prediction in the middle of a lesson: one tap, no score, and the answer straight away. */
+/** A question in the middle of a lesson: one tap, no score, and the answer straight away. */
 export function mountBet(el, raw) {
   const { questions } = parseQuiz(`# pick\n${raw}`);
   if (!questions.length) {
@@ -318,7 +318,7 @@ export function mountBet(el, raw) {
     return;
   }
   const [question] = questions;
-  el.innerHTML = `<p class="bet-kicker">Place your bet</p><p class="quiz-ask">${renderInline(question.ask)}</p>`;
+  el.innerHTML = `<p class="bet-kicker">Quick check</p><p class="quiz-ask">${renderInline(question.ask)}</p>`;
   askPick(el, question, (isRight, said) => {
     el.classList.add('is-settled');
     // The answers can't be pressed any more, so this is where the reading goes on from.
