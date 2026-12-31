@@ -6,7 +6,7 @@ import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixe
 import { mountSandboxes } from './sandboxes.mjs?v=13';
 import { openForVisitors, visit } from './lab-room.mjs?v=2';
 import { isHomeScreenApp, openUpdate, startOfflineCopy } from './offline.mjs?v=1';
-import { createPhoneUi } from './phone.mjs?v=5';
+import { createPhoneUi } from './phone.mjs?v=6';
 import { initThemeControls } from './theme.mjs?v=2';
 import {
   animateCount,

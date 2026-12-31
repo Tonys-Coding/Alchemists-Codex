@@ -151,7 +151,14 @@ export function createPhoneUi(app) {
     const detail = await api.getTopic(category, topic);
     const { content } = await api.getTopicFile(category, topic, filePath);
     if (!content) throw new Error('That page isn’t in this course.');
-    return { title: detail.title, detail, filePath, html: fileScreen(detail, filePath, content, api.getAssetBaseUrl(category, topic)) };
+    return {
+      title: detail.title,
+      detail,
+      filePath,
+      html: fileScreen(detail, filePath, content, api.getAssetBaseUrl(category, topic)),
+      // Every drawing numbers its parts anew, so the html is never the same twice. The text is.
+      signature: JSON.stringify([detail.title, content]),
+    };
   }
 
   const loaders = {
