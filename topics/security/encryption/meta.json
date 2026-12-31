@@ -73,15 +73,15 @@
     ],
     "ending": {
       "file": "capstone/ten-thieves.md",
-      "name": "The last night",
+      "name": "Final Challenge",
       "line": "Ten thieves are coming, one for every lock. Open the locks first, or take your chances now.",
       "ready": "All ten locks are open. Ten thieves come tonight, one for each of them."
     },
     "pages": {
-      "capstone/ten-thieves.md": "The last night",
-      "capstone/cheatsheet.md": "The thief’s pocket guide",
-      "capstone/self-test.md": "The ten-lock exam",
-      "references/crypto-decision-matrix.md": "Which lock, by its proper name"
+      "capstone/ten-thieves.md": "Final Challenge",
+      "capstone/cheatsheet.md": "Cheat Sheet",
+      "capstone/self-test.md": "Self-Test",
+      "references/crypto-decision-matrix.md": "Encryption Decision Guide"
     }
   }
 }

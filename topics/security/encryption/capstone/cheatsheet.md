@@ -1,4 +1,4 @@
-# The thief's pocket guide
+# Cheat Sheet
 
 Everything from the ten lessons, in the order you'll need it: first what you notice, then what to do about it.
 

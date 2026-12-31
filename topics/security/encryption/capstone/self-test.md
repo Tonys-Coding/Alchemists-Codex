@@ -1,4 +1,4 @@
-# The ten-lock exam
+# Self-Test
 
 Ten questions, and none of them belongs to a single lesson. Take your time. You get one try at each, and an explanation right after.
 

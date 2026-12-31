@@ -99,7 +99,7 @@ topics/
 
 ## A Form for Every Course
 
-No two courses should feel alike, and no two lessons in a row should be built the same way. A course can have a form of its own, in `form` in its `meta.json`, but it always keeps its plain name, such as Encryption or Modern AI. In Encryption, every lesson is about one lock, the course page is the wall they hang on, and finishing a lesson shows how its lock fell. `public/js/locks.mjs` draws it.
+No two courses should feel alike, and no two lessons in a row should be built the same way. A course can have a form of its own, in `form` in its `meta.json`, but it always keeps its plain name, such as Encryption or Modern AI, and so do its pages, such as Cheat Sheet, Self-Test, and Final Challenge. In Encryption, every lesson is about one lock, the course page is the wall they hang on, and finishing a lesson shows how its lock fell. `public/js/locks.mjs` draws it.
 
 Lessons are written with a few set pieces, each a fenced block:
 

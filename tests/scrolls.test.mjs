@@ -123,11 +123,13 @@ describe('Courses with a form of their own', async () => {
       lessons.slice(1).forEach(({ name, text }, i) => assert.notEqual(outline(text), outline(lessons[i].text), name));
     });
 
-    test(`${slug}: every lesson has its lock, and every page it names exists`, async () => {
+    test(`${slug}: every lesson has its lock, and every page goes by the same name everywhere`, async () => {
       assert.equal(form.locks.length, lessons.length);
       assert.equal(new Set(form.locks.map((lock) => lock.name)).size, lessons.length);
       for (const lock of form.locks) assert.ok(lock.art && lock.held && lock.fell, lock.name);
-      for (const page of [form.ending.file, ...Object.keys(form.pages)]) await fs.access(new URL(page, folder));
+      for (const [page, name] of [[form.ending.file, form.ending.name], ...Object.entries(form.pages)]) {
+        assert.equal((await fs.readFile(new URL(page, folder), 'utf8')).split('\n')[0], `# ${name}`);
+      }
     });
   }
 
