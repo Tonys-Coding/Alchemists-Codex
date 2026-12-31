@@ -1,151 +1,143 @@
 # 📍 Lesson 7 of 13 — Storage Engines: B-Trees vs. LSM-Trees
 
-**Recap:** A B-tree keeps data sorted so it can be found in a few hops, and every write has to keep it sorted. That raises a question: what if you have far more writes than reads?
+The **storage engine** is the part of a database that writes data to disk and reads it back. Two designs dominate, and they disagree about one thing: what to do when a value changes.
 
-## Definition & Framing
+- A **B-tree** engine finds the page and **changes it where it is**.
+- An **LSM-tree** engine never touches old files. It **writes the new value somewhere else and tidies up later**. LSM stands for *log-structured merge*.
 
-A **storage engine** is the part of a database that decides how data is written to disk and read back. Two designs dominate.
+## Changing the page where it is
 
-- A **B-tree** engine finds the right page and **changes it where it is**.
-- An **LSM-tree** engine never changes old files. It **writes new ones and merges them later**. LSM stands for *log-structured merge*.
+The B-tree from the last lesson can hold more than an index. Many databases keep the table itself in one. To change an order, the engine walks to its page, changes it in memory, and later writes the page back to the same spot.
 
-Picture two ways to run an office. In the first, every new letter goes straight into the correct folder in the filing cabinet. That takes a moment per letter, but finding one later is easy. In the second, letters land in a tray on the desk. When the tray is full, you sort it and put the whole bundle on a shelf. Taking in letters is very quick, but finding one means checking the tray and then the bundles.
+That makes reading easy: each key has exactly one place. Writing costs more. If a hundred changed orders are on a hundred pages, a hundred pages have to be written, scattered over the disk. And a page is always written whole, even if only one number on it changed.
 
-## Deep Explanation
+## Collecting changes, then writing them in one go
 
-### B-trees: update in place
+An LSM engine collects changes in memory, already sorted, and writes them out in bulk:
 
-To change one order, a B-tree engine walks down the tree, loads the page, changes it in memory, and later writes that page back to the same spot on disk.
-
-If a hundred orders change on a hundred different pages, that is a hundred separate pages to write, scattered around the disk. If a page is full, it **splits** into two, and the signpost above has to change as well.
-
-Reading is steady and predictable. One path from top to bottom finds the answer, and each key lives in one place.
-
-### LSM-trees: collect, then write in one go
-
-An LSM engine handles the same changes in four steps:
-
-1. **Write it down in a log.** The change is added to the end of a file, so it survives a crash.
-2. **Put it in the memtable.** This is a sorted list kept in memory. As soon as the change is in both places, the write is done.
-3. **Flush.** When the memtable is full, it is written to disk in one long sweep as a sorted file, called an **SSTable** (*sorted string table*). That file is never edited again.
-4. **Compact.** In the background, several SSTables are merged into one. Old versions of the same key are thrown away.
-
-```diagram-flow
-Write arrives -> Add to the log -> Add to the memtable -> Flush a sorted file -> Merge files in the background
-caption: The path of a write in an LSM engine. The person waiting only waits for the first two steps.
+```timeline
+1 | Log | The change is added to the end of a log file, so that a crash can't lose it.
+2 | Memtable | It goes into a sorted list in memory, the **memtable**. Now the write counts as done.
+3 | Flush | When the memtable is full, it's written to disk as one sorted file, an **SSTable** (*sorted string table*). That file never changes again.
+4 | Compaction | In the background, several files are merged into one, and outdated values are left out.
 ```
 
-![An LSM tree on disk: small sorted files at the top are merged into fewer, larger ones below (Wikimedia Commons, CC BY-SA 4.0, by Ben Stopford)](assets/wikimedia/lsm-tree.png)
+Whoever is waiting for the write waits for the first two steps only: one short line in a log and a change in memory. The flush is fast too, because the disk writes one long piece instead of many scattered ones.
 
-> **How to read this diagram:** Each bar is one sorted file on disk. The top row, Level 0, holds the newest files, each one a memtable that was flushed. Follow the arrows down: several small files are merged into one bigger file on the next level, so there are fewer and larger files as you go. All the arrows point one way. Nothing ever goes back to edit a file.
+## Reading: newest first
 
-### The price: reading takes more looking
+The same key can now be in several places: the memtable, yesterday's file, last week's file. The engine looks from **newest to oldest** and stops at the first match. An older file may contain the key as well, but with an outdated value.
 
-An order might be in the memtable, or in the newest file, or in one from last week. The engine checks from **newest to oldest** and stops at the first match, because the newest version is the correct one. A key that doesn't exist is the worst case, since every file would need checking.
+The worst case is a key that doesn't exist, because then every file has to be checked. A **Bloom filter** helps with that. It's a small summary of each file that answers "is this key in here?" with either *definitely not* or *maybe*. All files that say "definitely not" are skipped without opening them.
 
-A clever trick helps. Each file comes with a **Bloom filter**, a tiny summary that can answer "is this key in here?" with either **"definitely not"** or **"maybe"**. Files that say "definitely not" are skipped without being opened.
+## Deleting is a kind of writing
 
-### Deleting without deleting
+If files never change, how do you delete anything? You write a marker that says "this key is gone", a **tombstone**. A reader meets it first, because it's newer, and stops there.
 
-If files are never edited, how do you remove something? You write a marker that says "this key is gone". The marker is called a **tombstone**. Readers see it first, because it is newer, and stop there. The old value and the tombstone both disappear during a later merge. So deleting data in an LSM database can briefly make it *bigger*.
+The old value and the tombstone disappear when their files are merged. Until then they take up space, so deleting data can make an LSM database *larger* for a while.
 
-### Comparing the two
-
-| | B-tree | LSM-tree |
-|---|---|---|
-| A write | Changes a page where it sits | Adds to memory, flushed in bulk later |
-| A read | One short path | May check several files |
-| Extra work | Rewrites a full page for a small change | Rewrites data again during merges |
-| Disk space | Pages are partly empty | Compact, but old versions wait to be cleaned up |
-| Feels like | Steady | Very fast writes, with background work |
-
-The extra writing in the third row has a name: **write amplification**. Both designs have it. They just pay at different times.
-
-### Why PostgreSQL and Cassandra chose differently
-
-**PostgreSQL** is a general-purpose database. Its users mix reads, updates, and complex questions, and they expect steady response times. Updating pages in place suits that. MySQL's InnoDB and SQLite made the same choice. PostgreSQL adds a twist: changing a row writes a new version of it, as Lesson 10 explains. But its tables and indexes are still pages that get rewritten where they sit.
-
-**Cassandra** was built to accept a constant flood of writes across many machines, such as messages, clicks, and sensor readings. Collecting writes in memory and flushing them in long sweeps suits that. RocksDB, ScyllaDB, and HBase work in a similar way.
-
-One warning about labels: the engine is separate from the family in Lesson 2. MongoDB is a document database, and its default engine, WiredTiger, uses B-trees.
-
-## Interactive Sandbox Lab
+In the lab you are the engine: you write, flush, look things up, and merge.
 
 ```sandbox
 type: db-lsm-lab
-title: Live Lab — Fill the Tray, Flush It, Merge It
-prompt: Save orders until the memtable flushes to a file. Look up an old order and count the places checked. Then merge the files and look it up again.
 ```
 
-## Real-World Code Snippet
+## Both designs pay, at different times
 
-This is a complete, tiny LSM engine. Real ones add logs, Bloom filters, and a lot of careful engineering, but the shape is the same:
+| | B-tree | LSM-tree |
+|---|---|---|
+| A write | Changes a page in place | Goes to memory, then to disk in bulk |
+| A read | One path to one place | May have to check several files |
+| Extra writing | A whole page for a small change | The same data again with every merge |
+| Extra space | Pages are never quite full | Old values wait to be merged away |
+| Behaves | Steadily | Very fast writes, with work in the background |
+
+Writing more than was changed is called **write amplification**. Reading more places than necessary is **read amplification**. No engine avoids both, so each one chooses which it can live with.
+
+B-tree engines are in PostgreSQL, MySQL's InnoDB, SQLite, and MongoDB, databases that have to do a bit of everything. LSM engines are in Cassandra, ScyllaDB, HBase, and RocksDB, which were built to take in an endless stream of writes: messages, clicks, measurements.
+
+The engine is independent of the family from lesson 2. MongoDB stores documents, and it does so in B-trees.
+
+PostgreSQL has a habit of its own. When a row changes, it writes a new version of the row and leaves the old one for a while. The pages are still changed in place, though. Lesson 10 explains what the versions are for.
+
+## A working LSM engine in 40 lines
+
+Real engines add the log, Bloom filters, and a great deal of care. The idea fits on one screen:
 
 ```js
-const TOMBSTONE = Symbol('deleted');
+const GONE = Symbol('tombstone');
 
 class TinyLsm {
   memtable = new Map();
-  files = []; // newest first; each one is a sorted list that never changes
-
-  constructor(limit = 3) { this.limit = limit; }
+  files = []; // newest first
 
   set(key, value) {
     this.memtable.set(key, value);
-    if (this.memtable.size >= this.limit) this.flush();
+    if (this.memtable.size > 2) this.flush();
   }
 
-  delete(key) { this.set(key, TOMBSTONE); } // a delete is just another write
+  delete(key) {
+    this.set(key, GONE);
+  }
 
   flush() {
-    this.files.unshift([...this.memtable].sort(([a], [b]) => a - b));
+    const sorted = [...this.memtable]
+      .sort(([a], [b]) => a - b);
+    this.files.unshift(new Map(sorted));
     this.memtable = new Map();
   }
 
   get(key) {
-    const places = [this.memtable, ...this.files.map((file) => new Map(file))];
-    for (const place of places) { // newest to oldest, stop at the first match
-      if (place.has(key)) {
-        const value = place.get(key);
-        return value === TOMBSTONE ? undefined : value;
-      }
+    // Newest first, stop at the first match
+    for (const place of
+      [this.memtable, ...this.files]) {
+      if (!place.has(key)) continue;
+      const value = place.get(key);
+      if (value !== GONE) return value;
+      return undefined;
     }
-    return undefined;
   }
 
   compact() {
-    const merged = new Map();
-    for (const file of [...this.files].reverse()) { // oldest first, so newer values win
-      for (const [key, value] of file) merged.set(key, value);
-    }
-    const live = [...merged].filter(([, value]) => value !== TOMBSTONE);
-    this.files = [live.sort(([a], [b]) => a - b)];
+    // Oldest first, so newer values win
+    const all = this.files.toReversed()
+      .flatMap((file) => [...file]);
+    const live = [...new Map(all)]
+      .filter(([, value]) => value !== GONE)
+      .sort(([a], [b]) => a - b);
+    this.files = [new Map(live)];
   }
 }
-
-const db = new TinyLsm();
-db.set(1001, 'packing'); db.set(1002, 'packing'); db.set(1003, 'packing'); // flushes file 1
-db.set(1001, 'shipped'); db.delete(1002); db.set(1004, 'packing');         // flushes file 2
-
-console.log(db.get(1001), db.get(1002), db.files.length); // shipped undefined 2
-db.compact();
-console.log(db.files[0].map(([key]) => key));             // [ 1001, 1003, 1004 ]
 ```
 
-Look at `get`. It never needs to know which file is "right". Reading from newest to oldest is enough.
+`get` never asks which file is right. Reading from newest to oldest is the whole rule.
 
-## Gotchas / Common Misconceptions
+```quiz
+title: Two ways to save a change
 
-- **"LSM is faster."** It is faster at taking in writes. Lookups of old or missing keys can be slower, and merging uses disk and processor time in the background. If merging falls behind, reads get slower and slower.
-- **"Deleting frees space right away."** In an LSM database it adds a tombstone first. Queues that constantly add and delete rows are a well-known way to slow Cassandra down.
-- **"I should pick a database by its engine."** Start with the shape of your data and your questions. The engine explains *why* a database behaves the way it does, and it matters most at very high write rates.
+# order
+Put the steps of a write in an LSM engine in order.
+1. Add it to the log
+2. Put it in the memtable
+3. Flush the full memtable to a sorted file
+4. Merge that file with older ones
+= The writer waits for the first two only. The rest happens later.
 
-## Active Recall Check
+# pick
+Key 1001 is in the memtable and in two files, each time with a different value. Which one counts?
+- The one in the largest file | Size says nothing about age.
+- The one in the oldest file, because it was saved first | It was the first value, and it has been changed since.
+* The one in the memtable | It's the newest place, so its value is the latest.
 
-1. Why can an LSM engine accept writes so quickly, and what does it have to do later to pay for that?
-2. In an LSM database, how does a delete work if the files on disk are never edited?
+# pick
+After you delete many rows from an LSM database, it takes up more space than before. Why?
+* Every delete adds a tombstone, and the old values are still there | Both go away when the files are merged.
+- The deleted rows are moved into a backup | There is no backup. They're still in the old files.
+- The files have to be padded with empty space | Files aren't changed after they're written, so nothing is padded.
 
-## Model Answer
-
-1. A write only has to be added to a **log** and a sorted list in **memory**. Later the list is written to disk in one long sweep, which avoids touching many scattered pages. The cost comes afterwards: reads may have to check **several files**, and the engine must keep **merging** files in the background to clear out old versions.
-2. It writes a **tombstone**, a marker that says the key is gone. Reads go from newest to oldest, so they meet the tombstone first and report that nothing is there. The old value and the marker are both removed during a later merge.
+# pick
+A Bloom filter answers "maybe" for a file. What does the engine know?
+- The key is in the file | "Maybe" isn't a promise. Sometimes the key isn't there.
+- The key was in the file and has been deleted | A filter knows nothing about deletes.
+* It has to look in the file to find out | Only "definitely not" saves the trip.
+```

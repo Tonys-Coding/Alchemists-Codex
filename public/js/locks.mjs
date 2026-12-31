@@ -17,7 +17,7 @@ const FACES = {
 const BODIES = { box: 'wood', stamp: 'wood', wheel: 'brass', paint: 'brass', door: 'brass', wax: 'wood' };
 
 /** A lesson's title. Names like "Public-Key" and "End-to-End" stay on one line. */
-const titleHtml = (title) => escapeHtml(title).replace(/\w+(-\w+)+/g, '<span class="lock-keep">$&</span>');
+export const titleHtml = (title) => escapeHtml(title).replace(/\w+(-\w+)+/g, '<span class="lock-keep">$&</span>');
 
 /** A padlock for one lesson. An open one has its shackle swung out. */
 export function lockArt(art, isOpen) {
@@ -38,7 +38,7 @@ export function lockCard(detail, lesson) {
   const lock = lockOf(detail, lesson);
   if (!lock) return '';
   return `
-    <aside class="lock-card" id="lock-card">
+    <aside class="lock-card" id="lesson-card">
       ${lockArt(lock.art, lesson.completed)}
       <div>
         <p class="lock-kicker">${lesson.completed ? 'The main idea' : 'What you’ll learn'}</p>

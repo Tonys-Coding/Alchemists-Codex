@@ -193,6 +193,30 @@ function makeBench(el, playSfx) {
   };
 }
 
+/**
+ * Whoever works with keys must not lose their place when the thing they just pressed goes away.
+ * The next thing to press takes over: beside the old one if possible, or else the way on.
+ */
+function keepPlace(room) {
+  const areas = ['.room-stage', '.room-bench'].map((selector) => room.querySelector(selector));
+  let area = null;
+  let isByKeys = false;
+  let timer = 0;
+  const canPress = (el) => el.isConnected && !el.disabled && el.getAttribute('aria-disabled') !== 'true' && el.getClientRects().length > 0;
+  const look = () => {
+    timer = 0;
+    const now = document.activeElement;
+    if (!room.open || !isByKeys || !area || (now !== document.body && (!room.contains(now) || canPress(now)))) return;
+    const places = [area, room.querySelector('.room-foot'), ...areas].flatMap((part) => [...part.querySelectorAll('button, input, [tabindex="0"]')]);
+    (places.find(canPress) || room.querySelector('.room-task h2')).focus();
+  };
+  room.addEventListener('keydown', () => { isByKeys = true; });
+  room.addEventListener('pointerdown', () => { isByKeys = false; });
+  room.addEventListener('focusin', ({ target }) => { area = areas.find((part) => part.contains(target)) || null; });
+  const watcher = new MutationObserver(() => { timer ||= setTimeout(look, 60); });
+  for (const part of areas) watcher.observe(part, { subtree: true, childList: true, attributeFilter: ['hidden', 'disabled', 'aria-disabled', 'class', 'display'] });
+}
+
 function furnish(room) {
   const { lab, hooks } = room;
   const find = (selector) => room.querySelector(selector);
@@ -280,6 +304,7 @@ function furnish(room) {
 
   showTask();
   lab.build(place);
+  keepPlace(room);
   const { width, height } = place.stage.querySelector('svg.stage')?.viewBox.baseVal || lab.size;
   place.stage.style.setProperty('--stage-shape', width / height);
 }

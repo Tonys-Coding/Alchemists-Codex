@@ -203,6 +203,83 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
     });
   });
 
+  describe('the parts of a scroll, beside it', () => {
+    const LESSON = '#/databases/how-databases-work/lesson/6';
+    const openLesson = async () => {
+      await fs.cp(new URL('../topics/databases/how-databases-work', import.meta.url), path.join(topicsDir, 'databases/how-databases-work'), { recursive: true });
+      page = await chrome.openPage(`${baseUrl}${LESSON}`);
+      await page.waitFor(() => document.querySelectorAll('.part-link').length > 3);
+    };
+    const current = () => page.evaluate(() => document.querySelector('.part-link[aria-current]')?.textContent.replace(/\s+/g, ' ').trim());
+    const toggle = () => page.evaluate(() => document.querySelector('#btn-toggle-parts').click());
+
+    test('lists every section, the lab, and the quiz, and there is no strip of parts across the top', async () => {
+      await openLesson();
+      const seen = await page.evaluate(() => ({
+        list: [...document.querySelectorAll('.part-name')].map((el) => el.textContent),
+        sections: [...document.querySelectorAll('.prose > h2[id]:not(:first-child)')].map((el) => el.textContent.trim()),
+        isBeside: document.querySelector('#parts').getBoundingClientRect().left >= document.querySelector('.prose').getBoundingClientRect().right,
+        isAbove: Boolean(document.querySelector('.scroll-toc-bar, .scroll-toc-pill')),
+      }));
+      const labAt = seen.list.findIndex((name) => name.startsWith('Lab: '));
+      assert.ok(labAt > 0, 'the lab stands between the sections, where it is in the scroll');
+      assert.equal(seen.list.at(-1), 'Quiz');
+      assert.deepEqual(seen.list.filter((name, i) => i !== labAt && name !== 'Quiz'), seen.sections);
+      assert.deepEqual([seen.isBeside, seen.isAbove], [true, false]);
+    });
+
+    test('jumps to a part, and follows the reader', async () => {
+      await openLesson();
+      assert.match(await current(), /^1 /);
+      await page.evaluate(() => document.querySelectorAll('.part-link')[3].click());
+      await page.waitFor(() => {
+        const { top } = document.getElementById(document.querySelectorAll('.part-link')[3].dataset.jumpSec).getBoundingClientRect();
+        return top >= 0 && top < 200;
+      });
+      const jumped = await current();
+      assert.equal(jumped, await page.evaluate(() => document.querySelectorAll('.part-link')[3].textContent.replace(/\s+/g, ' ').trim()));
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+      await page.waitFor(() => document.querySelector('.part-link[aria-current]').textContent.trim().endsWith('Quiz'));
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      await page.waitFor(() => /^\s*1\s/.test(document.querySelector('.part-link[aria-current]').textContent));
+    });
+
+    test('folds up, gives the room to the text, and stays that way', async () => {
+      await openLesson();
+      const look = () =>
+        page.evaluate(() => ({
+          width: Math.round(document.querySelector('#parts').getBoundingClientRect().width),
+          isOpen: document.querySelector('#btn-toggle-parts').getAttribute('aria-expanded'),
+        }));
+      const open = await look();
+      await toggle();
+      await page.waitFor((before) => document.querySelector('#parts').getBoundingClientRect().width < before / 2, open.width);
+      const folded = await look();
+      assert.deepEqual([open.isOpen, folded.isOpen], ['true', 'false']);
+      // The numbers still work.
+      await page.evaluate(() => document.querySelectorAll('.part-link')[2].click());
+      await page.waitFor(() => window.scrollY > 200);
+      await page.evaluate(() => { location.hash = location.hash.replace(/6$/, '7'); });
+      await page.waitFor(() => document.querySelector('.prose')?.textContent.includes('LSM') && document.querySelectorAll('.part-link').length > 3);
+      assert.deepEqual(await look(), folded, 'in the next lesson too');
+      await toggle();
+      await page.waitFor((before) => Math.round(document.querySelector('#parts').getBoundingClientRect().width) === before, open.width);
+    });
+
+    test('on a narrow window, the list opens over the page and closes after a jump', async () => {
+      await openLesson();
+      await page.setSize({ width: 1000, height: 720, isPhone: false });
+      const isOpen = () => page.evaluate(() => document.querySelector('.parts-list').getClientRects().length > 0);
+      await page.waitFor(() => !document.querySelector('.parts-list').getClientRects().length);
+      await toggle();
+      assert.equal(await isOpen(), true);
+      await page.evaluate(() => document.querySelectorAll('.part-link')[2].click());
+      await page.waitFor(() => window.scrollY > 200);
+      assert.equal(await isOpen(), false);
+    });
+  });
+
   test('lesson recall notes still save on their own', async () => {
     page = await chrome.openPage(`${baseUrl}#/databases/test-course/lesson/1`);
     await page.waitFor(() => Boolean(document.querySelector('#recall-answer-input')));
@@ -405,21 +482,6 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
    * option, and anything else presses a button. "+" stands for a space.
    */
   const WALKTHROUGHS = {
-    'databases/how-databases-work': {
-      'db-file-vs-database': 'run storage=database run storage=file accident=crash run accident=bad run',
-      'db-family-match': 'family=document family=key-value question=history family=graph question=similar',
-      'db-normalize': 'email cancel kind=separate email cancel',
-      'db-query-builder': '~lisbon ~group join=left ~sort',
-      'db-page-reader': 'run run layout=column run question=average run layout=row run',
-      'db-btree-walk': 'scan index range key:743 add key:744 add key:745 add',
-      'db-lsm-lab': 'save order=1002 save order=1003 save order=1004 save order=1005 save order=1006 save order=1001 find merge find',
-      'db-query-planner': '~hasIndex match:90 refresh',
-      'db-wal-crash': 'step cut restart reset step step step cut restart log=off step step step cut restart',
-      'db-last-item': 'ana ben ana ben ana ben strategy=lock ana ben ana ana ana ben strategy=deadlock ana ben ana ben',
-      'db-isolation-levels': 'play situation=lost play situation=skew play level=Serializable play level=Repeatable+Read situation=twice play situation=lost play',
-      'db-replicas-shards': 'place read network read policy=answer read tab=splits key=customer',
-      'db-choose': '#1 next #3 next #0 next #2 next #1 next #3',
-    },
     'software-engineering/shipping-code-safely': {
       'ship-bug-path': 'send bug=rule ~tests ~review send ~staging ~gradual bug=slow send',
       'ship-pick-inputs': 'run total:20 run total:25.55 code:+save10+ run code:HELLO run',

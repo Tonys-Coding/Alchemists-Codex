@@ -1738,6 +1738,446 @@
   }
 }
 
+/* ---------- The Databases rooms ---------- */
+
+.s-ink {
+  fill: var(--r-ink);
+  font: 500 12.5px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+
+  &.is-small {
+    font-size: 11px;
+  }
+
+  &.is-strong {
+    font-weight: 700;
+  }
+
+  &.is-null {
+    fill: oklch(46% 0.13 28);
+    font-weight: 700;
+  }
+}
+
+.s-label.is-alarm {
+  fill: oklch(80% 0.12 40);
+}
+
+.is-picked > .tag-paper {
+  stroke: var(--r-brass-lit);
+  stroke-width: 4;
+}
+
+.tag-paper.is-sound {
+  fill: oklch(89% 0.07 135);
+}
+
+.tag-paper.is-torn {
+  fill: oklch(83% 0.09 34);
+}
+
+/* Tables */
+.t-head {
+  fill: var(--r-wood-dark);
+}
+
+.t-cell {
+  fill: var(--r-parchment);
+  stroke: var(--r-parchment-dark);
+  stroke-width: 1;
+
+  &.is-key {
+    fill: oklch(87% 0.075 86);
+  }
+
+  &.is-lit {
+    fill: oklch(90% 0.12 92);
+    stroke: var(--r-brass-dark);
+    stroke-width: 2;
+  }
+
+  &.is-good {
+    fill: oklch(88% 0.085 140);
+  }
+
+  &.is-bad {
+    fill: oklch(80% 0.11 34);
+    stroke: var(--r-wax-dark);
+    stroke-width: 2;
+  }
+
+  &.is-gone {
+    fill: oklch(76% 0.03 60);
+  }
+}
+
+.t-edge {
+  fill: none;
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.is-placed {
+  fill: var(--r-brass-lit);
+}
+
+.key-cell {
+  fill: oklch(84% 0.1 86);
+}
+
+.split-box:hover > .result-board {
+  stroke: var(--r-brass);
+}
+
+.thread {
+  fill: none;
+  stroke: var(--r-brass);
+  stroke-width: 2.5;
+  pointer-events: none;
+
+  &.is-waiting {
+    stroke: var(--r-wax-lit);
+    stroke-dasharray: 5 6;
+  }
+}
+
+.is-matched > .tag-paper {
+  fill: oklch(89% 0.07 135);
+}
+
+.is-left-out {
+  opacity: 0.55;
+}
+
+.room-sql {
+  display: grid;
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  background-color: var(--r-parchment);
+  color: var(--r-ink);
+  font: 500 0.8125rem/1.55 var(--font-mono);
+
+  & > span {
+    padding-inline-start: 1.25em;
+    text-indent: -1.25em;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Pages and memory */
+.memory-slot {
+  fill: var(--r-shadow);
+  stroke: var(--r-brass-dark);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+
+.page-sheet {
+  fill: var(--r-parchment-dark);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.s-press:hover > .page-sheet,
+.is-hit > .page-sheet {
+  stroke: var(--r-brass-lit);
+  stroke-width: 3;
+}
+
+.is-loaded > .page-sheet {
+  fill: var(--r-parchment);
+}
+
+.s-value {
+  opacity: 0.5;
+
+  &.is-id {
+    fill: oklch(80% 0.06 250);
+  }
+
+  &.is-name {
+    fill: oklch(80% 0.07 145);
+  }
+
+  &.is-status {
+    fill: oklch(80% 0.06 310);
+  }
+
+  &.is-total {
+    fill: oklch(83% 0.1 80);
+  }
+
+  &.is-needed,
+  .is-needed > & {
+    stroke: var(--r-wax-dark);
+    stroke-width: 1.5;
+    opacity: 1;
+  }
+}
+
+.door .s-value {
+  opacity: 1;
+}
+
+.page-board {
+  & table {
+    inline-size: 100%;
+    background-color: var(--r-parchment);
+    border-collapse: collapse;
+    color: var(--r-ink);
+    font: 500 0.875rem/1.35 var(--font-ui);
+  }
+
+  & th,
+  & td {
+    padding: 0.4375rem 0.5rem;
+    border: 1px solid var(--r-parchment-dark);
+    text-align: start;
+  }
+
+  & td {
+    font-weight: 700;
+    text-align: center;
+  }
+}
+
+/* The B-tree */
+.tree-line {
+  fill: none;
+  stroke: var(--r-wood-lit);
+  stroke-width: 2;
+
+  &.is-taken {
+    stroke: var(--r-brass-lit);
+    stroke-width: 3.5;
+  }
+}
+
+.leaf-link {
+  fill: none;
+  stroke: var(--r-brass-dark);
+  stroke-width: 2.5;
+}
+
+.signpost {
+  fill: oklch(86% 0.085 86);
+}
+
+.is-closed {
+  & > .tag-paper {
+    fill: var(--r-wood);
+  }
+
+  & > .s-ink,
+  & > .signpost {
+    display: none;
+  }
+}
+
+.is-here > .tag-paper {
+  stroke: var(--r-brass-lit);
+  stroke-width: 4;
+}
+
+.s-ink.is-found {
+  fill: var(--r-wax-dark);
+  font-weight: 700;
+  text-decoration: underline 2px;
+}
+
+/* The LSM engine */
+.lsm-tray {
+  fill: var(--r-shadow);
+  stroke: var(--r-brass);
+  stroke-width: 2;
+}
+
+.lsm-place {
+  &.is-hit > :is(.tool-wood, .lsm-tray) {
+    stroke: var(--r-brass-lit);
+    stroke-width: 4;
+  }
+
+  &.is-miss {
+    opacity: 0.55;
+  }
+}
+
+/* The planner */
+.page-tile {
+  fill: var(--r-wood-dark);
+  stroke: var(--r-wood);
+  stroke-width: 1;
+
+  &.is-lit {
+    fill: var(--r-brass);
+    stroke: var(--r-brass-dark);
+  }
+}
+
+.chart-axis {
+  fill: none;
+  stroke: var(--r-light-soft);
+  stroke-width: 1.5;
+}
+
+.cost-line {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-width: 3;
+
+  &.is-scan {
+    stroke: var(--r-light);
+    stroke-dasharray: 7 5;
+  }
+
+  &.is-index {
+    stroke: var(--r-moss);
+  }
+}
+
+.cost-rule {
+  stroke: var(--r-brass-lit);
+  stroke-width: 2;
+
+  &.is-old {
+    stroke: var(--r-wax-lit);
+    stroke-dasharray: 4 4;
+  }
+}
+
+/* The crash */
+.power-out {
+  fill: oklch(8% 0.01 48);
+}
+
+.log-strip {
+  fill: transparent;
+}
+
+.log-line {
+  &.is-now > .log-strip {
+    fill: oklch(90% 0.12 92);
+    stroke: var(--r-brass-dark);
+    stroke-width: 2;
+  }
+
+  &.is-replayed > .log-strip {
+    fill: oklch(86% 0.08 140);
+  }
+
+  &.is-skipped > .s-ink {
+    fill: var(--r-ink-soft);
+    text-decoration: line-through;
+  }
+}
+
+/* Two transactions */
+.s-step {
+  &.is-done > .tag-paper {
+    fill: var(--r-parchment-dark);
+  }
+
+  &.is-later {
+    opacity: 0.45;
+  }
+
+  &.is-next > .tag-paper {
+    stroke: var(--r-brass-lit);
+    stroke-width: 3;
+  }
+}
+
+.span-bar {
+  fill: var(--r-wood);
+  stroke: var(--r-brass-dark);
+  stroke-width: 1.5;
+
+  &.is-stopped {
+    fill: var(--r-wax-dark);
+    stroke: var(--r-wax-lit);
+  }
+}
+
+.read-dot {
+  fill: var(--r-parchment);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.sight {
+  fill: none;
+  stroke: var(--r-light);
+  stroke-width: 2;
+  stroke-dasharray: 3 4;
+  pointer-events: none;
+}
+
+.commit-line {
+  stroke: var(--r-brass-lit);
+  stroke-width: 2.5;
+}
+
+/* Copies and pieces */
+.rack-slits {
+  fill: none;
+  stroke: var(--r-iron-lit);
+  stroke-width: 2;
+}
+
+.funnel-slot {
+  fill: var(--r-shadow);
+  stroke: var(--r-brass-dark);
+  stroke-width: 1.5;
+}
+
+.shard-bin {
+  fill: var(--r-iron-dark);
+  stroke: var(--r-iron-lit);
+  stroke-width: 2;
+
+  &.is-hot {
+    fill: oklch(30% 0.08 28);
+    stroke: var(--r-wax-lit);
+  }
+}
+
+.order-dot {
+  fill: var(--r-brass-lit);
+}
+
+/* The whole database */
+.wire.is-dim {
+  stroke: var(--r-wood);
+  stroke-width: 2;
+}
+
+.part-icon {
+  fill: none;
+  stroke: var(--r-light-soft);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.db-part {
+  &:hover > .result-board {
+    stroke: var(--r-brass);
+  }
+
+  &.is-used > .result-board {
+    fill: var(--r-wood);
+    stroke: var(--r-brass);
+  }
+
+  &.is-now > .result-board {
+    stroke: var(--r-brass-lit);
+    stroke-width: 3.5;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .door-leaf {
     transition: none;

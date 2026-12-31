@@ -11,6 +11,9 @@ const TOPICS = new URL('../topics/', import.meta.url);
 const PHONE = { width: 390, height: 844 };
 const SMALL_PHONE = { width: 375, height: 667 };
 const COURSE = '#/databases/how-databases-work';
+/** A course whose lessons still end with an open question, and whose labs open on a sheet. */
+const OPEN = { folder: 'software-engineering/shipping-code-safely', name: 'Shipping Code Safely', title: 'Commits, Branches & Pull Requests', next: 'Reviewing Code' };
+const OPEN_LESSON = `#/${OPEN.folder}/lesson/6`;
 
 /**
  * How a learner reaches every goal of the labs that have no goals list of their own, in lesson order.
@@ -84,7 +87,7 @@ describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROM
     await open('#/', SMALL_PHONE);
     const screens = [
       '#/courses', '#/search', '#/ideas', '#/review', '#/quiz', '#/quiz-databases', '#/cards', '#/you', '#/notes', '#/history',
-      COURSE, `${COURSE}/lesson/6`, `${COURSE}/file/capstone%2Fcheatsheet.md`, `${COURSE}/file/capstone%2Fself-test.md`, '#/',
+      COURSE, `${COURSE}/lesson/6`, OPEN_LESSON, `${COURSE}/file/capstone%2Fcheatsheet.md`, `${COURSE}/file/capstone%2Fself-test.md`, '#/',
     ];
     for (const hash of screens) {
       await goTo(hash);
@@ -103,7 +106,7 @@ describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROM
   });
 
   test('a lesson can be read, answered, compared, finished, and followed by the next one', async () => {
-    await open(`${COURSE}/lesson/6`);
+    await open(OPEN_LESSON);
     await page.tap('#ph-answer');
     await page.evaluate(() => {
       const input = document.querySelector('#ph-answer');
@@ -116,13 +119,13 @@ describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROM
     await page.waitFor(() => document.querySelector('#ph-compare h3')?.textContent === 'Model answer');
 
     await page.tap('[data-act="finish"]');
-    await page.waitFor(() => document.querySelector('dialog.ph-sheet')?.textContent.includes('Indexes, sealed'));
-    const notes = await readNotes('databases/how-databases-work');
+    await page.waitFor(() => document.querySelector('dialog.ph-sheet')?.textContent.includes('Pull Requests, sealed'));
+    const notes = await readNotes(OPEN.folder);
     assert.equal(notes.lessons['6'].answer, 'My own words');
     assert.equal(notes.reviews['6'].due, addDays(dayKey(), 1));
 
     await page.tap('dialog.ph-sheet a', 'Next:');
-    await waitForHeading('Storage Engines: B-Trees vs. LSM-Trees');
+    await waitForHeading(OPEN.next);
     assert.equal(await page.evaluate(() => document.querySelectorAll('dialog[open]').length), 0);
   });
 
@@ -130,7 +133,7 @@ describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROM
     await open('#/courses');
     await page.tap('.ph-row', 'How Databases Work');
     await waitForHeading('How Databases Work');
-    await page.tap('.ph-lesson-row', 'Query Plans');
+    await page.tap('.drawer', 'Query Plans');
     await waitForHeading('Query Plans');
     await page.tap('[aria-label="Back"]');
     await waitForHeading('How Databases Work');
@@ -140,26 +143,26 @@ describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROM
   });
 
   test('Back from a lesson opened by its address goes to its course', async () => {
-    await open(`${COURSE}/lesson/6`);
+    await open(OPEN_LESSON);
     await page.tap('[aria-label="Back"]');
-    await waitForHeading('How Databases Work');
+    await waitForHeading(OPEN.name);
   });
 
   test('closing a lab returns to the same place in the lesson', async () => {
-    await open(`${COURSE}/lesson/6`);
+    await open(OPEN_LESSON);
     await page.tap('.ph-lab-card .ph-button');
     await page.waitFor(() => Boolean(document.querySelector('dialog.ph-lab[open]')));
     const top = await page.evaluate(() => window.scrollY);
-    assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Find the same order with a full scan and with the index.');
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Check the one big pull request, and see what is wrong with it.');
     await page.tap('dialog.ph-lab [data-act="close-lab"]');
     await page.waitFor(() => !document.querySelector('dialog.ph-lab[open]'));
     assert.equal(await page.evaluate(() => window.scrollY), top);
-    assert.equal(await heading(), 'Indexes');
+    assert.equal(await heading(), OPEN.title);
   });
 
   test('today’s reviews are answered one at a time', async () => {
     const today = dayKey();
-    const course = path.join(topicsDir, 'databases/how-databases-work');
+    const course = path.join(topicsDir, OPEN.folder);
     const reviews = { 1: { step: 0, due: today }, 2: { step: 0, due: addDays(today, -1) } };
     await fs.writeFile(path.join(course, 'notes.json'), JSON.stringify({ lessons: {}, reviews }));
     const syllabus = path.join(course, 'syllabus.md');
@@ -203,7 +206,7 @@ describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROM
   });
 
   test('turning a tablet swaps the two versions, and what was typed is kept', async () => {
-    await open(`${COURSE}/lesson/6`);
+    await open(OPEN_LESSON);
     await page.evaluate(() => {
       const input = document.querySelector('#ph-answer');
       input.value = 'Typed just before turning';
@@ -235,7 +238,7 @@ describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROM
   });
 
   test('an answer being typed survives a change to the lesson’s file', async () => {
-    await open(`${COURSE}/lesson/6`);
+    await open(OPEN_LESSON);
     const type = (text) =>
       page.evaluate((words) => {
         const input = document.activeElement;
@@ -245,13 +248,13 @@ describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROM
     await page.tap('#ph-answer');
     await page.waitFor(() => document.activeElement.id === 'ph-answer');
     await type('First half, ');
-    const lessons = path.join(topicsDir, 'databases/how-databases-work/lessons');
+    const lessons = path.join(topicsDir, OPEN.folder, 'lessons');
     const file = path.join(lessons, (await fs.readdir(lessons)).find((name) => name.startsWith('06')));
-    await fs.writeFile(file, (await fs.readFile(file, 'utf8')).replace('An **index** is', 'Put simply, an **index** is'));
-    await page.waitFor(() => document.querySelector('#ph-prose').textContent.includes('Put simply, an index is'));
+    await fs.writeFile(file, (await fs.readFile(file, 'utf8')).replace('Most teams keep', 'Put simply, most teams keep'));
+    await page.waitFor(() => document.querySelector('#ph-prose').textContent.includes('Put simply, most teams keep'));
     await type('second half');
     await page.waitFor(() => document.querySelector('#ph-answer-status').textContent === 'Saved');
-    assert.equal((await readNotes('databases/how-databases-work')).lessons['6'].answer, 'First half, second half');
+    assert.equal((await readNotes(OPEN.folder)).lessons['6'].answer, 'First half, second half');
   });
 
   for (const [course, labs] of Object.entries(OLDER_LABS)) {

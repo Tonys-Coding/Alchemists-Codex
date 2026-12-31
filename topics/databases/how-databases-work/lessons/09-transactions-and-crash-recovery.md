@@ -1,149 +1,154 @@
 # 📍 Lesson 9 of 13 — Transactions & Crash Recovery
 
-**Recap:** The last few lessons were about reading quickly. This one is about writing **safely**. What happens if the power fails exactly halfway through a checkout?
+Most real changes are several changes. Saving an order means adding a row to `orders` *and* lowering the number in stock. If only one of the two is saved, the data is wrong.
 
-## Definition & Framing
+A **transaction** is a group of changes that succeeds or fails as a whole.
 
-A **transaction** is a group of changes that the database treats as one. Either **all** of them happen, or **none** of them do.
-
-Think of handing over a house. Paying the money and passing over the keys have to happen together. If only one happens, somebody is in serious trouble. So both sides sit at one table, and nothing counts until everyone has signed. **`COMMIT` is that final signature.**
-
-## Deep Explanation
-
-### Why one change is rarely just one change
-
-Ana buys the last lamp. The store has to do two things:
-
-1. Record the order.
-2. Take one lamp out of stock.
-
-If the program crashes between them, Ana has an order for a lamp the store thinks it can still sell. Swap the steps and it's just as bad: the stock is gone and no order exists. There is no safe order to do them in. They need to happen **together**.
+## BEGIN, COMMIT, ROLLBACK
 
 ```sql
 BEGIN;
-INSERT INTO orders (customer_id) VALUES (1);
-UPDATE products SET stock = stock - 1 WHERE id = 1;
+INSERT INTO orders (customer_id)
+VALUES (1);
+UPDATE products SET stock = stock - 1
+WHERE id = 1;
 COMMIT;
 ```
 
-`BEGIN` starts the group. `COMMIT` makes it permanent. If anything goes wrong before that, `ROLLBACK` undoes it all, as though nothing had happened. If the program or the database crashes before `COMMIT`, the database rolls back for you.
+**`COMMIT`** makes all changes since `BEGIN` permanent. **`ROLLBACK`** undoes them all. If the program or the server crashes before `COMMIT`, that counts as a rollback.
 
-### ACID: four promises
+A single statement is always all-or-nothing, even without `BEGIN`. If an `UPDATE` changes a million rows and fails at the last one, none of them is changed.
 
-You'll often hear that a database is **ACID**. It stands for four promises about transactions:
+## ACID: four promises
 
-| Letter | Promise | In our store |
+| Letter | Promise | Meaning |
 |---|---|---|
-| **A**tomicity | All or nothing | Never an order without its stock change |
-| **C**onsistency | Your rules hold before and after | Stock never drops below zero |
-| **I**solation | People working at once don't trip over each other | Two shoppers can't both get the last lamp |
-| **D**urability | Once confirmed, it stays | A crash right after "Order confirmed" loses nothing |
+| **A** | **Atomicity** | All changes happen, or none |
+| **C** | **Consistency** | The rules you defined hold before and after |
+| **I** | **Isolation** | Transactions running at the same time don't disturb each other |
+| **D** | **Durability** | After `COMMIT`, not even a crash can undo it |
 
-This lesson explains A and D. The next two are about I. C mostly comes from the rules you wrote in Lesson 3.
+Consistency comes from the constraints in lesson 3. Isolation gets the next two lessons. This one is about A and D, and both rest on the same idea.
 
-### How do you survive a power cut?
+## Write it in the log first
 
-Here is the difficulty. The two changes live on two different pages. A disk can't write both at the exact same instant, so there will always be a moment when one is saved and the other isn't. And as Lesson 5 explained, changes are made in memory first, and memory is wiped when the power goes.
+Here's the difficulty. The two changes are on two different pages. A disk can't write both at the same instant, so there's always a moment when one is on disk and the other isn't. And pages are changed in memory first, where a power failure wipes them out.
 
-The solution is simple and clever: **before changing anything, write down what you are about to do.** That record is called the **write-ahead log**, or WAL.
+The solution is the **write-ahead log**, or **WAL**: a file in which the database notes every change *before* it changes a page on disk.
 
-1. Each change is added to the end of the log.
-2. The page is changed in memory only.
-3. At `COMMIT`, the log is forced onto disk. **Only then** does the database say "done".
-4. The changed pages are written to disk later, whenever it's convenient.
-
-Adding to the end of one file is quick, even though the changed pages may be scattered all over the disk.
-
-![Timeline of a write-ahead log: the log reaches disk at commit, and the changed pages follow later](assets/wal-timeline.svg)
-
-> **How to read this diagram:** Time runs from left to right. The top row is the log, and the bottom row is the table's pages on disk. The customer hears "confirmed" as soon as the log is safe. The pages catch up afterwards. If the power fails in the shaded area, the pages are out of date but the log has everything needed to finish the job.
-
-### Recovery: reading the log after a crash
-
-When the database starts again, it reads the log from the last safe point:
-
-- **The log has the changes and a COMMIT.** The customer was told "confirmed". The database **replays** those changes onto the pages.
-- **The log has changes but no COMMIT.** The transaction never finished. The database makes sure **none** of its changes count.
-
-```diagram-compare
-CARD: Crash before COMMIT | The log has no commit record | None of the changes count | Ana sees an error and can try again
-CARD: Crash after COMMIT | The log has the commit record | The changes are replayed | Ana's order is there when the store comes back
-caption: In both cases the store ends up in a state that makes sense.
+```timeline
+1 | Note the change | Each change is added to the end of the log.
+2 | Change the page in memory | The page on disk is still the old one.
+3 | COMMIT | A commit record is added, and the log is forced onto the disk. **Only now** does the database report success.
+4 | Later | The changed pages are written to disk whenever it suits.
 ```
 
-Reading the entire log since the beginning of time would take too long. So every so often the database writes all its changed pages to disk and notes the position. That is a **checkpoint**, and recovery starts from the latest one.
+At `COMMIT`, a single file has to be safe, and writing to the end of one file is fast. The pages can wait. If they're lost, the log knows what was on them.
 
-This idea is everywhere. PostgreSQL calls it the WAL, MySQL's InnoDB calls it the *redo log*, and Cassandra calls it the *commit log*. SQLite can use a WAL too, although its original method works the other way around: it saves a copy of the **old** page first, so it can put it back.
+## After a crash, read the log
 
-The same log has two more uses. Copy it to another machine and replay it there, and you have a live copy of the database (Lesson 12). Keep it along with a backup, and you can restore to a moment just before a mistake.
+When the database starts again, it goes through the log:
 
-### "Saved" means different things
+- Changes **with** a commit record are done again on any page that doesn't have them yet. This is called **redo**, or replay.
+- Changes **without** a commit record don't count. The transaction never finished, so the database makes sure that none of it is visible.
 
-How safe is "saved"? That depends on the database and its settings:
+Reading a log that goes back to the beginning would take far too long. So every few minutes, the database writes all changed pages to disk and notes how far it got. That's a **checkpoint**, and recovery starts at the last one.
 
-| Database | By default, when it says "saved" |
-|---|---|
-| PostgreSQL | The log is on disk |
-| MySQL (InnoDB) | The log is on disk |
-| MongoDB | A majority of the copies have the write |
-| Redis | It is in memory, and snapshots are saved from time to time |
-
-Redis can also keep a log, which is off by default. In its usual setting the log is saved once per second, so a crash can lose about a second of writes. That is fine for a page-view counter and not fine for payments. You can loosen PostgreSQL and MySQL in the same way for extra speed. Know which promise you are relying on.
-
-## Interactive Sandbox Lab
+In the lab, you can cut the power at any step you like, with and without a log.
 
 ```sandbox
 type: db-wal-crash
-title: Live Lab — Pull the Plug Halfway Through a Checkout
-prompt: Step through Ana's checkout and cut the power whenever you like. Then restart and see whether the store still makes sense. Try it with the log on and off.
 ```
 
-## Real-World Code Snippet
+The log is useful for more than crashes. Send it to a second machine and replay it there, and you have a live copy (lesson 12). Keep it together with a backup, and you can restore the data as it was at any moment, for example one minute before a mistake.
 
-This is a complete checkout. If any step fails, nothing is left behind:
+## What "saved" means depends on the database
+
+| Database | When it reports success, by default |
+|---|---|
+| PostgreSQL, MySQL | The log is on disk |
+| MongoDB | Most of the copies have the change |
+| Redis | The change is in memory |
+
+Redis saves a snapshot from time to time and can keep a log if you turn it on. That log is usually written once per second, so a crash can lose the last second. For a page counter that's fine. For payments it isn't. PostgreSQL and MySQL have settings that do the same thing for more speed, so check them before you rely on a promise.
+
+## A transaction in code
 
 ```js
 import { DatabaseSync } from 'node:sqlite';
 
 const db = new DatabaseSync(':memory:');
 db.exec(`
-  CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, stock INTEGER CHECK (stock >= 0)) STRICT;
-  CREATE TABLE orders   (id INTEGER PRIMARY KEY, customer TEXT, product_id INTEGER) STRICT;
-  INSERT INTO products VALUES (1, 'Lamp', 1);
+  CREATE TABLE products (
+    id INTEGER PRIMARY KEY,
+    stock INTEGER CHECK (stock >= 0));
+  CREATE TABLE orders (
+    id INTEGER PRIMARY KEY,
+    customer TEXT);
+  INSERT INTO products VALUES (1, 1);
 `);
 
-function checkout(customer, productId) {
-  db.exec('BEGIN IMMEDIATE'); // start, and claim the right to write
+function order(customer) {
+  db.exec('BEGIN');
   try {
-    db.prepare('INSERT INTO orders (customer, product_id) VALUES (?, ?)').run(customer, productId);
-    db.prepare('UPDATE products SET stock = stock - 1 WHERE id = ?').run(productId);
-    db.exec('COMMIT');        // both changes become real together
-    return 'confirmed';
+    db.prepare(`
+      INSERT INTO orders (customer)
+      VALUES (?)`).run(customer);
+    db.exec(`
+      UPDATE products
+      SET stock = stock - 1`);
+    db.exec('COMMIT');
+    return 'saved';
   } catch (error) {
-    db.exec('ROLLBACK');      // undo everything since BEGIN
-    return `failed: ${error.message}`;
+    db.exec('ROLLBACK');
+    return error.message;
   }
 }
 
-console.log(checkout('Ana', 1)); // confirmed
-console.log(checkout('Ben', 1)); // failed: CHECK constraint failed: stock >= 0
-console.log(db.prepare('SELECT COUNT(*) AS n FROM orders').get().n); // 1
+order('Ana'); // saved
+order('Ben');
+// CHECK constraint failed: stock >= 0
+
+db.prepare(
+  'SELECT count(*) AS n FROM orders').get().n;
+// 1
 ```
 
-Look closely at Ben. His order was inserted **before** the stock check failed. Without the transaction, his order would still be sitting in the table with no lamp to send him. The rollback removed it, so the count is 1.
+Ben's order was inserted *before* the stock check failed. The rollback removed it again, so there is one order and not two.
 
-## Gotchas / Common Misconceptions
+## What a rollback can't undo
 
-- **A rollback can't undo the outside world.** If your code sends an email or charges a card inside the transaction, a rollback won't take that back. Commit first, then do those things. Lesson 13 shows a reliable way.
-- **Long transactions cause trouble.** Don't wait for a person or a slow website between `BEGIN` and `COMMIT`. Other work may be stuck waiting for you.
-- **"Each statement is on its own, so I don't need transactions."** A single statement *is* automatically all-or-nothing. Two statements that depend on each other aren't, unless you group them.
+A rollback undoes changes in the database and nothing else. An email that was sent stays sent, and a charged card stays charged. So do such things after `COMMIT`, not in the middle. Lesson 13 shows a reliable way.
 
-## Active Recall Check
+And keep transactions short. Until yours ends, others may be waiting for the rows it changed. Never wait for a person or a slow website between `BEGIN` and `COMMIT`.
 
-1. The database confirms an order, and the power fails before the changed pages reach the disk. Why is the order still there after a restart?
-2. A checkout inserts an order, then fails while reducing the stock. What happens with a transaction, and what would happen without one?
+```quiz
+title: All or nothing
 
-## Model Answer
+# order
+Put the steps of saving a change with a write-ahead log in order.
+1. The change is added to the log
+2. The page is changed in memory
+3. The log is forced onto the disk at COMMIT
+4. The database reports success
+5. The page is written to disk
+= The report comes after the log is safe and before the page is. The page can always be rebuilt from the log.
 
-1. Before confirming, the database forced its **write-ahead log** onto the disk, including the commit record. After the restart it reads the log, sees that the transaction committed, and **replays** its changes onto the pages. The pages were only out of date.
-2. **With a transaction**, everything since `BEGIN` is rolled back, so the order disappears and the stock is unchanged. **Without one**, the order was already saved on its own, so the store is left with an order whose stock was never taken.
+# pick
+The power fails right after `COMMIT` reported success. The changed pages were still in memory. What happens after the restart?
+- The change is lost, and the app has to repeat it | Then the report would have been a lie. The log was already on disk.
+* The change is replayed from the log | The commit record is there, so the change counts.
+- The database asks whether the change should be kept | It doesn't need to ask. The commit record answers that.
+
+# pick
+The power fails before `COMMIT`. Some of the changes are already in the log. What happens to them?
+- They're replayed, since they're in the log | Without a commit record, they don't count.
+- They stay half done until someone repairs them | That is what atomicity rules out.
+* They have no effect | The transaction never finished, so it's as if it had never begun.
+
+# pick
+Between `BEGIN` and `COMMIT`, your code sends a confirmation email. Then the transaction fails. What now?
+* The email is out, but the order doesn't exist | The rollback covers only the database.
+- The email is called back | Nothing outside the database knows about the rollback.
+- The database waits until the email has been read | It doesn't know that there was an email.
+```

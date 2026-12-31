@@ -1,8 +1,8 @@
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { LAB_COUNT, getCompletedLabs } from './sandboxes.mjs?v=13';
-import { renderMarkdown } from './markdown.mjs?v=13';
-import { mountReview } from './quiz.mjs?v=2';
-import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=4';
+import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=14';
+import { renderMarkdown } from './markdown.mjs?v=14';
+import { mountReview } from './quiz.mjs?v=3';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=5';
 import { buildReviewQueue, dayKey, describeDay, reviewAfterQuizMiss, reviewDay } from './review.mjs?v=1';
 
 const STORAGE_KEYS = {
@@ -1249,7 +1249,7 @@ export function renderDashboard({ container, workspace, handlers }) {
             </svg>
             <dl class="ring-kpi-list">
               <div><dt>Active Realms</dt><dd>${telemetry.stats.categories}</dd></div>
-              <div><dt>Labs Verified</dt><dd>${getCompletedLabs().size}/${LAB_COUNT}</dd></div>
+              <div><dt>Labs Verified</dt><dd>${countFinishedLabs()}/${LAB_COUNT}</dd></div>
               <div><dt>Recall Notes</dt><dd>${telemetry.stats.totalNotes || 0}</dd></div>
               <div><dt>Quiz Hits</dt><dd>${telemetry.quizStats.correct}/${telemetry.quizStats.answered}</dd></div>
             </dl>

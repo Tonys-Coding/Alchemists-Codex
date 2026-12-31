@@ -1,9 +1,9 @@
 /** The phone screens for reading: a lesson, and a course's cheat sheet, self-test, and guides. */
 import { escapeHtml } from './ai-sandboxes.mjs?v=10';
-import { lockArt, lockCard, lockOf } from './locks.mjs?v=2';
-import { renderMarkdown } from './markdown.mjs?v=13';
+import { lessonCard, lessonEnd } from './course-form.mjs?v=1';
+import { renderMarkdown } from './markdown.mjs?v=14';
 import { DONE_SEAL, ICONS, WAX_SEAL, titleHtml } from './phone-parts.mjs?v=3';
-import { courseHref, fileHref, lessonHref, modelAnswer, ratingButtons, topBar } from './phone-screens.mjs?v=5';
+import { courseHref, fileHref, lessonHref, modelAnswer, ratingButtons, topBar } from './phone-screens.mjs?v=6';
 import { dayKey, describeDay, reviewDay } from './review.mjs?v=1';
 
 /** Shorter names for the sections every lesson has. */
@@ -49,7 +49,7 @@ export function lessonScreen(detail, lesson, markdown, assetBaseUrl) {
   return `
     ${bar}
     <article class="ph-lesson">
-      ${lockCard(detail, lesson)}
+      ${lessonCard(detail, lesson)}
       ${title}
       <div class="prose" id="ph-prose">${renderMarkdown(markdown, { skipFirstHeading: true, stripActiveRecall: true, keepListNumbers: true, assetBaseUrl })}</div>
       ${lesson.quiz ? '' : check}
@@ -88,14 +88,14 @@ export function finishPart(detail, lesson) {
 
 export function finishedSheet(detail, lesson, review) {
   const isLast = detail.lessons.every((item) => item.completed);
-  const lock = lockOf(detail, lesson);
-  const title = lock ? `Lesson ${lesson.number} is done` : isLast ? `${detail.title}, finished` : `${lesson.title}, sealed`;
-  const text = `${lock ? `${lock.takeaway} ` : ''}${isLast ? `That was the last of ${detail.lessons.length} lessons. ` : ''}${review ? `You’ll review it ${describeDay(review.due, dayKey())}.` : 'It’s in today’s reviews.'}`;
+  const end = lessonEnd(detail, lesson);
+  const title = end ? `Lesson ${lesson.number} is done` : isLast ? `${detail.title}, finished` : `${lesson.title}, sealed`;
+  const text = `${end ? `${end.takeaway} ` : ''}${isLast ? `That was the last of ${detail.lessons.length} lessons. ` : ''}${review ? `You’ll review it ${describeDay(review.due, dayKey())}.` : 'It’s in today’s reviews.'}`;
   return {
     title,
     html: `
       <div class="ph-sealed">
-        ${lock ? `<span class="lock-falls">${lockArt(lock.art, true)}</span>` : WAX_SEAL}
+        ${end ? end.art : WAX_SEAL}
         <h2 class="ph-notice-title">${titleHtml(title)}</h2>
         <p class="ph-muted">${escapeHtml(text)}</p>
       </div>

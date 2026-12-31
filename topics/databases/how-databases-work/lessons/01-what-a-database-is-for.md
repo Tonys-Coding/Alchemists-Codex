@@ -1,135 +1,140 @@
 # 📍 Lesson 1 of 13 — What a Database Is For
 
-## Definition & Framing
+A **database** is an organized collection of data that many programs can search, change, and share. The program that looks after it is a **database management system**, or DBMS. PostgreSQL, SQLite, and MongoDB are DBMSs, although most people simply call them databases.
 
-A **database** is an organized collection of data that programs can search, change, and trust. The software that looks after it is called a **database management system**, or DBMS. PostgreSQL, MySQL, SQLite, and MongoDB are all DBMSs. In everyday speech people say "database" for both the data and the software, and this course does too.
+You could keep the same data in an ordinary file. A database is worth having because it does four jobs that a file leaves to you.
 
-Picture an online store with a stockroom. If every employee walks in and moves boxes around, things go missing and nobody knows the real count. So the store hires a clerk. You ask the clerk for what you need, the clerk finds it, and the clerk refuses requests that make no sense. **A database is that clerk for your data.** Your code asks. It never touches the shelves itself.
+## Four jobs a file leaves to you
 
-This course follows one small online store from its first order to its busiest day. Every idea is shown on the same few customers, products, and orders, so you can focus on what changes.
+**1. Finding one record.** A file has no idea what is inside it. To find one order, a program reads from the beginning until it gets there. A database keeps an **index**, a sorted structure that leads almost straight to the right place.
 
-## Deep Explanation
+**2. Keeping writers apart.** Suppose two programs each load a file, change something, and save it. The second save replaces the first one completely. One change is gone, and nobody gets an error. A database makes sure that changes happening at the same time don't erase each other. This is **concurrency control**.
 
-### Start with a plain file
+**3. Surviving a crash.** If the power fails while a file is being saved, half of it can be new and half old. A database groups changes into a **transaction**, which happens completely or not at all.
 
-Suppose the store saves its orders in a text file:
+**4. Refusing bad data.** A file accepts anything: a price of `-5`, an order without a customer, the word `free` where a number belongs. In a database you write down **constraints**, rules that every record must follow, and it rejects whatever breaks them.
 
-```json
-[
-  { "id": 1001, "customer": "Ana", "total": 64 },
-  { "id": 1002, "customer": "Ben", "total": 180 }
-]
-```
-
-To add an order, the program reads the whole file, adds one entry to the list, and writes the whole file back. For one person with ten orders, that works. As the store grows, four things go wrong.
-
-1. **Finding things gets slow.** To find one order, the program has to read all of them. Ten is fine. Ten million is not.
-2. **Two people can erase each other's work.** Ana and Ben check out at the same moment. Both copies of the program read a file with 100 orders. Each adds its own order and writes back a list of 101. The second write replaces the first, so one paid order is gone.
-3. **A crash can leave half a file.** If the power fails partway through the write, the file can stop mid-word. Now none of the orders can be read.
-4. **Nothing checks the data.** A bug can save a total of `"free"`, or an order for a customer who doesn't exist. A file accepts anything.
-
-None of these show up on the day you build it. They appear later, when the data matters.
-
-### What a database adds
-
-Each of those problems has a matching job that the database does for you:
-
-| Problem with a file | What the database does | Lessons |
+| Job | What the database uses | Lessons |
 |---|---|---|
-| Slow to find one thing | Keeps an **index**, so it can jump close to the right place | 6 and 8 |
-| Two writers clash | Makes them take turns, or gives each a safe view | 10 and 11 |
-| A crash halfway through | Treats a group of changes as all or nothing | 9 |
-| Bad data gets in | Enforces rules you write down, such as "a total can't be negative" | 3 |
+| Find records quickly | Indexes and query plans | 6, 8 |
+| Keep writers apart | Locks, versions, isolation levels | 10, 11 |
+| Survive a crash | Transactions and a log | 9 |
+| Refuse bad data | Keys and constraints | 3 |
 
-There is one more benefit. You describe **what** you want, such as "Ana's orders, newest first", and the database works out **how** to get it. Lesson 4 covers that.
+## You say what, the database works out how
 
-```diagram-compare
-BAD: Orders in a plain file | Read everything to find one order | The last writer wins | A crash can leave half a file | Accepts any value
-GOOD: Orders in a database | Jump close to the right order | Writers can't erase each other | A change happens fully or not at all | Refuses values that break your rules
-caption: The same orders, kept two ways
+With a file, you write the steps: open it, loop over the lines, compare, stop. With a database, you describe the result.
+
+```sql
+SELECT id, total
+FROM   orders
+WHERE  customer = 'Ana'
+ORDER  BY id DESC;
 ```
 
-### Two ways to run a database
+This is a **query**. It says nothing about how to find Ana's orders. The database decides that itself, and it can change its mind when the table grows or gets a new index. Your query stays the same. Languages that work this way are called **declarative**.
 
-**Embedded.** The database is a library that runs inside your program. SQLite is the best-known example. The whole database is normally a single file, and there is nothing to install or start. Phones, web browsers, and desktop apps rely on it. The main limit is that only one writer can change the data at a time, although writes are usually so short that small apps never notice.
+## Inside your program, or on its own
 
-**Client-server.** The database is its own program, running all the time and often on its own machine. Your app is the **client**. It connects over the network, sends a request, and gets an answer back. PostgreSQL, MySQL, MongoDB, and Cassandra all work this way. Many copies of your app can share the same data, and each connection can have its own login and permissions. In exchange, you have one more thing to run, protect, and back up.
+There are two ways to run a database, and the difference matters more than the brand.
 
-![The client-server model: several clients reach one shared server through a network (Wikimedia Commons, LGPL)](assets/wikimedia/client-server-model.svg)
+An **embedded** database is a library inside your program. SQLite is the best-known one. The whole database is usually one file, and there is nothing to install or start. Your phone has dozens of SQLite databases on it right now.
 
-> **How to read this diagram:** The devices on the left are clients, and the machine on the right is the server they all share. In our store, the clients are copies of the store's app. Shoppers' phones talk to that app and never to the database directly. Every client goes through the same server, so there is one place that knows the true stock count and one place that enforces the rules.
+A **client–server** database is a program of its own, often on its own machine. Your app is the **client**: it connects over the network, sends queries, and gets results. PostgreSQL, MySQL, MongoDB, and Cassandra work like this.
 
-Here is one short conversation between the two:
+| | Embedded | Client–server |
+|---|---|---|
+| Runs | Inside your program | As a separate server |
+| Who can use it | Programs on one machine | Many programs on many machines |
+| Writers at once | One | Many |
+| Logins and permissions | None of its own | Yes |
+| To look after | One file | A server, its backups, its updates |
 
-```diagram-sequence
-Store app -> Database: save order 1001 for Ana, total 64
-Database -> Database: check the rules, then save it safely
-Database -> Store app: saved
-Store app -> Database: which orders does Ana have?
-Database -> Store app: 1001 and 1003
-caption: The app asks and the database answers. The app never opens the data files itself.
-```
+Embedded doesn't mean unfinished or slow. If one app on one machine owns the data, it's often the better choice.
 
-### When a file is still the right choice
+## A first database, with rules
 
-Files are fine for settings, logs, photos, and exports. You read those whole, and one program usually writes them. The signal to switch is when **several people or programs need to find, change, or share the same records**. SQLite makes that switch small, because it is still just one file on disk.
-
-## Interactive Sandbox Lab
-
-```sandbox
-type: db-file-vs-database
-title: Live Lab — Break a File, Then Try the Same Thing on a Database
-prompt: Pick an accident and run it against a plain file. Then run the same accident against a database and compare what is left afterwards.
-```
-
-## Real-World Code Snippet
-
-Node.js has SQLite built in, so you can try a real database without installing anything:
+Node.js has SQLite built in, so this runs without installing anything:
 
 ```js
-// Works on Node.js 22.13 or newer.
 import { DatabaseSync } from 'node:sqlite';
 
-// ':memory:' keeps this demo off your disk. Use a file name to keep the data.
+// ':memory:' keeps it off your disk
 const db = new DatabaseSync(':memory:');
 
 db.exec(`
   CREATE TABLE orders (
-    id          INTEGER PRIMARY KEY,
-    customer    TEXT    NOT NULL,
-    total_cents INTEGER NOT NULL CHECK (total_cents >= 0)
+    id       INTEGER PRIMARY KEY,
+    customer TEXT    NOT NULL,
+    cents    INTEGER NOT NULL
+             CHECK (cents >= 0)
   ) STRICT
 `);
 
-const add = db.prepare('INSERT INTO orders (customer, total_cents) VALUES (?, ?)');
+const add = db.prepare(`
+  INSERT INTO orders (customer, cents)
+  VALUES (?, ?)`);
 add.run('Ana', 6400);
 add.run('Ben', 18000);
 
 try {
-  add.run('Ana', 'free'); // a bug that a plain file would happily save
+  add.run('Ana', -5);
 } catch (error) {
-  console.log('Refused:', error.message);
-  // Refused: cannot store TEXT value in INTEGER column orders.total_cents
+  console.log(error.message);
+  // CHECK constraint failed: cents >= 0
 }
-
-const anas = db.prepare('SELECT id, total_cents FROM orders WHERE customer = ?').all('Ana');
-console.log(anas.length); // 1
 ```
 
-The rules live next to the data. `NOT NULL` means the value must be there. `CHECK` adds a condition of your own. `STRICT` tells SQLite to enforce the column types. Every program that uses this table gets the same protection, including one somebody writes next year. Money is stored as whole cents, because decimal fractions can pick up tiny rounding errors.
+`NOT NULL` means the value has to be there. `CHECK` adds a rule of your own. `STRICT` makes SQLite enforce the types. The rules live with the data, so every program that uses this table has to follow them, including one that someone writes next year.
 
-## Gotchas / Common Misconceptions
+The amounts are whole cents on purpose. Numbers with a decimal point are stored in binary, where `0.1 + 0.2` isn't quite `0.3`. Money shouldn't have that problem.
 
-- **"A database is just a big spreadsheet."** A spreadsheet is for people to look at and edit by hand. A database enforces rules, serves many programs at once, and recovers from a crash.
-- **"SQLite is only for practice."** It runs in real products on billions of devices. It struggles when many writers compete at the same moment. It isn't short on quality.
-- **"My data is in a database, so it's backed up."** A database protects you from a crash halfway through a change. It can't protect you from a mistaken delete or a dead disk. For that you need copies stored somewhere else.
+## What happens to one query
 
-## Active Recall Check
+Here is the whole machine at a glance. Each part gets its own lesson, so don't worry about remembering it now.
 
-1. A store keeps its orders in one text file. Two customers check out at the same moment, one order disappears, and no error appears. Explain step by step how that happened.
-2. When would you choose an embedded database such as SQLite, and what would make you move to a client-server one such as PostgreSQL?
+```timeline
+1 | The query arrives | The database checks that it makes sense and that you're allowed to ask.
+2 | The planner picks a route | Read everything, or use an index? (Lessons 6 and 8)
+3 | Pages are fetched | Data is read in blocks called **pages**, from memory if possible and from disk if not. (Lesson 5)
+4 | Changes go into a log first | So that a crash can't leave them half done. (Lesson 9)
+5 | Others work at the same time | Locks and row versions keep them out of each other's way. (Lessons 10 and 11)
+6 | Copies are updated | Other machines receive the same changes. (Lesson 12)
+```
 
-## Model Answer
+## When a file is enough
 
-1. Both checkouts **read the same file** before either had saved. Each added its own order to its own copy of the list, then wrote the **whole file** back. The second write replaced the first, so the first order vanished. Nothing failed from the program's point of view, which is why there was no error.
-2. Choose **SQLite** when one app on one machine owns the data and you want nothing extra to run, such as a phone app or a small site. Move to a **client-server** database when several machines or many writers need to share the same data at once, or when you need separate logins and permissions.
+Settings, logs, photos, and exports are fine as files. One program writes them, and you read them whole. Move to a database when **several people or programs have to find, change, or share the same records**. SQLite makes that step small.
+
+One thing a database doesn't do for you is keep a **backup**. It protects you from a crash halfway through a change. It doesn't protect you from deleting the wrong table or from a dead disk. For that you need copies kept somewhere else.
+
+```quiz
+title: Files and databases
+
+# pick
+Two programs load the same file, each adds one order, and each saves. One order is missing. What happened?
+- The disk was full | Then at least one of the programs would have got an error.
+* The second save replaced the first one | Each program saved its own copy. Nothing failed, so nobody noticed.
+- The file system kept only the longer of the two versions | A file system doesn't compare contents. The last write wins.
+
+# pick
+An app on one phone keeps its own notes and works offline. What fits best?
+* An embedded database such as SQLite | One app on one device owns the data, and there is no server to reach.
+- A client–server database such as PostgreSQL | It would have to run somewhere, and the app couldn't reach it offline.
+- A text file, since only one person uses it | It would work at first, but the app still has to search, update, and survive a crash.
+
+# line
+This table should refuse an order without a customer. Which line has to change?
+| CREATE TABLE orders (
+|   id INTEGER PRIMARY KEY,
+>   customer TEXT,
+|   cents INTEGER NOT NULL CHECK (cents >= 0)
+| ) STRICT
+= Without `NOT NULL`, the customer may be missing. `STRICT` checks the type of a value, not whether there is one.
+
+# pick
+Someone deletes the wrong 10,000 rows, and the change is saved. What does the database do about it?
+- It notices that the rows were important and asks | It carries out valid commands. It can't know what you meant.
+- It undoes the change after a restart | A saved change survives a restart. That is the point of saving it.
+* Nothing. You need a backup | For the database this was a correct change. Only a copy from before can bring the rows back.
+```

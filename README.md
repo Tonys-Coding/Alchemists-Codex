@@ -99,7 +99,7 @@ topics/
 
 ## A Form for Every Course
 
-No two courses should feel alike, and no two lessons in a row should be built the same way. A course can have a form of its own, in `form` in its `meta.json`, but it always keeps its plain name, such as Encryption or Modern AI, and so do its pages, such as Cheat Sheet, Self-Test, and Final Challenge. In Encryption, the course page is a wall of locks, one for each lesson, and finishing a lesson opens its lock. `public/js/locks.mjs` draws it.
+No two courses should feel alike, and no two lessons in a row should be built the same way. A course can have a form of its own, in `form` in its `meta.json`, but it always keeps its plain name, such as Encryption or Modern AI, and so do its pages, such as Cheat Sheet, Self-Test, and Final Challenge. In Encryption, the course page is a wall of locks, one for each lesson, and finishing a lesson opens its lock (`public/js/locks.mjs`). In How Databases Work, it's a filing cabinet, and finishing a lesson opens its drawer (`public/js/cabinet.mjs`). `course-form.mjs` picks the right one.
 
 The form is for the look, never for the text. Lessons explain their subject directly: what it is, how it works, its terms, how it compares, how it looks in code, and what goes wrong. They aren't wrapped in a story, a case, or the history of the field.
 
@@ -125,14 +125,14 @@ prompt: Encrypt a real payload with WebCrypto AES-256-GCM, then flip 1 ciphertex
 ```
 ```
 
-Every written course ships with a lab in every scroll:
+A scroll has a lab when working with something by hand explains it better than text. The written courses have:
 
 - **Encryption (11 labs):** each in a room of its own, `crypto-three-pillars` through `crypto-envelope-kms`, plus `crypto-ten-thieves`, the ten attacks of the Final Challenge. See [Labs With a Room](#labs-with-a-room).
 - **Modern AI (15 labs):** small teaching models, in `public/js/ai-sandboxes.mjs`.
-- **How Databases Work (13 labs):** `db-file-vs-database` through `db-choose`. The simulations are in `public/js/database-engine.mjs`, with no page code, so the tests can check each one against what its lesson teaches. The screens are in `public/js/database-sandboxes.mjs`.
+- **How Databases Work (11 labs):** each in a room of its own, `db-normalize` through `db-replicas-shards` in lessons 3 to 12, plus `db-whole-picture`, the Final Challenge. Lessons 1, 2, and 13 have none. The simulations are in `public/js/database-engine.mjs`, with no page code, so the tests can check each one against what its lesson teaches.
 - **Shipping Code Safely (12 labs):** `ship-bug-path` through `ship-safety-net`, split the same way: `public/js/shipping-engine.mjs` and `public/js/shipping-sandboxes.mjs`.
 
-The databases and shipping labs share their controls, tables, and goal list from `public/js/lab-kit.mjs`.
+The shipping labs share their controls, tables, and goal list from `public/js/lab-kit.mjs`.
 
 ### Labs With a Room
 
@@ -141,7 +141,7 @@ In a lesson, such a lab is a door. Going through it fills the screen with a pict
 A lab shows what its lesson teaches, in the lesson's own terms, and works without having read the lesson first. A small scenario is fine if a task needs one, as long as it stays inside the lab.
 
 - `public/js/lab-room.mjs` hangs the door and runs the room: one task at a time, a line that says what the picture shows, and the way out. `lab-scene.mjs` holds what the pictures are drawn and dragged with, and `public/styles/rooms.css` styles all of it.
-- Each lab is one file, `public/js/lab-*.mjs`, listed in `encryption-labs.mjs`. The ciphers behind them are in `cipher-core.mjs`, with no page code, so the tests can check them against Node's own.
-- `tests/rooms.test.mjs` goes through every door on a phone and does every task by touch.
+- Each lab is one file, `public/js/lab-*.mjs`, listed in `encryption-labs.mjs` or `database-labs.mjs`. The ciphers are in `cipher-core.mjs`, with no page code, so the tests can check them against Node's own. The database labs share their tables, tokens, and threads from `lab-pieces.mjs`.
+- `tests/rooms.test.mjs` and `tests/database-rooms.test.mjs` go through every door on a phone and do every task by touch.
 
 Finishing a lab awards `+15 XP` and updates the Guild Hall Dashboard's `Labs Verified` counter and 14-day heatmap.

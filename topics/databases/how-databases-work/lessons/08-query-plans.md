@@ -1,143 +1,147 @@
 # 📍 Lesson 8 of 13 — Query Plans
 
-**Quick Recall (from Lessons 5–7):**
-1. *Why does a database read more than the one row you asked for?* → It reads whole pages, and the row sits on one of them.
-2. *Which questions can an index on `(customer_id, placed_at)` answer well?* → One customer's orders, with or without a date range.
+A query says what you want. A **query plan** is the list of steps the database chose to get it. The part that chooses is the **query planner**, also called the optimizer.
 
-**Recap:** You now know the ways a database can find data: scan everything, or walk an index. But you never tell it which to use. So who decides, and how can you see the decision?
+Reading a plan is the most useful skill for fixing a slow query, because it tells you what the database really did.
 
-## Definition & Framing
+## Choosing a route before knowing the way
 
-A **query plan** is the list of steps a database chooses for answering your query. The part that chooses is the **query planner**, also called the optimizer.
+The planner can't try every route to see which is fastest. It has to **estimate**, and it uses **statistics** that the database collects about each table: how many rows there are, how many different values a column has, and which ones are common.
 
-It works like a map app. You give the destination. The app knows several routes, estimates how long each will take, and picks the one that looks quickest. It relies on what it knows about traffic. **If its traffic data is old, it can confidently send you down the wrong road.** Planners fail in the same way.
+From these it works out how many rows each step will return. Then it gives each route a **cost**, a number that stands for the amount of work, mostly pages. The route with the lowest cost wins.
 
-## Deep Explanation
+## Reading a plan
 
-### How the planner decides
-
-The planner has no idea how long anything will take until it runs. So it **estimates**, using **statistics** it collected about each table: how many rows there are, how many different values a column has, and which values are most common.
-
-From those it guesses how many rows each step will produce. Then it gives each possible route a **cost**, which is a made-up unit for "amount of work". The lowest total wins.
-
-### Reading your first plan
-
-Put `EXPLAIN` in front of a query to see the plan. Add `ANALYZE` to run it as well and show what really happened. This is real output from the test store with 1,000,000 orders, before it had an index:
+Put `EXPLAIN` before a query to see its plan. Add `ANALYZE` to run it as well and see what really happened. This is PostgreSQL's real output for the table with a million orders, without an index:
 
 ```text
-EXPLAIN ANALYZE SELECT * FROM orders WHERE customer_id = 4217;
+EXPLAIN ANALYZE
+SELECT * FROM orders
+WHERE customer_id = 4217;
 
- Seq Scan on orders  (cost=0.00..20834.00 rows=21) (actual rows=24)
-   Filter: (customer_id = 4217)
-   Rows Removed by Filter: 999976
+Seq Scan on orders
+  (cost=0.00..20834.00 rows=21)
+  (actual rows=24)
+  Filter: (customer_id = 4217)
+  Rows Removed by Filter: 999976
 ```
 
-Take it one piece at a time:
+- **`Seq Scan`** is a full scan. It reads the whole table.
+- **`cost=…20834`** is the estimated work. The number has no unit. It's only good for comparing.
+- **`rows=21`** is how many rows the planner expected, and **`actual rows=24`** is how many there were. That's close, so it understood the data well.
+- **`Rows Removed by Filter: 999976`** is the problem. It read a million rows and threw nearly all of them away.
 
-- **`Seq Scan`** is a sequential scan. It reads the whole table.
-- **`cost=...20834`** is the estimated work.
-- **`rows=21`** is how many rows the planner *expected*. **`actual rows=24`** is how many it *got*. Those are close, so the planner understood the data.
-- **`Rows Removed by Filter: 999976`** is the alarm. It read a million rows and threw nearly all of them away.
-
-Here is the same query after adding an index on `customer_id`:
+After `CREATE INDEX ON orders (customer_id)`:
 
 ```text
- Bitmap Heap Scan on orders  (cost=4.59..85.69 rows=21) (actual rows=24)
-   ->  Bitmap Index Scan on orders_customer_id_idx  (actual rows=24)
-         Index Cond: (customer_id = 4217)
+Bitmap Heap Scan on orders
+  (cost=4.59..85.69 rows=21)
+  (actual rows=24)
+  ->  Bitmap Index Scan
+        on orders_customer_id_idx
+        Index Cond: (customer_id = 4217)
 ```
 
-The estimated cost fell from 20,834 to 86. A *bitmap* scan is PostgreSQL's way of collecting all the matching locations from the index first, then visiting each table page once.
+The cost went from 20,834 to 86. A plan is a tree, so **read it from the inside out**: the innermost line runs first and passes its rows up. Here, PostgreSQL first collects all matching addresses from the index and then visits each page of the table once. That's a **bitmap scan**.
 
-### Plans are trees, so read from the inside out
+## When reading everything is the better route
 
-A bigger query has steps inside steps. The most indented lines run first and pass their rows up to the line above.
+An index saves work only if it lets you skip pages. Matching rows are usually scattered, so they are on many more pages than you'd think:
 
-![A query plan drawn as a tree: two table scans feed a hash join, which feeds a grouping step](assets/plan-tree.svg)
-
-> **How to read this diagram:** Start at the bottom, where two scans read the tables. The customers scan keeps only the 12,500 people in Lisbon. The hash join in the middle matches orders to those customers. The top box adds up the totals. The row counts beside the arrows show where the work is: one million rows go in, and 12,500 come out.
-
-### Three ways to join
-
-When a query combines two tables, the planner has three main methods. Imagine matching a guest list to a pile of coats.
-
-| Method | How it works | Good when |
+| Rows that match | Pages that have at least one | Route |
 |---|---|---|
-| **Nested loop** | For each guest, go and look for their coat | One side is small and the other has an index |
-| **Hash join** | Lay the coats out by name tag, then hand them over as guests arrive | Both sides are large |
-| **Merge join** | Line up guests and coats in the same order and walk along both | Both are already sorted |
+| 0.002% | 21 | Index |
+| 0.5% | about 3,800 of 8,334 | Index |
+| 3% | nearly all of them | Index, but it saves little |
+| 60% | all of them | Full scan |
 
-In the test store, loading one customer's orders used a nested loop. Totaling all of Lisbon's orders used a hash join. Same tables, different questions, different methods.
+If every page has to be read anyway, the trip through the index is extra work. So a database that ignores your index is often right.
 
-### Why it may ignore your index
-
-Suppose 999,000 of the million orders have the status `shipped`. An index on `status` would mean hopping between index and table for almost every row. Reading the table straight through is less work, so the planner does exactly that. In the test store, `status = 'shipped'` used a full scan and `status = 'refunded'`, with about 1,000 matches, used the index. **An ignored index is often the right decision.**
-
-### When the planner gets it wrong
-
-The planner trusts its statistics, and statistics go stale. In another test, a table of 200,000 jobs had only 200 waiting. Then two thirds of all the jobs were switched to waiting, and the same question was asked again:
-
-```text
- Index Scan using jobs_state_idx on jobs  (rows=367) (actual rows=133400)
-```
-
-It expected 367 rows and got 133,400. A guess that far off can lead to a poor choice, especially in a query with several joins, because every later step builds on it. Databases normally refresh statistics on their own, but a big sudden change can get ahead of them. In PostgreSQL, `ANALYZE jobs;` refreshes them right away.
-
-So when a query is slow, compare **estimated rows** with **actual rows** first. If they are far apart, suspect the statistics. If they are close and the query is still slow, look for a missing index.
-
-### Every database has this
-
-| Database | Command | Reads everything | Uses an index |
-|---|---|---|---|
-| PostgreSQL | `EXPLAIN ANALYZE` | `Seq Scan` | `Index Scan`, `Bitmap Index Scan` |
-| MySQL | `EXPLAIN` | `type: ALL` | `type: ref` or `range` |
-| SQLite | `EXPLAIN QUERY PLAN` | `SCAN` | `SEARCH ... USING INDEX` |
-| MongoDB | `.explain('executionStats')` | `COLLSCAN` | `IXSCAN` |
-
-## Interactive Sandbox Lab
+In the lab, you decide how many rows match and watch both routes. Then you give the planner outdated statistics.
 
 ```sandbox
 type: db-query-planner
-title: Live Lab — Think Like the Planner
-prompt: Change how many orders match and see which route looks cheaper. Then change the data without refreshing the statistics and watch the planner choose badly.
 ```
 
-## Real-World Code Snippet
+## Three ways to join
 
-Here is a routine for a slow page, in the order you would run it on PostgreSQL:
+To combine two tables, the planner picks one of three methods:
 
-```sql
--- 1. See what really happens. ANALYZE runs the query, so be careful with writes.
-EXPLAIN (ANALYZE, BUFFERS)
-SELECT id, total FROM orders WHERE customer_id = 4217 ORDER BY placed_at DESC LIMIT 5;
+| Method | How it works | Good when |
+|---|---|---|
+| **Nested loop** | For each row on one side, look up its partners on the other | One side is small, and the other has an index |
+| **Hash join** | Put one side into a table in memory, by key, then go through the other side once | Both sides are large |
+| **Merge join** | Go through both sides at the same time, in sorted order | Both are already sorted |
 
--- 2. Are the row estimates far from the actual rows? Refresh the statistics.
-ANALYZE orders;
+With the example tables, PostgreSQL uses a nested loop for one customer's orders and a hash join for the totals of all customers. You don't choose the method. But if you see a nested loop over a million rows, you know why the query is slow.
 
--- 3. Is it reading everything to keep a little? Add the index this question needs.
---    CONCURRENTLY builds it without blocking new orders while it works.
-CREATE INDEX CONCURRENTLY orders_customer_placed_idx ON orders (customer_id, placed_at);
+## When the estimate is wrong
 
--- 4. Run step 1 again. In the test store the plan became:
---    Limit
---      ->  Index Scan Backward using orders_customer_placed_idx on orders
---            Index Cond: (customer_id = 4217)
+Statistics describe the past. A table with 200,000 jobs had 200 with the state `waiting`. Then two thirds of them were set to `waiting`, and the same query ran again:
+
+```text
+Index Scan using jobs_state_idx on jobs
+  (rows=367)
+  (actual rows=133400)
 ```
 
-That last plan doesn't have a sorting step at all. The index is already in date order, so the database reads the last five entries backward and stops.
+The planner expected 367 rows and got 133,400. In a small query, that costs some time. In a query with several joins, it can be a disaster: a nested loop is a fine choice for 367 rows and a terrible one for 133,400.
 
-## Gotchas / Common Misconceptions
+Databases update their statistics by themselves, but a large, sudden change can get ahead of them. `ANALYZE jobs;` updates them right away. (That is a command of its own, not the option of `EXPLAIN`.)
 
-- **`EXPLAIN ANALYZE` really runs the query.** `EXPLAIN ANALYZE DELETE ...` deletes the rows. Use plain `EXPLAIN` for that, or wrap it in a transaction and roll it back.
-- **"A sequential scan is always bad."** For a small table, or when most rows match, it is the fastest route.
-- **"It's fast on my laptop."** The planner chooses by table size and statistics. With 50 test rows it may pick a completely different plan than it would with 50 million.
+## A routine for a slow query
 
-## Active Recall Check
+1. Run it with `EXPLAIN (ANALYZE, BUFFERS)`.
+2. Compare `rows` with `actual rows`. Are they far apart? Then update the statistics and look again.
+3. Look for a step that reads many rows and keeps few. It probably needs an index.
+4. Look for a `Sort` over many rows. An index in the right order makes it unnecessary.
+5. Change one thing, and run step 1 again.
 
-1. You add an index on `status`, but the database keeps scanning the whole table for `status = 'shipped'`. Give a good reason why it might be right.
-2. A plan says it expected 367 rows and got 133,400. What does that tell you, and what would you do first?
+`EXPLAIN ANALYZE` really runs the query. Before a `DELETE` or an `UPDATE`, leave out `ANALYZE`, or put everything in a transaction and roll it back.
 
-## Model Answer
+Every database has its own words for the same two routes:
 
-1. Probably **most rows match**. Using the index would mean looking up nearly every row one at a time, going back and forth between index and table. Reading the table straight through is less work. The index would still help for a rare status, such as `refunded`.
-2. The planner's **statistics are out of date** or don't describe the data well, so its choice was based on a bad guess. Refresh them first, with `ANALYZE` in PostgreSQL, and then look at the plan again before adding indexes or rewriting the query.
+| Database | Command | Full scan | Index |
+|---|---|---|---|
+| PostgreSQL | `EXPLAIN ANALYZE` | `Seq Scan` | `Index Scan` |
+| MySQL | `EXPLAIN` | `type: ALL` | `type: ref`, `range` |
+| SQLite | `EXPLAIN QUERY PLAN` | `SCAN` | `SEARCH` |
+| MongoDB | `explain()` | `COLLSCAN` | `IXSCAN` |
+
+```quiz
+title: Reading plans
+
+# line
+This query is slow. Which line shows the reason?
+| Seq Scan on orders
+|   (cost=0.00..20834.00 rows=21)
+|   (actual rows=24)
+|   Filter: (customer_id = 4217)
+>   Rows Removed by Filter: 999976
+= It read a million rows to keep 24. An index on `customer_id` would lead straight to them.
+
+# pick
+There's an index on `status`, and 99.9% of all orders have the status `sent`. For `WHERE status = 'sent'`, the database reads the whole table. What should you do?
+- Force it to use the index | It would read the same pages, plus the index.
+- Build the index again, because it must be damaged | Nothing suggests that. For a rare status, it would be used.
+* Nothing, the planner is right | Nearly every page has matching rows, so skipping isn't possible.
+
+# pick
+A plan says `rows=367` and `actual rows=133400`. What do you do first?
+* Update the statistics | The planner was working with an old picture. With a new one it may choose a different route.
+- Add an index | Maybe later. First let the planner see what the data really looks like.
+- Rewrite the query with a loop in your code | That would be much slower than any plan.
+
+# pick
+In a plan with several indented lines, which step runs first?
+- The line at the top | That one runs last. It returns the result.
+* The most deeply indented line | It gets the first rows and passes them up.
+- The line with the highest cost | Cost tells you how much work it is, not when it happens.
+
+# pick
+back: 6
+A plan has a `Sort` step after `WHERE customer_id = 4217 ORDER BY placed_at`. Which index makes the sorting unnecessary?
+- `(placed_at)` | Sorted by date, but all customers are mixed together.
+- `(placed_at, customer_id)` | One customer's orders are scattered over the whole index.
+* `(customer_id, placed_at)` | One customer's orders are together and already sorted by date.
+```

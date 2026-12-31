@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, test } from 'node:test';
 import { parseLessonMarkdown, scanWorkspace } from '../lib/curriculum.mjs';
-import { extractLessonOutline, renderMarkdown } from '../public/js/markdown.mjs';
+import { renderMarkdown } from '../public/js/markdown.mjs';
 import {
   addDays,
   buildReviewQueue,
@@ -126,7 +126,6 @@ describe('Model answers', () => {
       assert.equal(parsed.activeRecallPrompt, 'Why?');
       assert.equal(parsed.modelAnswer, expected);
       assert.doesNotMatch(renderMarkdown(markdown, { stripActiveRecall: true }), /SECRET|Model Answer/);
-      assert.doesNotMatch(JSON.stringify(extractLessonOutline(markdown)), /Model Answer/);
     });
   }
 

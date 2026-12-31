@@ -1,167 +1,182 @@
 # 📍 Lesson 4 of 13 — Asking for Data
 
-**Quick Recall (from Lessons 1–2):**
-1. *Why can two people saving to the same file lose an order?* → Both read the same version, and the second save replaces the first.
-2. *What does a key-value database need before it can find anything?* → The exact key.
+**SQL** (Structured Query Language) is how you ask a relational database for something. Almost every question is built from the same few steps: combine tables, keep the rows you want, put them into groups, and sort.
 
-**Recap:** Last lesson we split the store into customers, products, orders, and order items. Now we put those pieces back together to answer questions.
+This lesson builds one query out of those steps: *how much has each customer in Lisbon spent?*
 
-## Definition & Framing
-
-A **query** is a question you send to a database. Most relational databases use **SQL**, short for Structured Query Language.
-
-SQL is **declarative**. You describe the answer you want, and the database works out the steps. It's like ordering in a restaurant. You say "the soup, no onions". You don't walk into the kitchen and explain how to hold the ladle. That gives the database room to find a fast route, which is the subject of Lesson 8.
-
-## Deep Explanation
-
-### One question, built in steps
-
-The store asks: **how much has each customer in Lisbon spent?** Here is the data we need:
-
-| customer id | name | city |
-|---|---|---|
-| 1 | Ana | Lisbon |
-| 2 | Ben | Austin |
-| 3 | Chloe | Lisbon |
-| 4 | Dev | Lisbon |
-
-| order | customer id | total |
-|---|---|---|
-| 1001 | 1 | $64 |
-| 1002 | 2 | $180 |
-| 1003 | 1 | $12 |
-| 1004 | 2 | $24 |
-| 1005 | 4 | $40 |
-
-**Step 1: join.** The names are in one table and the orders in another. `JOIN` pairs up the rows that match.
-
-```sql
-SELECT c.name, o.id
-FROM customers c
-JOIN orders o ON o.customer_id = c.id;
+```text
+customers               orders
+id  name   city         id    cust.  total
+1   Ana    Lisbon       1001  1      64
+2   Ben    Austin       1002  2      180
+3   Chloe  Lisbon       1003  1      12
+4   Dev    Lisbon       1004  2      24
+                        1005  4      40
 ```
 
-This gives five rows, one per order. The letters `c` and `o` are just short nicknames for the tables.
+## JOIN: put matching rows side by side
 
-**Step 2: filter.** `WHERE` keeps only the rows you want.
+The names are in one table and the amounts in the other. A **join** pairs up the rows that belong together.
+
+```sql
+SELECT c.name, o.id, o.total
+FROM   customers c
+JOIN   orders o ON o.customer_id = c.id;
+```
+
+`c` and `o` are short names for the tables. The condition after `ON` says which rows match. The result has five rows, one for each order: Ana appears twice, Ben twice, Dev once.
+
+Chloe isn't there at all, because she has no order. A plain `JOIN` keeps only rows that have a partner on **both** sides, which is why it's called an **inner join**. A **left join** keeps every row of the first table and fills the gaps:
+
+```sql
+FROM      customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+```
+
+Now Chloe is there, with nothing in the order columns.
+
+## WHERE: keep the rows you want
 
 ```sql
 WHERE c.city = 'Lisbon'
 ```
 
-Ben lives in Austin, so his two orders drop out. Three rows remain.
+Each row is tested by itself. Ben's two rows drop out.
 
-**Step 3: group.** `GROUP BY` gathers rows into piles, and a function such as `SUM` or `COUNT` turns each pile into one number.
+## GROUP BY: many rows become one
 
 ```sql
+SELECT   c.name, SUM(o.total) AS spent
+...
 GROUP BY c.id, c.name
 ```
 
-Ana's two orders become one row with $76. Dev's order becomes one row with $40.
+Rows with the same customer are collected into a group, and each group becomes a single row. An **aggregate function** turns the group's values into one: `SUM`, `COUNT`, `AVG`, `MIN`, or `MAX`. Ana's two orders become 76.
 
-**Step 4: sort.** `ORDER BY total DESC` puts the biggest number first. Without `ORDER BY`, the order of the rows is never guaranteed, even if it looks right today.
+To filter *after* grouping, for example customers who spent more than 50, use **`HAVING`**. `WHERE` looks at single rows and can't see totals yet.
+
+## ORDER BY and LIMIT: sort, then cut
+
+`ORDER BY spent DESC` puts the largest first, and `LIMIT 10` keeps the first ten. Without `ORDER BY`, a database may return rows in any order it likes, even if the order looked right yesterday.
+
+## Written in one order, carried out in another
+
+You write `SELECT` first, but it's nearly the last step:
 
 ```diagram-flow
-FROM and JOIN -> WHERE -> GROUP BY -> SELECT -> ORDER BY -> LIMIT
-caption: You write SELECT first, but this is the order in which a query makes sense. Rows are matched and filtered before they are grouped.
+FROM and JOIN -> WHERE -> GROUP BY -> HAVING -> SELECT -> ORDER BY -> LIMIT
+caption: The order in which the parts of a query take effect
 ```
 
-### Who went missing?
+This explains two common errors. You can't use a total in `WHERE`, because groups don't exist yet at that point. And in standard SQL you can't use the name `spent` in `WHERE` either, because `SELECT` hasn't given it that name yet.
 
-Chloe lives in Lisbon, yet she isn't in the result. A plain `JOIN` keeps only rows with a match on **both** sides, and Chloe has no orders. If you want everyone, use a `LEFT JOIN`. It keeps every row from the first table and fills the gaps with `NULL`, which means "no value here".
-
-![Seven kinds of SQL join drawn as overlapping circles (Wikimedia Commons, CC BY 3.0, by Arbeck)](assets/wikimedia/sql-joins.svg)
-
-> **How to read this diagram:** In each pair, the left circle is table A and the right circle is table B. The blue area is what you get back. Look at two of them. At the top, the **inner join** colors only the overlap, so Chloe is left out. The **left join** on the upper left colors all of A, so Chloe stays. You will use those two for most of your work.
-
-`NULL` has one surprise. It means "unknown", so nothing is equal to it, not even another `NULL`. Write `WHERE total IS NULL`, never `WHERE total = NULL`. To show a zero in its place, use `COALESCE(total, 0)`, which returns the first value that isn't `NULL`.
-
-### The same question in MongoDB
-
-In the document version, each order already holds the customer's name and city, so there is nothing to join. You write a **pipeline**: a list of steps, where each step passes its results to the next.
-
-```js
-db.orders.aggregate([
-  { $match: { 'customer.city': 'Lisbon' } },                          // like WHERE
-  { $group: { _id: '$customer.name', total: { $sum: '$total' } } },   // like GROUP BY
-  { $sort:  { total: -1 } },                                          // like ORDER BY
-]);
-```
-
-The ideas are the same even though the words are different. MongoDB can also combine collections with a step called `$lookup`, which works like a left join.
-
-### The same question in Redis
-
-Redis has no general way to ask this. You have to **prepare the answer in advance**. Each time an order arrives, your code adds its total to a running ranking:
-
-```text
-ZINCRBY spend:Lisbon 64 Ana        when order 1001 arrives
-ZINCRBY spend:Lisbon 12 Ana        when order 1003 arrives
-ZRANGE  spend:Lisbon 0 9 REV WITHSCORES      read the top ten
-```
-
-Reading the ranking is extremely fast. But if someone asks for spending **by month** tomorrow, that answer doesn't exist yet. This is the trade from Lesson 2 in practice: flexible questions, or answers prepared ahead of time.
-
-| | SQL | MongoDB | Redis |
-|---|---|---|---|
-| Filter | `WHERE` | `$match` | Choose the key |
-| Combine | `JOIN` | Nesting or `$lookup` | Your code |
-| Total up | `GROUP BY` | `$group` | Keep a running total |
-| New question tomorrow? | Easy | Usually easy | Build it first |
-
-## Interactive Sandbox Lab
+The lab runs this query with you, one step at a time.
 
 ```sandbox
 type: db-query-builder
-title: Live Lab — Build a Query and Watch the Rows Change
-prompt: Turn each part of the query on or off. The result, the SQL, and the MongoDB version all update as you go.
 ```
 
-## Real-World Code Snippet
+## NULL means "unknown"
 
-The finished query, with Chloe included. `order_items` holds quantities and prices, so the total is worked out from there:
+The empty places from the left join hold **`NULL`**, SQL's mark for a missing value. It behaves in a way that surprises everyone once: nothing is equal to it, not even another `NULL`. An unknown value might or might not equal another unknown value, so the answer is unknown too.
 
 ```sql
-SELECT   c.name,
-         COUNT(DISTINCT o.id)                         AS orders,
-         COALESCE(SUM(i.quantity * i.price_each), 0)  AS total
-FROM     customers c
-LEFT JOIN orders      o ON o.customer_id = c.id
-LEFT JOIN order_items i ON i.order_id    = o.id
-WHERE    c.city = 'Lisbon'
-GROUP BY c.id, c.name
-ORDER BY total DESC;
+WHERE total = NULL    -- never true
+WHERE total IS NULL   -- what you want
+```
 
---  name  | orders | total
---  Ana   |      2 | 76.00
---  Dev   |      1 | 40.00
+Aggregates skip it. `SUM` over nothing gives `NULL` rather than 0, so the finished query uses **`COALESCE`**, which returns the first value that isn't `NULL`:
+
+```sql
+SELECT    c.name,
+          COUNT(o.id)               AS orders,
+          COALESCE(SUM(o.total), 0) AS spent
+FROM      customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+WHERE     c.city = 'Lisbon'
+GROUP BY  c.id, c.name
+ORDER BY  spent DESC;
+
+--  name  | orders | spent
+--  Ana   |      2 |    76
+--  Dev   |      1 |    40
 --  Chloe |      0 |     0
 ```
 
-When the city comes from a user, never paste it into the query text. Send it separately as a **parameter**:
+`COUNT(o.id)` counts only orders that exist. `COUNT(*)` would count rows, and Chloe has one row, so it would say 1.
+
+## Never build a query out of user input
+
+If the city comes from a user, send it separately, as a **parameter**:
 
 ```js
-// Safe: the database treats the value as data and never as part of the command.
-await client.query('SELECT id, name FROM customers WHERE city = $1', [city]);
+// Safe: the value is only ever a value
+db.query(
+  'SELECT id FROM customers WHERE city = $1',
+  [city]);
 
-// Dangerous: a "city" of  ' OR '1'='1  would return every customer.
-await client.query(`SELECT id, name FROM customers WHERE city = '${city}'`);
+// Dangerous
+db.query(
+  `SELECT id FROM customers
+   WHERE city = '${city}'`);
 ```
 
-The second version allows **SQL injection**, where a visitor types text that changes what your query does. It is one of the oldest security holes on the web, and parameters close it.
+If someone enters `' OR '1'='1` as a city, the second version returns every customer. This is **SQL injection**. It has been one of the most common security holes for decades, and parameters close it completely.
 
-## Gotchas / Common Misconceptions
+A second habit is just as useful: don't run queries in a loop. Loading 100 orders and then fetching each customer separately takes 101 trips to the database, the **N+1 problem**. One join takes a single trip.
 
-- **Putting a `LEFT JOIN` condition in the wrong place.** `WHERE o.status = 'paid'` removes customers without orders, because their status is `NULL`. To keep them, put the condition in the join: `ON o.customer_id = c.id AND o.status = 'paid'`.
-- **Counting the same order twice.** Joining orders to items gives one row per *item*. `COUNT(*)` would then count items. `COUNT(DISTINCT o.id)` counts orders.
-- **Asking inside a loop.** Loading 100 orders and then running one query per order for its customer makes 101 trips to the database. This is called the **N+1 problem**. One join does it in a single trip.
+## The same question elsewhere
 
-## Active Recall Check
+MongoDB passes documents through a **pipeline** of stages, and you'll recognize each one:
 
-1. The store wants a list of every customer with their total spending, but customers without orders are missing. What caused that, and how do you fix it?
-2. "Top customers by spending" works instantly in Redis. Why would "top customers by spending in March" be harder there than in SQL?
+```js
+db.orders.aggregate([
+  { $match: { 'customer.city': 'Lisbon' } },
+  { $group: { _id: '$customer.name',
+              spent: { $sum: '$total' } } },
+  { $sort: { spent: -1 } },
+]);
+```
 
-## Model Answer
+Redis can't answer the question from raw orders. You would keep a running total and update it with every new order: `ZINCRBY spent:Lisbon 64 Ana`. Reading it is extremely fast. But "how much in March?" can't be answered, because nobody kept that total.
 
-1. A plain `JOIN` keeps only rows that match on **both** sides, so a customer with no orders disappears. Use a `LEFT JOIN` from customers to orders, which keeps every customer, and use `COALESCE` to turn the missing total into 0.
-2. Redis returns only answers you **prepared in advance**, and nobody kept a running total for each month. You would have to build that ranking from the original orders first. SQL still has every order and can filter by date when you ask.
+```quiz
+title: Building a query
+
+# order
+Put the parts of a query in the order in which they take effect.
+1. JOIN pairs up the rows
+2. WHERE drops single rows
+3. GROUP BY collects rows into groups
+4. HAVING drops whole groups
+5. ORDER BY sorts what's left
+= Rows first, then groups, then sorting. That's why `WHERE` can't use a total.
+
+# line
+This should list every customer, including those without orders. Which line has to change?
+| SELECT c.name, COUNT(o.id)
+| FROM customers c
+> JOIN orders o ON o.customer_id = c.id
+| GROUP BY c.id, c.name
+| ORDER BY c.name
+= A plain `JOIN` drops customers without a match. `LEFT JOIN` keeps them.
+
+# pick
+A left join gives Chloe one row without an order. What do `COUNT(*)` and `COUNT(o.id)` return for her?
+- 0 and 0 | `COUNT(*)` counts rows, and there is one.
+* 1 and 0 | One counts rows, the other counts values that aren't `NULL`.
+- 1 and 1 | `COUNT(o.id)` skips `NULL`, and her order ID is `NULL`.
+
+# pick
+Which query finds orders whose shipping date is missing?
+- `WHERE shipped_at = NULL` | A comparison with `NULL` is never true, so this returns nothing.
+- `WHERE shipped_at = ''` | An empty text is a value, and a date column can't even hold one.
+* `WHERE shipped_at IS NULL` | `IS NULL` is the only way to test for it.
+
+# pick
+back: 3
+The customer's name isn't in the `orders` table, so this query needs a join. Why wasn't the name stored there in the first place?
+* It would be repeated in every order, and the copies could disagree | A name is a fact about the customer. The join brings it back when you need it.
+- Tables can only hold numbers and IDs | They can hold text just as well.
+- Joins are faster than reading one table | A join is more work. What you gain is one place for each fact.
+```
