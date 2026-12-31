@@ -1,6 +1,6 @@
 /** Databases, Final Challenge: the whole database in one picture. Requests come in, and the learner sends each one through the right parts. */
-import { sprite } from './lab-pieces.mjs?v=1';
-import { backRoom, group, label, makeStage, onTap, shape } from './lab-scene.mjs?v=1';
+import { sprite } from './lab-pieces.mjs?v=2';
+import { backRoom, group, label, makeStage, onTap, shape } from './lab-scene.mjs?v=2';
 
 const PARTS = {
   planner: { at: [66, 124], name: 'Planner', icon: 'M-14 8L-2 -8L4 2L14 -10M8 -10h6v6', does: 'compares the ways to get the rows' },

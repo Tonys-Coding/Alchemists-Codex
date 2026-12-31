@@ -272,7 +272,7 @@
     overflow-wrap: normal;
   }
 
-  /* Wide tables and diagrams run to the edges of the screen, which shows that they slide. */
+  /* Wide tables run to the edges of the screen, which shows that they slide. */
   .prose > .table-scroll {
     margin-inline: calc(-1 * var(--ph-gutter));
     padding-inline: var(--ph-gutter);
@@ -307,14 +307,19 @@
   }
 
   .diagram-figure {
+    --diagram-ground: var(--ph-sunken);
+
     padding: 1rem;
-    background-color: var(--ph-sunken);
     border: 2px solid var(--border-parchment);
   }
 
-  .diagram-scroll-wrap {
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
+  .diagram-figure :is(ol, li + li) {
+    margin-block-start: 0;
+    padding-inline-start: 0;
+  }
+
+  .diagram-figure .flow > li + li {
+    padding-inline-start: 0.875rem;
   }
 
   .diagram-figure figcaption {

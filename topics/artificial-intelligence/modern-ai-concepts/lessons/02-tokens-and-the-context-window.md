@@ -1,86 +1,143 @@
 # 📍 Lesson 2 of 15 — Tokens and the Context Window
 
-## Definition & Framing
+Models calculate with numbers, so text has to be turned into numbers first. It's cut into pieces called **tokens**, and every piece has a number, its **token ID**. A program called a **tokenizer** does the cutting, before the model sees anything.
 
-A **token** is the small piece of text a language model actually reads and writes. The model does not see a sentence the way you do. A **tokenizer** splits the prompt into tokens, and each token is replaced by an integer ID.
+Tokens decide how much a model can read, what a call costs, and how long you wait. They also explain a few odd mistakes.
 
-The **context window** is the maximum number of tokens the model can consider at once. Your system instructions, the conversation so far, retrieved documents, and the reply being written all share that same budget.
+## Why not letters or words?
 
-This matters because length, price, and memory are counted in tokens. A short-looking prompt with rare names, code, or another language can use more tokens than a plain English paragraph of the same character count.
+| Pieces | Advantage | Problem |
+|---|---|---|
+| Letters | A short list covers everything | A text becomes very long, and a letter means little by itself |
+| Whole words | Each piece has a meaning | Millions of words, and a new one or a typo has no number |
+| **Parts of words** | Common words stay whole, rare ones are put together | None that matters much |
 
-## Deep Explanation
+So modern models use parts of words. Their list of known pieces, the **vocabulary**, usually has between 50,000 and a few hundred thousand entries.
 
-### Why not just use words?
+## Building the pieces by joining pairs
 
-If every word were one token, the vocabulary would explode. New names, typos, and technical terms would be unknown. If every character were a token, sequences would become very long and the model would spend its budget on spelling.
+The most common method is called **byte-pair encoding**, or BPE. It starts with single characters and does one thing again and again: find the two neighbors that stand together most often, and join them everywhere.
 
-Modern tokenizers use **subword** pieces. Common words often stay whole. Rare words break into smaller pieces. `unbelievable` might become `un`, `believ`, and `able`, depending on the tokenizer. The exact split is a property of that model’s tokenizer, not a universal rule of English.
+Take these eight words: *sing, singing, sting, string, strings, bring, bringing, king*.
 
-### From pieces to vectors
+| Join | Seen | New piece | Pieces in total |
+|---|---|---|---|
+| | | | 46 |
+| `i` + `n` | 10 times | `in` | 36 |
+| `in` + `g` | 10 times | `ing` | 26 |
+| `r` + `ing` | 4 times | `ring` | 22 |
+| `s` + `t` | 3 times | `st` | 19 |
 
-After splitting, each token ID looks up a vector in an embedding table. Position is added so the model knows order. Lesson 3 starts from those vectors. For this lesson, the important fact is simpler: **the model’s working memory is a list of token slots**.
+After four joins, the text is less than half as long. And `ing`, a real part of English grammar, was found by counting alone.
 
-![BERT input embeddings: input tokens, token embeddings, position embeddings, and segment embeddings (Wikimedia Commons)](assets/wikimedia/bert-input-embeddings.png)
+The joins are then used on new text, in the same order. After eight joins:
 
-> **How to read this diagram:** The top row is the tokenized input, including special markers such as `[CLS]` and `[SEP]`. Each token becomes a token embedding. A position embedding is added so order is visible. A segment embedding marks which sentence a token belongs to. Chat models differ in the special markers they use, but they still turn tokens plus position into the vectors the network reads.
-
-### What fills the window
-
-A typical chat request spends tokens on:
-
-1. Hidden or visible **system instructions**
-2. Earlier **user and assistant** turns
-3. Any **retrieved documents** or tool results the product inserts
-4. The **new answer**, as it is generated
-
-If the total would exceed the window, the product must drop something: old turns, the middle of a document, or part of the new question. That drop is why a long chat can “forget” an instruction from the beginning.
-
-```diagram-flow
-Raw text -> Tokenizer -> Token IDs -> Context window -> Model
-caption: The model never sees raw characters directly. It sees a bounded list of token IDs.
+```text
+ringing    ring|ing
+stringing  string|ing
+swing      s|w|ing
+zither     z|i|t|h|e|r
 ```
 
-### Cost and latency follow tokens
+The more a word looks like what the tokenizer learned from, the fewer pieces it needs.
 
-Providers usually bill input tokens and output tokens separately. A long retrieved handbook can cost more than the user’s one-line question. Streaming makes the wait feel shorter, but the model still generates the answer one token at a time, so a long answer takes longer.
-
-As a beginner rule: put the task and the must-keep facts in the prompt, and do not paste an entire archive “just in case.” Lesson 7 shows how retrieval selects the useful slice instead.
-
-## Interactive Sandbox Lab
+In the lab, you make the joins yourself, try them on words of your own, and then pack a context window.
 
 ```sandbox
 type: ai-tokenizer
-title: Live Lab — Split a Prompt and Test a Tiny Window
-prompt: Tokenize a sentence, then lower the context budget until some tokens fall outside the window. This splitter is a teaching toy, not a production tokenizer.
 ```
 
-## Real-World Code Snippet
+## What you notice as a user
+
+- **Length.** In English, a token is roughly 3 to 4 characters. A thousand words are about 1,300 to 2,000 tokens. The exact number depends on the model, because each one has its own tokenizer. Providers offer a way to count.
+- **Languages.** Text in languages that were rarer in the tokenizer's training text needs more tokens for the same meaning. It costs more and fills the window faster.
+- **Odd strings.** Order numbers, code, and long digits fall into many small pieces.
+- **Letters.** A model that reads `straw` and `berry` as two numbers doesn't see the letters in them. That's why counting letters or spelling backwards is harder for it than it looks.
+
+## The context window
+
+The **context window** is the largest number of tokens a model can work with in one call. Many current models have room for 200,000 tokens, and some for a million or more.
+
+Everything the model should take into account has to be inside:
+
+- the instructions from the developer
+- descriptions of the tools it may use
+- the conversation so far
+- documents and search results
+- the new question
+- **the answer itself**, including any thinking the model does first
+
+The last one is easy to forget. Input and output share the window. If you fill it with input, the answer gets cut off in the middle.
+
+## The model forgets everything between calls
+
+A model is **stateless**: it keeps nothing from one call to the next. A chat works because the app sends the whole conversation again each time.
 
 ```js
-// Production code uses the model's own tokenizer library.
-// The shape of the check is what matters here.
-function fitContext(tokens, windowSize, reservedForAnswer) {
-  const budget = windowSize - reservedForAnswer;
-  if (tokens.length <= budget) return tokens;
-  // Keep the newest tokens, including the latest question.
-  return tokens.slice(tokens.length - budget);
+const messages = [];
+let sent = 0;
+for (let turn = 1; turn <= 20; turn++) {
+  messages.push(150); // question
+  sent += messages.reduce((a, b) => a + b);
+  messages.push(350); // answer
 }
+console.log(sent); // 98000
 ```
 
-The reserved space matters. If the prompt already fills the entire window, the model has no room left to write the answer.
+Twenty short exchanges are 10,000 tokens of text. But the app sent 98,000, because the early messages went along every time. In a long chat, this is where most of the cost comes from.
 
-## Gotchas / Common Misconceptions
+When the conversation gets too long, the app has to choose:
 
-- **“One word equals one token.”** Common words often do. Rare words, code, and other languages often do not.
-- **“A bigger window means the model remembers everything equally.”** A larger window holds more tokens. The model can still miss a detail buried in the middle.
-- **“Deleting spaces makes the prompt cheaper in a meaningful way.”** Tokenizers already account for ordinary spaces. Cutting useful instructions to save a few tokens usually hurts more than it helps.
+| Method | How it works | What you lose |
+|---|---|---|
+| **Drop the oldest** | Remove the first messages | What was agreed at the start |
+| **Summarize** | Replace old messages with a short version, often called compaction | Exact wording and small details |
+| **Store and look up** | Save it elsewhere and fetch what fits the question | Whatever the search doesn't find |
 
-## Active Recall Check
+## A full window works less well
 
-1. Why do modern models split text into subword tokens instead of whole words or single characters?
-2. Name three kinds of text that compete for space in the same context window during a chat.
+A million tokens of space doesn't mean that you should use it. Tests on many models found that answers become less reliable as the input grows, especially when it contains passages that look similar to the right one. This is sometimes called **context rot**.
 
-## Model Answer
+So choose what goes in. Three passages that fit the question usually do better than a hundred pages that might.
 
-1. With whole words, the vocabulary would be enormous, and new names or typos would be unknown. With single characters, sequences would get very long and waste the model's budget on spelling. **Subwords** sit in between: common words stay whole, and rare words are built from smaller pieces.
-2. Any three of these: system instructions, earlier turns of the conversation, retrieved documents, tool results, your new question, and the reply being written.
+## Paying by the token
+
+Providers charge per token, and an output token often costs about five times as much as an input token. There's a technical reason: the input is read in one go, and the output is written one token at a time.
+
+That also decides how long you wait. A long input adds a little time before the first word. A long output adds time for every single token. If you want a faster answer, asking for a shorter one helps the most.
+
+```quiz
+title: Tokens and windows
+
+# pick
+A tokenizer knows the pieces `ing`, `ring`, `st`, and all single letters. How does it split `string`, if it joins `ring` before `st`?
+- `string` | It never learned the whole word.
+* `st` and `ring` | Two known pieces cover it.
+- `s`, `t`, `r`, and `ing` | It would stop too early. Both `st` and `ring` can still be joined.
+
+# pick
+A chat has gone on for an hour. Each new question is short, but each call costs more than the last. Why?
+* The app sends all earlier messages again | The model keeps nothing between calls, so the text it reads grows with every turn.
+- The model needs longer to remember the start | It doesn't remember anything. It reads.
+- Tokens cost more later in a conversation | The price per token is the same. There are just more of them.
+
+# guess
+How many tokens does an English text of 3,000 words have, roughly?
+scale: 500 to 50000 log
+unit: tokens
+answer: 5000
+within: 1.6
+= About 1,300 to 2,000 for every thousand words, so 4,000 to 6,000. The exact number depends on the model's tokenizer.
+
+# pick
+The window holds 200,000 tokens. You send 199,000, and the answer breaks off in the middle of a sentence. What should you change?
+- Ask the model to write in complete sentences | It would like to. There's just no space left.
+- Send the same request again | It'll be cut off again in about the same place.
+* Send less input | Input and output share the window. The answer needs room too.
+
+# pick
+You have 400 pages of manuals and a window that could hold them all. What usually gives the better answer?
+- All 400 pages, so nothing can be missing | It fits, but similar passages compete with the right one, and you pay for all of it.
+* The few passages that fit the question | Less to be distracted by, and far cheaper.
+- A summary of all 400 pages | The detail you need may not be in the summary.
+```

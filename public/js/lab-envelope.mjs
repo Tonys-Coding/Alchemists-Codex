@@ -1,6 +1,6 @@
 /** Encryption, lesson 10: save a record with envelope encryption, leak keys, and rotate them. */
 import { newDatabase, openedByKey, RECORDS, replaceKey, rotateKek } from './cipher-core.mjs?v=2';
-import { asButton, backRoom, between, fromText, glide, group, hoodedFigure, keyShape, label, makeStage, onDrag, onTap, pause, randomBytes, set, shape, toHex } from './lab-scene.mjs?v=1';
+import { asButton, backRoom, between, fromText, glide, group, hoodedFigure, keyShape, label, makeStage, onDrag, onTap, pause, randomBytes, set, shape, toHex } from './lab-scene.mjs?v=2';
 
 const RECORD = 'card=4417';
 const LEAKED = 4;

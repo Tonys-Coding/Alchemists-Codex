@@ -59,128 +59,48 @@ export function renderInline(text) {
   return out;
 }
 
-function renderFlowDiagram(raw) {
+/** The lines of a diagram, without its caption, and the caption's own HTML. */
+function readDiagram(raw) {
   const lines = String(raw || '')
     .split(/\r?\n/)
-    .map((l) => l.trim())
+    .map((line) => line.trim())
     .filter(Boolean);
-  const captionLine = lines.find((l) => l.toLowerCase().startsWith('caption:'));
-  const flowLines = lines.filter((l) => !l.toLowerCase().startsWith('caption:'));
-  const steps = flowLines.join(' ').split(/\s*->\s*/).filter(Boolean);
-
-  if (steps.length < 2) {
-    return `<figure class="diagram-figure"><pre>${escapeHtml(raw)}</pre></figure>`;
-  }
-
-  const gap = 34;
-  const height = 94;
-  const widths = steps.map((label) => Math.max(150, Math.round(label.length * 7.6 + 28)));
-  const totalWidth = widths.reduce((sum, w) => sum + w, 0) + (steps.length - 1) * gap + 24;
-
-  let cursorX = 12;
-  const nodes = steps
-    .map((label, idx) => {
-      const boxWidth = widths[idx];
-      const x = cursorX;
-      cursorX += boxWidth + gap;
-      const y = 20;
-      const arrow =
-        idx < steps.length - 1
-          ? `<line x1="${x + boxWidth + 4}" y1="${y + 27}" x2="${x + boxWidth + gap - 6}" y2="${y + 27}" stroke="currentColor" stroke-opacity="0.65" stroke-width="1.75" /><polygon points="${x + boxWidth + gap - 6},${y + 22} ${x + boxWidth + gap + 1},${y + 27} ${x + boxWidth + gap - 6},${y + 32}" fill="currentColor" fill-opacity="0.75" />`
-          : '';
-      return `
-        <rect x="${x}" y="${y}" width="${boxWidth}" height="54" rx="6" fill="var(--bg-subtle)" stroke="var(--border-strong)" stroke-width="1.5" />
-        <text x="${x + boxWidth / 2}" y="${y + 31}" text-anchor="middle" fill="var(--ink-primary)" font-family="var(--font-mono)" font-size="11.5">${escapeHtml(label)}</text>
-        ${arrow}
-      `;
-    })
-    .join('');
-
-  const caption = captionLine ? captionLine.slice(8).trim() : `Flow: ${steps.join(' → ')}`;
-  const wideCls = totalWidth > 420 ? ' class="diagram-svg-wide"' : '';
-  return `<figure class="diagram-figure ${totalWidth > 420 ? 'is-pannable' : ''}"><div class="diagram-scroll-wrap"><svg${wideCls} role="img" aria-label="${escapeHtml(caption)}" viewBox="0 0 ${totalWidth} ${height}" width="${totalWidth}" height="${height}">${nodes}</svg></div><figcaption>${escapeHtml(caption)}${totalWidth > 420 ? '<span class="mobile-pan-hint"> · Swipe horizontally to inspect</span>' : ''}</figcaption></figure>`;
+  const isCaption = (line) => /^caption:/i.test(line);
+  const caption = lines.find(isCaption)?.slice('caption:'.length).trim();
+  return { lines: lines.filter((line) => !isCaption(line)), caption: caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : '' };
 }
 
+const plainFigure = (raw) => `<figure class="diagram-figure"><pre>${escapeHtml(raw)}</pre></figure>`;
+
+/** Steps in a row, or below each other where there is no room for a row: `one -> two -> three`. */
+function renderFlowDiagram(raw) {
+  const { lines, caption } = readDiagram(raw);
+  const steps = lines.join(' ').split(/\s*->\s*/).filter(Boolean);
+  if (steps.length < 2) return plainFigure(raw);
+  return `<figure class="diagram-figure"><ol class="flow">${steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol>${caption}</figure>`;
+}
+
+/** Who tells whom what, one message to a line: `App -> Model: a question`. Each party has a column, and time runs down. */
 function renderSequenceDiagram(raw) {
-  const lines = String(raw || '')
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  const captionLine = lines.find((l) => l.toLowerCase().startsWith('caption:'));
-  const msgLines = lines.filter((l) => !l.toLowerCase().startsWith('caption:'));
+  const { lines, caption } = readDiagram(raw);
+  const messages = lines.map((line) => line.match(/^([^->]+?)\s*->\s*([^:]+?)\s*:\s*(.+)$/)?.slice(1)).filter(Boolean);
+  const parties = [...new Set(messages.flatMap(([from, to]) => [from, to]))];
+  if (parties.length < 2) return plainFigure(raw);
 
-  const messages = [];
-  const actors = [];
-  for (const line of msgLines) {
-    const m = line.match(/^([^->]+?)\s*->\s*([^:]+?)\s*:\s*(.+)$/);
-    if (!m) continue;
-    const from = m[1].trim();
-    const to = m[2].trim();
-    const label = m[3].trim();
-    if (!actors.includes(from)) actors.push(from);
-    if (!actors.includes(to)) actors.push(to);
-    messages.push({ from, to, label });
-  }
-
-  if (actors.length < 2 || messages.length === 0) {
-    return `<figure class="diagram-figure"><pre>${escapeHtml(raw)}</pre></figure>`;
-  }
-
-  const maxLabelLen = Math.max(...messages.map((m) => m.label.length), 24);
-  const colSpacing = Math.max(270, Math.min(420, Math.round(maxLabelLen * 6.6)));
-  const padX = 110;
-  let width = (actors.length - 1) * colSpacing + padX * 2;
-  const topY = 48;
-  const rowH = 54;
-  const height = topY + messages.length * rowH + 34;
-
-  const actorX = new Map(actors.map((a, idx) => [a, padX + idx * colSpacing]));
-  for (const msg of messages) {
-    if (msg.from === msg.to) {
-      const rightEdge = actorX.get(msg.from) + 48 + Math.round(msg.label.length * 6.8) + 24;
-      if (rightEdge > width) width = rightEdge;
-    }
-  }
-
-  const actorSvg = actors
-    .map((actor) => {
-      const x = actorX.get(actor);
-      const boxW = Math.max(118, Math.round(actor.length * 7.8 + 24));
-      return `
-        <line x1="${x}" y1="${topY + 14}" x2="${x}" y2="${height - 14}" stroke="var(--border-strong)" stroke-dasharray="5 5" stroke-width="1.4" />
-        <rect x="${x - boxW / 2}" y="12" width="${boxW}" height="34" rx="5" fill="var(--bg-subtle)" stroke="var(--border-strong)" stroke-width="1.5" />
-        <text x="${x}" y="33" text-anchor="middle" fill="var(--ink-primary)" font-family="var(--font-mono)" font-size="11.5" font-weight="600">${escapeHtml(actor)}</text>
-      `;
-    })
-    .join('');
-
-  const msgSvg = messages
-    .map((msg, idx) => {
-      const y = topY + 34 + idx * rowH;
-      const x1 = actorX.get(msg.from);
-      const x2 = actorX.get(msg.to);
-      if (x1 === x2) {
-        return `
-          <path d="M ${x1} ${y - 6} H ${x1 + 36} V ${y + 12} H ${x1 + 6}" fill="none" stroke="var(--ink-heading, currentColor)" stroke-width="1.6" />
-          <polygon points="${x1 + 8},${y + 7} ${x1 + 1},${y + 12} ${x1 + 8},${y + 17}" fill="var(--ink-heading, currentColor)" />
-          <text x="${x1 + 42}" y="${y + 6}" fill="var(--ink-primary)" font-family="var(--font-mono)" font-size="11">${escapeHtml(msg.label)}</text>
-        `;
-      }
-      const dir = x2 > x1 ? 1 : -1;
-      const tipX = x2 - dir * 2;
-      const baseX = x2 - dir * 10;
-      const midX = (x1 + x2) / 2;
-      return `
-        <line x1="${x1}" y1="${y}" x2="${baseX}" y2="${y}" stroke="var(--ink-heading, currentColor)" stroke-width="1.6" />
-        <polygon points="${baseX},${y - 5} ${tipX},${y} ${baseX},${y + 5}" fill="var(--ink-heading, currentColor)" />
-        <text x="${midX}" y="${y - 8}" text-anchor="middle" fill="var(--ink-primary)" font-family="var(--font-mono)" font-size="11">${escapeHtml(msg.label)}</text>
-      `;
-    })
-    .join('');
-
-  const caption = captionLine ? captionLine.slice(8).trim() : `Sequence: ${actors.join(' ↔ ')}`;
-  const wideCls = width > 420 ? ' class="diagram-svg-wide"' : '';
-  return `<figure class="diagram-figure ${width > 420 ? 'is-pannable' : ''}"><div class="diagram-scroll-wrap"><svg${wideCls} role="img" aria-label="${escapeHtml(caption)}" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">${actorSvg}${msgSvg}</svg></div><figcaption>${escapeHtml(caption)}${width > 420 ? '<span class="mobile-pan-hint"> · Swipe horizontally to inspect</span>' : ''}</figcaption></figure>`;
+  const rows = messages.map(([from, to, text]) => {
+    const [start, end] = [parties.indexOf(from), parties.indexOf(to)];
+    const [left, right] = [Math.min(start, end), Math.max(start, end)];
+    const way = start === end ? 'is-own' : end > start ? 'is-right' : 'is-left';
+    return `<li class="${way}" style="--from: ${left + 1}; --span: ${right - left + 1}"><span class="visually-hidden">${escapeHtml(from)} to ${escapeHtml(to)}: </span><span>${escapeHtml(text)}</span></li>`;
+  });
+  return `
+    <figure class="diagram-figure">
+      <div class="talk" style="--parties: ${parties.length}">
+        <div class="talk-parties" aria-hidden="true">${parties.map((party) => `<b>${escapeHtml(party)}</b>`).join('')}</div>
+        <ol>${rows.join('')}</ol>
+      </div>
+      ${caption}
+    </figure>`;
 }
 
 function renderCompareDiagram(raw) {

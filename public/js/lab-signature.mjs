@@ -1,5 +1,5 @@
 /** Encryption, lesson 7: sign a message with a real private key, break the signature, and check four more. */
-import { asButton, backRoom, fromText, glide, group, label, makeStage, onDrag, onTap, set, sha256, shape, shuffled, toHex, waxStamp } from './lab-scene.mjs?v=1';
+import { asButton, backRoom, fromText, glide, group, label, makeStage, onDrag, onTap, set, sha256, shape, shuffled, toHex, waxStamp } from './lab-scene.mjs?v=2';
 
 const SIGNING = { name: 'ECDSA', namedCurve: 'P-256' };
 const WITH = { name: 'ECDSA', hash: 'SHA-256' };

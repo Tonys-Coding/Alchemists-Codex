@@ -1,6 +1,6 @@
 /** Encryption, lesson 6: a small RSA key pair, then Diffie–Hellman with paint and numbers, listener included. */
 import { DH_BASE, DH_PRIME, mixPaint, paintGap, powMod } from './cipher-core.mjs?v=2';
-import { asButton, backRoom, between, glide, group, hoodedFigure, keyShape, label, makeStage, onDrag, rgb, set, shape } from './lab-scene.mjs?v=1';
+import { asButton, backRoom, between, glide, group, hoodedFigure, keyShape, label, makeStage, onDrag, rgb, set, shape } from './lab-scene.mjs?v=2';
 
 const COMMON = [246, 205, 74];
 const TABLE = 232;

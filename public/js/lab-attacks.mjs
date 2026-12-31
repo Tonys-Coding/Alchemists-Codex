@@ -1,6 +1,6 @@
 /** Encryption, the final challenge: ten attacks on one app, one for each lesson, and one change before each. */
 import { ATTACKS, runAttack, SETTINGS } from './cipher-core.mjs?v=2';
-import { backRoom, between, glide, group, hoodedFigure, keyShape, label, makeStage, onTap, pause, shape, shuffled, waxStamp } from './lab-scene.mjs?v=1';
+import { backRoom, between, glide, group, hoodedFigure, keyShape, label, makeStage, onTap, pause, shape, shuffled, waxStamp } from './lab-scene.mjs?v=2';
 
 const PARTS = ['files', 'passwords', 'connections', 'messages', 'updates', 'keys'];
 const roomAt = (i) => [70 + (i % 3) * 110, 82 + Math.floor(i / 3) * 96];

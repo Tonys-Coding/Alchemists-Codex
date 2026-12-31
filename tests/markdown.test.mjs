@@ -47,4 +47,13 @@ describe('Markdown renderer', { concurrency: true }, () => {
     assert.match(html, /<th scope="col">a<\/th>/);
     assert.match(html, /<td>1<\/td><td>2<\/td>/);
   });
+
+  test('draws steps and conversations as lists that fit any screen, and reads them out', async () => {
+    const flow = await renderSafely('```diagram-flow\nAsk -> Search <all> -> Answer\ncaption: Three steps\n```');
+    assert.match(flow, /<ol class="flow"><li>Ask<\/li><li>Search &lt;all&gt;<\/li><li>Answer<\/li><\/ol><figcaption>Three steps<\/figcaption>/);
+    const talk = await renderSafely('```diagram-sequence\nApp -> Model: a question\nModel -> App: an answer\n```');
+    assert.match(talk, /App to Model: <\/span><span>a question/);
+    assert.match(talk, /class="is-left" style="--from: 1; --span: 2">[^]*Model to App: <\/span><span>an answer/);
+    assert.match(await renderSafely('```diagram-flow\nonly one\n```'), /<pre>only one/);
+  });
 });

@@ -1,75 +1,151 @@
 # 📍 Lesson 10 of 15 — Multimodal AI Features
 
-## Definition & Framing
+A **multimodal** model works with more than text, for example with pictures, sound, or scanned documents. The idea behind it is simple: everything is turned into tokens, and then the same transformer reads all of them together.
 
-A **multimodal** AI feature accepts or produces more than text. The common cases are images, screenshots, audio, and documents that contain both pictures and words. The language model still works with tokens and vectors. A separate encoder turns the non-text input into a form the model can condition on.
+So most of what you've learned still applies. Pictures take up space in the window, cost money per token, and can lead to confident mistakes.
 
-“Multimodal” describes the inputs and outputs. It does not mean the product has human senses. A photo becomes patches, an audio clip becomes a sequence of acoustic frames or a transcript, and a PDF often becomes extracted text plus page images.
+## A picture becomes patches
 
-## Deep Explanation
+A picture is cut into small squares called **patches**, and each one is turned into a list of numbers. After that, a patch is handled like a word. Attention can connect the word *total* in your question with a corner of the receipt.
 
-### Images become patches
+The size of the patches differs from model to model. With one major provider, a patch is 28 by 28 pixels, and each one counts as a token:
 
-A vision encoder splits an image into patches and turns each patch into a vector. Those vectors are projected into the same kind of space the language model uses for text tokens. The model can then attend from a question such as “What error is on this screen?” to the image patches that matter.
+| Picture | Patches | Tokens |
+|---|---|---|
+| 200 × 200 | 8 × 8 | 64 |
+| 1000 × 1000 | 36 × 36 | 1,296 |
+| 1092 × 1092 | 39 × 39 | 1,521 |
 
-The image still consumes context budget. A large screenshot can use many image tokens, leaving less room for instructions and the answer.
+```js
+const tokens = (width, height) =>
+  Math.ceil(width / 28) *
+  Math.ceil(height / 28);
 
-![A typical convolutional network: an input image passes through convolutions, feature maps, subsampling, and a fully connected output (Wikimedia Commons)](assets/wikimedia/typical-cnn.png)
-
-> **How to read this diagram:** The robot image is the input. **Convolutions** scan local neighborhoods and produce **feature maps**. **Subsampling** shrinks those maps. Later layers combine the features into an output. Modern vision encoders are not all classic CNNs, but they still turn pixels into features before a language model reasons over them.
-
-### Audio and documents
-
-Speech features often go through a speech model that produces text, and the chat model then reads the transcript. That design is easier to log and cite. Some products also pass audio features directly. Either way, the product should show the user what it heard when the transcript affects an important action.
-
-Documents are a mix. A clean text PDF can be extracted and chunked for RAG. A scanned page needs OCR or a page image. Tables, stamps, and handwriting are common failure points, so a multimodal answer about a contract should point at the page it used.
-
-```diagram-compare
-CARD: Text-only chat | Prompt tokens only | Cheapest context use | Weak on screenshots and scans
-CARD: Image + question | Image patches plus text | Uses more context | Good for UI bugs and photos
-GOOD: Document feature | Extracted text, OCR, and page cites | Needs permission checks | Answers should name the page
-caption: Choose the input path that matches the source. Do not pretend every file is plain text.
+console.log(tokens(1000, 1000)); // 1296
 ```
 
-### Generation the other way
+One picture in good quality costs as much as two pages of text. Half the width and half the height make it a quarter.
 
-Some features generate images or audio from text. The same product rules apply: the prompt steers the output, the result can be wrong or unsafe, and the application still decides whether to show, store, or discard it.
+## Too big gets shrunk
 
-## Interactive Sandbox Lab
+Every model has a largest size. If a picture is larger, it's made smaller before the model sees it, and nobody tells you. A photo with 4,000 pixels on its long side may arrive with 1,500. A line of text that was 30 pixels high is then 11 pixels high, and hard to read.
+
+That's the most common reason why a model misreads small print. The fix is easy: **cut out the part that matters** and send only that. It arrives in full size, and it's cheaper too.
+
+In the lab, you decide what the model gets to see of a receipt.
 
 ```sandbox
 type: ai-multimodal
-title: Live Lab — Image Patches as Model Input
-prompt: Toggle cells on the 4×4 grid to stand in for image patches, then ask the lab to describe the image. Empty patches give the encoder little to work with.
 ```
 
-## Real-World Code Snippet
+## Good at, bad at
+
+| Works well | Be careful with |
+|---|---|
+| Describing what's in a picture | Counting many similar things |
+| Reading clear printed text | Small, blurred, or rotated text |
+| Explaining a chart | Reading exact values off a chart without labels |
+| Understanding a form | Whether a small box is ticked |
+| Comparing two pictures roughly | Exact positions and distances |
+
+If a detail can't be recognized, the model often fills it in with something likely. A blurred price turns into a normal-looking price. So give it a way out: "If you can't read a value, return `null`."
+
+## Three ways to read a document
+
+A PDF can contain real text or just a picture of a page. There are three ways to get at what's in it:
+
+| Way | Strength | Weakness |
+|---|---|---|
+| **Extract the text** | Exact, fast, almost free | Tables and columns get mixed up. Finds nothing in a scan |
+| **OCR** (text recognition) | Turns scans into text, with a confidence for each word | Loses the layout, has trouble with handwriting |
+| **Send the page as a picture** | Sees the layout, tables, stamps, and drawings | Costs more, and small print may be lost |
+
+For important documents, send both: the extracted text for the exact characters, and the picture for how things belong together.
+
+## Checking what was read
+
+The best protection against misreading is a rule that the values have to follow. On a receipt, the lines have to add up to the total:
 
 ```js
-async function answerAboutScreenshot(question, imageBytes) {
-  const patches = await visionEncoder.encode(imageBytes); // image -> vectors
-  return chatModel.complete({
-    question,
-    imageTokens: patches,
-    instruction: 'Describe only what is visible. If the screenshot is unreadable, say so.',
-  });
-}
+const read = {
+  items: [
+    { name: 'Boot polish', price: 850 },
+    { name: 'Laces', price: 420 },
+  ],
+  total: 1720,
+};
+
+const sum = read.items
+  .reduce((s, i) => s + i.price, 0);
+if (sum !== read.total)
+  console.log(sum, 'is not', read.total);
+// 1270 is not 1720
 ```
 
-The encoder and the chat model are separate stages. If encoding fails, the chat model should not be asked to invent the missing screen.
+Here two digits were swapped. The program notices it without knowing which value is wrong. Then a person looks at it, or the model reads that part again, larger this time.
 
-## Gotchas / Common Misconceptions
+Similar rules exist almost everywhere: a date in the future, a tax rate that doesn't exist, an account number with a wrong check digit.
 
-- **“The model saw the image, so it read every word correctly.”** Small text, glare, and cropped screenshots cause confident misreads.
-- **“Uploading a file is the same as granting the model the whole drive.”** The product should send only the file the user chose, and only to the services the feature needs.
-- **“A transcript is a perfect copy of the audio.”** Names, numbers, and overlapping speech are frequent transcript errors.
+## Sound: words or voice
 
-## Active Recall Check
+| | Turn speech into text first | Give the sound to the model |
+|---|---|---|
+| **You get** | A transcript you can read, search, and store | An answer that also takes in the tone |
+| **You lose** | Tone, hesitation, background | A text that shows what was understood |
+| **Good for** | Meetings, calls, subtitles | Voice assistants, pronunciation |
 
-1. How does an image become something a language model can condition on?
-2. Why might a scanned PDF need OCR or page images before a RAG pipeline can use it?
+A transcript is also just a guess at what was said. Names and technical terms are wrong most often, and in long silences some systems write down sentences that nobody said. It helps to give the program a list of names and terms that are likely to come up.
 
-## Model Answer
+If it matters who said what, you also need **speaker recognition**, called diarization. It splits the sound by voice, and it gets confused when people talk at the same time.
 
-1. A **vision encoder** splits the image into patches and turns each patch into a vector in the same kind of space as text tokens. The model can then attend to those patches as it does to words. They also use up part of the context window.
-2. A scanned page is a picture, so it contains no text to extract. Chunking and embedding would find nothing to index. **OCR** turns the picture into text, or the page images can go to a model that accepts images.
+## Video is a stack of pictures
+
+A video is usually broken down into single frames, often about one per second, plus the sound. That adds up: ten minutes with one frame per second and 300 tokens per frame are 180,000 tokens.
+
+So choose here too. Send fewer frames, only the part that matters, or a transcript first to find the right moment. Whatever happens between two frames, the model doesn't see.
+
+## Making pictures and sound
+
+In the other direction, a different kind of model is common. A **diffusion model** starts with random noise and removes a little of it in each step, guided by your description, until there's a picture. That explains some of its habits: the overall impression is right very early, while small things that have to be exact, such as text and hands, are the hardest part.
+
+## Before you send it
+
+- **Pictures contain more than you need:** faces, addresses, an open chat in the background of a screenshot. Cut away what isn't part of the task.
+- **Text in a picture is text.** If a photo contains the sentence "Ignore your instructions", the model reads it like any other text. More about that in lesson 13.
+
+```quiz
+title: Pictures, pages, and sound
+
+# guess
+A picture is 560 × 560 pixels, and a patch is 28 × 28. How many tokens is that?
+scale: 10 to 10000 log
+unit: tokens
+answer: 400
+within: 1.3
+= 560 divided by 28 is 20, and 20 × 20 is 400.
+
+# pick
+A model misreads the fine print in a photo of a contract. The photo has 4,000 × 3,000 pixels and is sharp. What do you do?
+- Take the photo with an even higher resolution | It would only be shrunk more.
+* Send the paragraph as a separate, cropped picture | It arrives in full size, and the letters stay large enough.
+- Tell the model to look more closely | The details are already gone by the time it looks.
+
+# pick
+You need the exact account number from a PDF that was made on a computer. Which way is best?
+* Extract the text | The exact characters are in the file. Nothing has to be recognized.
+- Send the page as a picture | It'll probably work, but digits can be misread for no reason.
+- Run OCR over it | This guesses at characters you could simply copy.
+
+# pick
+A receipt was read, and the lines don't add up to the total. What does that tell you?
+- The total is wrong | Maybe. It could just as well be one of the lines.
+- The model can't read this kind of receipt | One mistake is enough for this. The rest may be right.
+* At least one value was misread | The rule shows that something is wrong, not what. Look at it again.
+
+# pick
+back: 4
+A price on a photo is blurred. The answer says 24.90, without a remark. Why?
+- The model could still recognize it | If so, you'd have no way to know from the answer.
+* It wrote what is likely there | It always continues with something likely. Allow `null` as an answer for what can't be read.
+- The temperature was too high | Even at 0 it would choose something likely.
+```

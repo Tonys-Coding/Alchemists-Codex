@@ -7,8 +7,8 @@
  *   goals        what to do in here, one at a time
  *   build(room)  draws the picture and its controls, and calls room.reach(n) when goal n is met
  */
-import { escapeHtml, finishExperiment, getCompletedLabs } from './ai-sandboxes.mjs?v=10';
-import { group, isCalm, shape } from './lab-scene.mjs?v=1';
+import { escapeHtml, finishExperiment, getCompletedLabs } from './lab-log.mjs?v=1';
+import { group, isCalm, shape } from './lab-scene.mjs?v=2';
 
 const OPENING = 420;
 const CLOSING = 260;
@@ -243,6 +243,12 @@ function furnish(room) {
     next.textContent = isAllMet ? 'Back to the lesson' : 'Next task';
   };
 
+  /** Bring what the lab says into view, but never pull the picture away from under a finger that is still dragging. */
+  const showWords = () => {
+    if (find('.s-handle.is-held')) requestAnimationFrame(showWords);
+    else say.scrollIntoView({ block: 'nearest', behavior: isCalm() ? 'auto' : 'smooth' });
+  };
+
   const place = {
     stage: find('.room-stage'),
     bench: makeBench(find('.room-bench'), hooks.playSfx),
@@ -260,8 +266,7 @@ function furnish(room) {
       met[index] = true;
       showTask();
       showFoot();
-      // Once the lab has said what happened and the footer has made room for itself.
-      requestAnimationFrame(() => say.scrollIntoView({ block: 'nearest', behavior: isCalm() ? 'auto' : 'smooth' }));
+      requestAnimationFrame(showWords); // once the lab has said what happened and the footer has made room for itself
       if (!met.every(Boolean) || hasFinished) {
         hooks.playSfx('confirm');
         return;

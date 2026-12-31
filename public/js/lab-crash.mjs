@@ -1,7 +1,7 @@
 /** Databases, lesson 9: cut the power with and without a write-ahead log, then do the recovery by hand. */
 import { CheckoutMachine } from './database-engine.mjs?v=2';
-import { redraw, showIf } from './lab-pieces.mjs?v=1';
-import { backRoom, group, label, makeStage, pause, shape } from './lab-scene.mjs?v=1';
+import { redraw, showIf } from './lab-pieces.mjs?v=2';
+import { backRoom, group, label, makeStage, pause, shape } from './lab-scene.mjs?v=2';
 
 const PAGE = { stock: [236, 'products'], order: [312, 'orders'] };
 const NEXT = {

@@ -3,7 +3,122 @@
   "category": "artificial-intelligence",
   "categoryLabel": "Artificial Intelligence",
   "familiarity": "new",
-  "scopeNote": "15-lesson beginner arc (🟢 New): how modern AI models work, how product features such as search, retrieval, tools, and agents function, and the surrounding concerns of evaluation, safety, cost, and latency.",
+  "scopeNote": "15 lessons for beginners (🟢 New): how AI models work inside, how features such as search, retrieval, tools, and agents are built on top of them, and how to test, protect, and run them.",
   "createdAt": "2026-12-20T04:16:00.000Z",
-  "updatedAt": "2026-12-20T04:16:00.000Z"
+  "updatedAt": "2026-12-31T12:00:00.000Z",
+  "form": {
+    "kind": "clockwork",
+    "intro": "Fifteen lessons, from how a model picks its next word to a whole feature you can trust. Finish a lesson and its wheel starts to turn.",
+    "wheels": [
+      {
+        "art": "next",
+        "teaches": "How a model writes one small piece at a time, and what training changes inside it.",
+        "takeaway": "A model is a long list of numbers that predicts what comes next. Training sets them. Using the model doesn’t change them."
+      },
+      {
+        "art": "pieces",
+        "teaches": "How text is cut into tokens, and how much fits into the context window.",
+        "takeaway": "A model reads tokens, not letters. The window holds everything it can see in one call, including its answer."
+      },
+      {
+        "art": "links",
+        "teaches": "How attention decides which earlier words matter for the one being worked on.",
+        "takeaway": "Each token asks a question, compares it with the keys of the others, and takes in the values that fit best."
+      },
+      {
+        "art": "dice",
+        "teaches": "How scores become chances, how one token gets picked, and what temperature changes.",
+        "takeaway": "The model gives chances, and your settings decide how to draw from them."
+      },
+      {
+        "art": "letter",
+        "teaches": "The three kinds of messages, and how to write a prompt whose result can be checked.",
+        "takeaway": "The prompt is all the model has. Say what to do, why, and what a finished answer looks like."
+      },
+      {
+        "art": "stars",
+        "teaches": "How meaning turns into numbers, and how to search with a word that isn’t in the text.",
+        "takeaway": "Texts about the same thing get similar numbers. Close means related, not equal."
+      },
+      {
+        "art": "search",
+        "teaches": "How to give a model the right passages from your own documents, and what to do when there are none.",
+        "takeaway": "First find, then answer from what was found, with a source. If nothing fits, say so."
+      },
+      {
+        "art": "wrench",
+        "teaches": "How a model asks for a function, and what your app checks before it runs one.",
+        "takeaway": "The model only proposes. Your code checks the shape, the permission, and the limits, and then decides."
+      },
+      {
+        "art": "loop",
+        "teaches": "How a loop of tool calls becomes an agent, and when a fixed path is the better choice.",
+        "takeaway": "An agent is a loop with a goal. It needs a way to notice mistakes and a reason to stop."
+      },
+      {
+        "art": "eye",
+        "teaches": "How pictures, documents, and sound become tokens, and what gets lost on the way.",
+        "takeaway": "Send only the part that matters, large enough to read. A model fills in what it can’t make out."
+      },
+      {
+        "art": "fork",
+        "teaches": "What prompting, retrieval, and fine-tuning each change, and which one a problem calls for.",
+        "takeaway": "Facts belong in the prompt, behavior in the weights. Begin with the prompt, and stop training in time."
+      },
+      {
+        "art": "scales",
+        "teaches": "Why models make things up, and how to measure how often yours does.",
+        "takeaway": "A sure tone proves nothing. Check statements against sources, and test with enough cases."
+      },
+      {
+        "art": "shield",
+        "teaches": "How text from strangers can take over a model, and which protections really hold.",
+        "takeaway": "A model can’t tell orders from material. Take away one of the three things a leak needs."
+      },
+      {
+        "art": "glass",
+        "teaches": "Where the time and the money go, and how to save both without worse answers.",
+        "takeaway": "Stream the words, run steps side by side, keep the fixed part first, and save the large model for hard work."
+      },
+      {
+        "art": "plan",
+        "teaches": "How all the parts work together in one finished feature, and how to run it.",
+        "takeaway": "The model is one part of many. Most of a good AI feature is ordinary, careful software."
+      }
+    ],
+    "sections": [
+      {
+        "name": "Inside a model",
+        "about": "What happens between your question and the first word of the answer.",
+        "lessons": 4
+      },
+      {
+        "name": "Asking and finding",
+        "about": "How to tell a model what you want, and how to give it the facts it doesn’t have.",
+        "lessons": 3
+      },
+      {
+        "name": "Doing more than talking",
+        "about": "Tools, agents, pictures, and changing the model itself.",
+        "lessons": 4
+      },
+      {
+        "name": "Ready for real people",
+        "about": "Testing, protection, speed, cost, and all of it in one feature.",
+        "lessons": 4
+      }
+    ],
+    "ending": {
+      "file": "capstone/final-challenge.md",
+      "name": "Final Challenge",
+      "line": "Three wrong answers, and you find the part that failed. It’s best after all fifteen lessons, but you can try it any time.",
+      "ready": "You’ve finished all fifteen lessons. Now find out why an assistant gives wrong answers."
+    },
+    "pages": {
+      "capstone/final-challenge.md": "Final Challenge",
+      "capstone/cheatsheet.md": "Cheat Sheet",
+      "capstone/self-test.md": "Self-Test",
+      "references/ai-feature-decision-guide.md": "AI Feature Decision Guide"
+    }
+  }
 }

@@ -1,6 +1,6 @@
 /** Encryption, lesson 4: encrypt a drawing in different block modes, and see what each one gives away. */
 import { encryptCbc, encryptCtr, encryptEcb, expandKey } from './cipher-core.mjs?v=2';
-import { group, randomBytes, shape } from './lab-scene.mjs?v=1';
+import { group, randomBytes, shape } from './lab-scene.mjs?v=2';
 
 const WIDTH = 128;
 const HEIGHT = 64;

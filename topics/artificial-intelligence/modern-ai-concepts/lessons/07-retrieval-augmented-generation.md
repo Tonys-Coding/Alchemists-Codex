@@ -1,80 +1,172 @@
 # 📍 Lesson 7 of 15 — Retrieval-Augmented Generation
 
-## Definition & Framing
+**Retrieval-augmented generation**, or RAG, means: first find the passages that fit a question, then let the model answer with those passages in front of it.
 
-**Retrieval-augmented generation (RAG)** means the product first searches a document collection, then asks the language model to answer using the retrieved passages. The model still predicts tokens. The difference is that the prompt now contains evidence the weights may never have memorized.
+It solves two problems at once. The model can use texts it was never trained on, like your handbook or this morning's notes. And because you know which passages it had, you can check the answer.
 
-RAG is the usual way to ground answers in private handbooks, recent policies, and documents that change often. Updating the document store updates what the next question can retrieve. The model weights stay the same.
+## Two jobs, done by two parts
 
-## Deep Explanation
+| | Retrieval | Generation |
+|---|---|---|
+| **Question** | Which passages could contain the answer? | What do these passages say about it? |
+| **Done by** | A search, as in lesson 6 | A language model |
+| **Typical mistake** | The right passage isn't among them | The answer says more than the passage |
 
-### The two-step habit
+Keep these apart, above all when something goes wrong. If the right passage wasn't found, no prompt can help. If it was found and the answer is still wrong, a better search won't help either.
 
-1. **Retrieve**: turn the question into a search, using keywords, embeddings, or both.
-2. **Generate**: place the top passages in the prompt and ask the model to answer from them, with citations.
+## Cutting documents into chunks
 
-If retrieval returns the wrong passages, generation cannot invent the missing source and still be grounded. Many “the model hallucinated” failures are actually retrieval failures: the right paragraph never entered the context window.
+Documents are stored in pieces called **chunks**, usually a few hundred tokens long. How you cut them decides what can be found. Here's part of a shop's handbook:
 
-![An information-retrieval flow: documents and queries are represented, matched, and the found documents are evaluated (Wikimedia Commons)](assets/wikimedia/information-retrieval.png)
-
-> **How to read this diagram:** The labels are German. `Dokumente` are documents, `Anfragen` are queries, and `Abgleich wird durchgeführt` means the match is carried out. `gefundene Dokumente` are the found documents. RAG adds one more step after this classic search loop: a language model writes an answer from the found documents.
-
-### Chunking
-
-Long documents are split into **chunks** before embedding. Chunks that are too large waste context and mix several topics. Chunks that are too small lose the sentence that made the paragraph understandable. A practical starting point is a short section with a little overlap, plus the document title so the model knows where the passage came from.
-
-### Citations and refusal
-
-A grounded answer should point back to the passage it used. The prompt should also say what to do when the passages do not contain the answer: refuse, or say the notes are insufficient. Without that instruction, the model may fill the gap with a fluent guess.
-
-```diagram-sequence
-User -> App: question
-App -> Index: search
-Index -> App: top chunks
-App -> Model: question + chunks + citation rules
-Model -> User: answer grounded in those chunks
-caption: RAG puts retrieved evidence into the prompt before generation starts.
+```text
+3  Unworn boots can be returned
+   within 30 days.
+4  Boots made to measure cannot
+   be returned.
+5  A refund goes back to the same card.
+6  It arrives five days after we
+   receive the boots.
 ```
 
-### Freshness and permissions
+Someone asks: **How long does a refund take to arrive?** The answer is in line 6. These are real search results for three ways of cutting:
 
-The index must respect the same permissions as the documents. A retrieval system that ignores access control can leak another team’s notes into a chat answer. The index also needs updates. A deleted policy that remains in the index can be cited after it is no longer true.
+| Chunks | Closest chunk | Closeness | Result |
+|---|---|---|---|
+| Every line by itself | 5 | 0.74 | Wrong line |
+| Lines 4–5 and 6–7 | 4–5 | 0.78 | Half of it |
+| Lines 5–6 together | 5–6 | 0.80 | All of it |
 
-## Interactive Sandbox Lab
+By itself, line 6 only says *it*, so the search can't tell what arrives. In the second row, the refund is separated from its date and ends up with an unrelated rule.
+
+- **Too small,** and a chunk loses what it's about.
+- **Too large,** and its numbers become an average of several topics. It also fills up the prompt.
+- **Cut in the wrong place,** and a rule gets separated from its exception. The answer is then well supported and still wrong.
+
+So cut where the topic changes: at headings, paragraphs, or list items. Two more things help. With **overlap**, each chunk repeats the last sentence or two of the one before it. And you can put a short **context line** at the top of each chunk, such as "Boot shop handbook, section Refunds", before you embed it.
+
+In the lab, you do the cutting and see what each question finds.
 
 ```sandbox
 type: ai-rag
-title: Live Lab — Retrieve Passages, Then Answer
-prompt: Ask a refund question and read the ranked passages. Then try a question about support hours and see which note rises to the top.
 ```
 
-## Real-World Code Snippet
+## The prompt for the answer
+
+The passages go into the prompt, each with a number:
 
 ```js
-async function answerWithRag(question, index, model) {
-  const chunks = await index.search(question, { limit: 4 });
-  const evidence = chunks.map((chunk, i) => `[${i + 1}] ${chunk.title}: ${chunk.text}`).join('\n');
-  return model.complete([
-    { role: 'system', content: 'Answer only from the evidence. Cite chunk numbers. If the evidence is insufficient, say so.' },
-    { role: 'user', content: `Evidence:\n${evidence}\n\nQuestion: ${question}` },
-  ]);
+function buildPrompt(question, chunks) {
+  const notes = chunks
+    .map((c) => `[${c.id}] ${c.text}`)
+    .join('\n');
+  return `Answer from these notes only.
+After each statement, name the note
+it comes from, like [2].
+If the notes don't answer the question,
+say: "Our notes don't cover that."
+
+<notes>
+${notes}
+</notes>
+
+Question: ${question}`;
 }
+
+console.log(buildPrompt('How long?', [
+  { id: 1, text: 'Refunds take 5 days.' },
+]));
 ```
 
-The model call is ordinary generation. The new engineering is the search, the chunk text, and the instruction to stay inside that evidence.
+Three instructions do the work: only from the notes, name the source, and what to say if there's nothing.
 
-## Gotchas / Common Misconceptions
+## When the notes have no answer
 
-- **“RAG means the model searched the database by itself.”** The application searched. The model only saw the passages the application inserted.
-- **“If we retrieve something, the answer is grounded.”** The model can ignore the passages or cite them loosely. Prompts, citations, and evals still matter.
-- **“More chunks always improve the answer.”** Extra chunks consume context and can bury the relevant paragraph.
+A search by meaning always returns something. "Closest" doesn't mean "close". These are the best matches in the same handbook:
 
-## Active Recall Check
+| Question | Closest chunk |
+|---|---|
+| Can I return my boots? | 0.77 |
+| Does the warranty cover water damage? | 0.79 |
+| Do you offer a student discount? | 0.56 |
+| Do you sell umbrellas? | 0.54 |
 
-1. What are the two main steps of RAG, and which step usually causes a missing fact?
-2. Why should a RAG prompt say what to do when the retrieved passages do not contain the answer?
+There's a clear gap here. With a **threshold** of about 0.65, the last two questions find nothing, and the app can say so without even asking the model. Real collections are messier, so use the threshold together with the instruction in the prompt. Then test it with questions that you know have no answer.
 
-## Model Answer
+An honest "Our notes don't cover that" is a correct result. Count it as one.
 
-1. **Retrieve** the relevant passages, then **generate** an answer from them. A missing fact is usually a retrieval failure: the right passage never reached the context window, so the model had nothing to work from.
-2. Without that instruction, the model tends to fill the gap with a fluent guess. Telling it to say the notes don't cover the question turns a made-up answer into an honest one.
+## Citations you can trust
+
+A **citation** lets people check a statement. But the model writes it as text, like everything else, so it can be wrong too. Check two things in your code:
+
+1. **Does the source exist?** The number has to be one of the chunks you sent.
+2. **Does it say that?** For important answers, let a second call compare each statement with its source.
+
+Then show the passage itself, with one click. A bare number that nobody can open creates trust without giving a reason for it.
+
+## Who may see what
+
+The index contains everything. The person who asks may not be allowed to see everything. So filter by permission **before** the search, with the identity your app has confirmed:
+
+```sql
+SELECT id, text
+FROM chunks
+WHERE team_id = 7 -- from the session
+ORDER BY embedding <=> :question
+LIMIT 5;
+```
+
+Don't let the model decide what to hold back. Whatever is in the prompt can end up in the answer.
+
+It's similar with changes. When a document is updated or deleted, its chunks have to follow. If the old version stays in the index, the app will quote it, with a source and in good faith.
+
+## Finding the broken part
+
+| What you see | Where to look |
+|---|---|
+| The right passage isn't in the results | Chunks, embedding model, missing search by letters |
+| It's in the results, in place 14 | Reranker, or pass on more results |
+| It's in the prompt, but the answer ignores it | Too many passages, or unclear instructions |
+| The answer adds something | Prompt, and a check against the source |
+| The answer is right for last year | The index is out of date |
+
+## When you don't need it
+
+If all your texts together are shorter than about 200,000 tokens, or 500 pages, you can often put all of them into the prompt. Nothing can go missing in the search, and with prompt caching (lesson 14) it's affordable. RAG becomes worth it when the collection is larger, changes often, or isn't the same for everyone.
+
+```quiz
+title: Finding, then answering
+
+# pick
+"Returns within 30 days" is in one chunk, and "except boots made to measure" is in the next. Someone asks about returns. What's the risk?
+- The model refuses to answer | It has a clear rule in front of it. It'll answer.
+* An answer with a source that is still wrong | The rule was found, and the exception wasn't. Cut them into one chunk.
+- Both chunks are found, and they contradict each other | That would be the good case. The model would see both.
+
+# pick
+The right passage is number 1 in the prompt, and the answer still names a different number of days. What do you change first?
+- The embedding model | The search did its job. The passage was there.
+- The size of the chunks | It was found, so the cut was fine.
+* The instructions to the model | The mistake happened in the second part. Ask for an answer from the notes only, and check it against the source.
+
+# line
+Which line of this search is the important one for privacy?
+| SELECT id, text
+| FROM chunks
+> WHERE team_id = 7
+| ORDER BY embedding <=> :question
+| LIMIT 5;
+= What isn't in the results can't end up in the answer. The number has to come from the session and never from the question.
+
+# pick
+The best match for a question has a closeness of 0.54. Good matches in this collection are around 0.8. What should the app do?
+* Say that the notes don't cover it | The closest passage isn't close. An honest no is a correct answer.
+- Use it, since it's the best one there is | The best of nothing useful is still nothing useful.
+- Search again with the same question | The result will be the same.
+
+# pick
+back: 6
+Someone asks about "clause 14.2b", and the search returns clauses 14.1 and 15.2. What's missing?
+- A larger context window | More space doesn't bring in the right clause.
+- A lower threshold | That lets in even more passages that don't fit.
+* A search for the exact text | Numbers mean little to an embedding. Combine both kinds of search.
+```

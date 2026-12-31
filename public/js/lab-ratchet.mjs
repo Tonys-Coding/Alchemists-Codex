@@ -1,6 +1,6 @@
 /** Encryption, lesson 9: a chain key that is replaced after every message, and an attacker who steals it halfway. */
 import { openedBy } from './cipher-core.mjs?v=2';
-import { asButton, asSlider, backRoom, between, glide, group, hoodedFigure, keyShape, label, makeStage, onDrag, randomBytes, sha256, shape, toHex, waxStamp } from './lab-scene.mjs?v=1';
+import { asButton, asSlider, backRoom, between, glide, group, hoodedFigure, keyShape, label, makeStage, onDrag, randomBytes, sha256, shape, toHex, waxStamp } from './lab-scene.mjs?v=2';
 
 const HUB = { x: 104, y: 112 };
 const TEETH = 12;

@@ -169,6 +169,16 @@ export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 /* ---------- Things that turn up in more than one room ---------- */
 
+/** The outline of a cogwheel around 0, 0. */
+export function gearPath(reach, teeth = 8, depth = 0.22) {
+  const points = Array.from({ length: teeth * 4 }, (_, i) => {
+    const angle = (i / (teeth * 4)) * Math.PI * 2;
+    const far = i % 4 < 2 ? reach : reach * (1 - depth);
+    return `${(Math.cos(angle) * far).toFixed(1)} ${(Math.sin(angle) * far).toFixed(1)}`;
+  });
+  return `M${points.join('L')}z`;
+}
+
 /** A wax seal. Its pattern comes from `bytes`, so equal bytes make equal seals. */
 export function waxStamp(bytes, { size = 34, tone = '' } = {}) {
   const edge = Array.from({ length: 12 }, (_, i) => {

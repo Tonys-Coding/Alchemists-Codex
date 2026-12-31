@@ -1,96 +1,154 @@
 # 📍 Lesson 6 of 15 — Embeddings and Semantic Search
 
-## Definition & Framing
+An **embedding model** turns a text into a list of numbers, called an **embedding** or a vector. It does this so that texts with a similar meaning get similar numbers.
 
-An **embedding** is a vector that represents a piece of text by meaning rather than by exact spelling. Texts with similar meaning land near each other in that vector space. Texts about unrelated topics land farther apart.
+That makes meaning something you can calculate with. You can search a thousand notes for the ones that are *about* a question, even if they don't share a single word with it.
 
-**Semantic search** uses those vectors to find passages that match a question even when they do not share the same keywords. A user can ask “Can I get my money back?” and still retrieve a note that says “Refunds are issued within 14 days.”
+In lesson 3, each token had an embedding inside the model. Here, one list stands for a whole word, sentence, or paragraph, and you get it as a result to use yourself.
 
-Keyword search still matters. Embeddings are the tool for meaning. Exact IDs, SKUs, and error codes are often better handled by ordinary filters.
+## Measuring how close two texts are
 
-## Deep Explanation
+Think of each list as an arrow. If two arrows point the same way, the texts are similar. The usual measure is **cosine similarity**: 1 means the same direction, and 0 means they have nothing to do with each other.
 
-### Vectors you can compare
+These are real values, from English word vectors with 300 numbers each:
 
-An embedding model reads text and returns a list of numbers, often hundreds or thousands of them. The useful operation is comparison. **Cosine similarity** measures whether two vectors point in a similar direction. A higher score means the model treated the two texts as more alike.
+| Pair | Closeness |
+|---|---|
+| kitten, cat | 0.79 |
+| violin, piano | 0.76 |
+| nurse, doctor | 0.70 |
+| refund, receipt | 0.55 |
+| violin, hammer | 0.25 |
+| kitten, invoice | 0.05 |
 
-The embedding model is trained so that related sentences score higher than unrelated ones. It is not the same object as the chat model, although some products use related technology for both.
+The calculation is short:
 
-![Word embeddings place related words so that country-capital pairs share a similar direction (Wikimedia Commons)](assets/wikimedia/word-embedding.svg)
+```js
+const dot = (a, b) =>
+  a.reduce((s, x, i) => s + x * b[i], 0);
 
-> **How to read this diagram:** France and Germany sit in one region, Paris and Berlin in another. The arrows show a similar offset from country to capital. Real embedding spaces have many more dimensions than this sketch. The idea to keep is that geometry stands in for relatedness.
+const closeness = (a, b) =>
+  dot(a, b) /
+  Math.sqrt(dot(a, a) * dot(b, b));
 
-### How embeddings are learned
-
-One classic training idea is **skip-gram**: predict nearby words from a center word. Words that appear in similar neighborhoods get similar vectors. Modern sentence embedding models use transformers and are trained on pairs of related texts, but the destination is the same: a vector you can store and compare.
-
-![Skip-gram training: a center word predicts surrounding words in a sentence (Wikimedia Commons)](assets/wikimedia/skip-gram.svg)
-
-> **How to read this diagram:** The center word is `loves`. The surrounding words `the`, `man`, `his`, and `son` are the prediction targets. Training that neighborhood task is one historical way word vectors learned which words keep similar company.
-
-### A search pipeline
-
-1. Split documents into passages.
-2. Embed each passage and store the vector with the passage text.
-3. Embed the user’s question with the **same** embedding model.
-4. Rank passages by similarity.
-5. Return the top passages to the user, or to a later generation step.
-
-```diagram-flow
-Documents -> Chunk -> Embed and store -> Embed the question -> Rank by similarity -> Top passages
-caption: Semantic search compares vectors. It returns passages; it does not write the final answer by itself.
+console.log(closeness([3, 1], [6, 2]));
+// 1: same direction, other length
 ```
 
-### Where semantic search fails
+The length of the arrows drops out. A long text and a short one about the same thing can still be close.
 
-- The question and the document use different languages or private nicknames the embedding model never learned well.
-- The right passage is similar in topic but answers a different question, such as shipping time versus refund time.
-- The collection is huge and the product returns only the top few hits, missing a relevant passage ranked sixth.
+## Where the numbers come from
 
-Lesson 7 connects these hits to answer generation.
+No one decides what the numbers mean. An embedding model learns them from pairs of texts that belong together, such as a question and its answer. In training, each pair is pulled closer and all the others are pushed apart.
 
-## Interactive Sandbox Lab
+An older method learns from neighbors: words that appear in the same surroundings end up with similar numbers. *Violin* and *piano* both stand next to *play*, *concert*, and *lesson*.
+
+## Close doesn't mean equal
+
+Surroundings also explain a result that surprises most people:
+
+| Pair | Closeness |
+|---|---|
+| happy, glad | 0.66 |
+| happy, sad | 0.61 |
+| happy, angry | 0.47 |
+
+*Happy* and *sad* are opposites, and yet they're close, because both are about how someone feels. An embedding tells you what a text is **about**. It's weak at telling you which side it's on. "Returns are allowed" and "Returns are not allowed" get very similar numbers.
+
+The value also has no fixed scale. With one model, 0.5 may be a good match, and with another, 0.8 may be a weak one. Where to draw the line is something you find out with your own texts.
+
+In the lab, you put words on a map of meaning and search it with a word that isn't there.
 
 ```sandbox
 type: ai-embeddings
-title: Live Lab — Rank Words by Toy Meaning Vectors
-prompt: Search for “kitten”, then try “invoice”. The vectors are tiny teaching values, but the ranking step is the same idea as semantic search.
 ```
 
-## Real-World Code Snippet
+## Searching by meaning
 
-```js
-function cosine(a, b) {
-  let dot = 0, na = 0, nb = 0;
-  for (let i = 0; i < a.length; i++) {
-    dot += a[i] * b[i];
-    na += a[i] * a[i];
-    nb += b[i] * b[i];
-  }
-  return dot / (Math.sqrt(na) * Math.sqrt(nb));
-}
+**Semantic search** has two parts. The first happens once for every document, the second for every question.
 
-function rank(queryVector, passages) {
-  return passages
-    .map((passage) => ({ ...passage, score: cosine(queryVector, passage.vector) }))
-    .sort((left, right) => right.score - left.score);
-}
+```diagram-flow
+Documents -> Cut into pieces -> Embed each piece -> Store the numbers -> Embed the question -> Take the closest pieces
+caption: The first four steps are done in advance
 ```
 
-Always embed the query and the passages with the same model and the same normalization. Mixing two embedding models makes the scores meaningless.
+Say someone searches for *feline*, and the word isn't in any of your texts:
 
-## Gotchas / Common Misconceptions
+| Search | Finds |
+|---|---|
+| By letters | nothing |
+| By meaning | cat (0.81), kitten (0.74), dog (0.66) |
 
-- **“Semantic search understands the question.”** It finds nearby passages. Understanding and answering come later, and only if the product adds them.
-- **“A high similarity score means the passage is correct.”** It means the texts are related. Related and correct are different.
-- **“Embeddings replace keyword search.”** Exact identifiers, filters, and permissions still belong in the search layer.
+Three rules follow from the way it works:
 
-## Active Recall Check
+- **Use the same model for documents and questions.** Two models have different numbers for the same text, even if the lists are equally long. If you switch, you have to embed everything again.
+- **Embed again when a text changes.** The old numbers stay until you replace them, and the search keeps finding what's no longer there.
+- **Embed pieces, not books.** One list for fifty pages is an average of everything in them, and close to nothing in particular.
 
-1. Why can semantic search retrieve a refund policy when the user asked about “getting money back”?
-2. What goes wrong if the documents and the question are embedded with two different models?
+## When letters win
 
-## Model Answer
+A search by meaning is bad at anything that has no meaning. To an embedding, order number `B-1002` looks almost the same as `B-1003`. The same goes for error codes, product numbers, and rare names. There, you want an exact match.
 
-1. An **embedding** represents meaning rather than exact words. "Getting money back" and "refund" land close together in that space, so the passage scores as similar even though the wording differs.
-2. Each model builds its own vector space, so positions in one mean nothing in the other. The similarity scores become meaningless and the wrong passages rank first. Embed the documents and the question with the same model, and embed the documents again if you change it.
+| | By letters | By meaning |
+|---|---|---|
+| *feline* finds *cat* | no | yes |
+| `B-1002` finds only `B-1002` | yes | no |
+| Tolerates typos | hardly | mostly |
+| Shows why it matched | yes, the shared words | no, only a number |
+
+So many products use both, and that's called **hybrid search**. Both searches run, and their result lists are merged. The classic method for the letters part is **BM25**. It gives more weight to rare words than to common ones.
+
+If the order of the results matters a lot, a **reranker** can follow. It's a model that reads the question and one result together and scores how well they fit. It's more exact than comparing two lists of numbers, but far too slow for a million texts. So the fast search picks fifty, and the reranker sorts those.
+
+## Millions of vectors
+
+Comparing a question with every single text works for tens of thousands. Beyond that, it takes too long. A **vector index** groups vectors that lie close together and searches only the promising groups. It's very fast, and now and then it misses a good result. That's why it's called **approximate** nearest neighbor search.
+
+Storage adds up too. A million pieces with 1,536 numbers of four bytes each are about 6 GB, often more than the text itself.
+
+You don't always need a special vector database. PostgreSQL can do it with an extension, and for a few thousand pieces, a list in memory is enough.
+
+## Other uses for the same numbers
+
+- **Finding duplicates:** two support requests with a very high closeness are probably about the same thing.
+- **Grouping:** collect ten thousand comments into topics without naming the topics first.
+- **Recommending:** show articles close to the one someone is reading.
+- **Sorting:** give a new message the category of its closest neighbors.
+
+All of these are far cheaper than asking a language model about each text.
+
+```quiz
+title: Meaning in numbers
+
+# pick
+A customer types the error code `E-4471`. The search by meaning returns help pages for other codes. What's the best fix?
+- A bigger embedding model | Codes have no meaning for it to capture, whatever its size.
+* Add a search for exact text | That's what letters are good at. Merge both results.
+- Return more results | The right page may come up somewhere, among many wrong ones.
+
+# pick
+You switch to a better embedding model for questions and leave the stored documents as they are. What happens?
+- The search improves for new questions | The numbers no longer mean the same thing on both sides.
+- Nothing, as long as both lists have 1,536 numbers | The same length doesn't make them comparable.
+* The results become useless | Each model has its own arrangement. Embed the documents again too.
+
+# pick
+"The shop is open on Sunday" and "The shop is closed on Sunday" have a closeness of 0.93. Why?
+* Both are about the same thing | Closeness shows the topic. It hardly shows whether something is affirmed or denied.
+- The model made an error | It works as designed. That's why something has to read the results afterwards.
+- They have the same number of words | Length has no influence on the direction.
+
+# order
+In what order does a search with a reranker work?
+1. Embed the question
+2. Take the 50 closest pieces from the index
+3. Let the reranker score each piece with the question
+4. Keep the best 5
+= The fast step goes first and narrows things down. The exact, slow step works on what's left.
+
+# pick
+An 80-page manual was embedded as one list of numbers. Searches rarely find it. Why?
+- 80 pages are too many to store | A list of numbers is the same size for any text.
+* Its numbers are an average of all its topics | It's a little close to many questions and very close to none. Cut it into pieces.
+- Long texts have longer arrows and score worse | Cosine similarity leaves out the length.
+```

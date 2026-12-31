@@ -2,13 +2,13 @@
  * The phone version of the site: which screen is showing, and what every button on it does.
  * Its screens are its own. What is saved, and how, is shared with the desktop version.
  */
-import { escapeHtml } from './ai-sandboxes.mjs?v=10';
+import { escapeHtml } from './lab-log.mjs?v=1';
 import { api } from './api.mjs?v=3';
-import { QUIZ_BANKS, saveLastVisited, scoreQuizAnswer } from './dashboard.mjs?v=17';
-import { showLab, tuckLabsAway } from './phone-lab.mjs?v=6';
-import { comparePart, fileScreen, finishPart, finishedSheet, lessonScreen, liftTitle, listSections, tidyHeadings } from './phone-lesson.mjs?v=6';
-import { lessonCard, numberStops } from './course-form.mjs?v=1';
-import { ICONS, plainSubject, row } from './phone-parts.mjs?v=3';
+import { QUIZ_BANKS, saveLastVisited, scoreQuizAnswer } from './dashboard.mjs?v=18';
+import { showLab, tuckLabsAway } from './phone-lab.mjs?v=7';
+import { comparePart, fileScreen, finishPart, finishedSheet, lessonScreen, liftTitle, listSections, tidyHeadings } from './phone-lesson.mjs?v=7';
+import { lessonCard, numberStops } from './course-form.mjs?v=2';
+import { ICONS, plainSubject, row } from './phone-parts.mjs?v=4';
 import {
   cardPath,
   cardsScreen,
@@ -29,16 +29,16 @@ import {
   searchScreen,
   todayScreen,
   youScreen,
-} from './phone-screens.mjs?v=6';
-import { mountQuestions, mountReview } from './quiz.mjs?v=3';
-import { closeSheet, dropSheets, makeDraggable, openSheet } from './phone-sheet.mjs?v=2';
+} from './phone-screens.mjs?v=7';
+import { mountQuestions, mountReview } from './quiz.mjs?v=4';
+import { closeSheet, dropSheets, makeDraggable, openSheet } from './phone-sheet.mjs?v=3';
 import {
   bindTypeScaleControls,
   mountHighlights,
   restoreReadingPosition,
   saveReadingPosition,
   stepTypeScale,
-} from './reader.mjs?v=9';
+} from './reader.mjs?v=10';
 import { buildReviewQueue, dayKey } from './review.mjs?v=1';
 import { chooseScheme, getRenderedScheme, readStoredScheme } from './theme.mjs?v=2';
 

@@ -1,7 +1,7 @@
 /** Databases, lesson 6: walk down a B-tree, follow its leaves, and make it grow. */
 import { BPlusTree } from './database-engine.mjs?v=2';
-import { showIf, sprite } from './lab-pieces.mjs?v=1';
-import { backRoom, group, label, makeStage, onTap, pause, shape } from './lab-scene.mjs?v=1';
+import { showIf, sprite } from './lab-pieces.mjs?v=2';
+import { backRoom, group, label, makeStage, onTap, pause, shape } from './lab-scene.mjs?v=2';
 
 /* An index on nine leaves, for finding things. */
 const LEAVES = [[12, 47, 81], [104, 133, 178], [219, 246, 290], [305, 338, 371], [408, 431, 476], [502, 519, 560], [607, 655, 688], [703, 742, 788], [811, 850, 894]];

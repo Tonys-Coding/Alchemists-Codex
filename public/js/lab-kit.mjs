@@ -1,7 +1,7 @@
 /**
  * The pieces that every newer lab is built from: controls, tables, panels, and startLab().
  */
-import { escapeHtml, finishExperiment } from './ai-sandboxes.mjs?v=10';
+import { escapeHtml, finishExperiment } from './lab-log.mjs?v=1';
 import { pxIcon } from './pixel-icons.mjs';
 
 export const count = (n) => Math.round(n).toLocaleString('en-US');
