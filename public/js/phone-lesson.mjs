@@ -3,7 +3,7 @@ import { escapeHtml } from './ai-sandboxes.mjs?v=10';
 import { lockArt, lockCard, lockOf } from './locks.mjs?v=1';
 import { renderMarkdown } from './markdown.mjs?v=12';
 import { DONE_SEAL, ICONS, WAX_SEAL, titleHtml } from './phone-parts.mjs?v=3';
-import { courseHref, fileHref, lessonHref, modelAnswer, ratingButtons, topBar } from './phone-screens.mjs?v=3';
+import { courseHref, fileHref, lessonHref, modelAnswer, ratingButtons, topBar } from './phone-screens.mjs?v=4';
 import { dayKey, describeDay, reviewDay } from './review.mjs?v=1';
 
 /** Shorter names for the sections every lesson has. */

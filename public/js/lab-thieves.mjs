@@ -169,7 +169,7 @@ const emblem = () => group({ transform: 'translate(0 12)' }, ...[[-26, 0, 0.74],
 
 export const thievesLab = {
   title: 'Ten thieves',
-  sign: 'The last night',
+  sign: 'All ten lessons',
   invite: 'One thief for every lesson. Each tells you the plan, and you may change one thing before they try it.',
   emblem,
   goals: ['Get through one night, however it goes', 'Stop seven thieves in one night', 'Stop all ten in one night'],

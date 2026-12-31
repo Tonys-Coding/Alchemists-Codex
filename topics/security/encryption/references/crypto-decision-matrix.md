@@ -1,4 +1,4 @@
-# Which lock, by its proper name
+# Encryption Decision Guide
 
 For when you're writing the code. The names are the ones you'll find in the documentation.
 

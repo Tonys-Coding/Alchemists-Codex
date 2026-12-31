@@ -1,4 +1,4 @@
-# The last night
+# Final Challenge
 
 The inn is yours until morning. Its files, its guests' passwords, its front door, its private notes, its recipes, and its keys all have to be locked by dark.
 

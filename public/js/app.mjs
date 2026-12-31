@@ -1,12 +1,12 @@
 import { api } from './api.mjs?v=3';
-import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=14';
+import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=15';
 import { lockCard, lockWall, numberStops } from './locks.mjs?v=1';
 import { extractLessonOutline, renderMarkdown } from './markdown.mjs?v=12';
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { mountSandboxes } from './sandboxes.mjs?v=11';
+import { mountSandboxes } from './sandboxes.mjs?v=12';
 import { openForVisitors, visit } from './lab-room.mjs?v=1';
 import { isHomeScreenApp, openUpdate, startOfflineCopy } from './offline.mjs?v=1';
-import { createPhoneUi } from './phone.mjs?v=3';
+import { createPhoneUi } from './phone.mjs?v=4';
 import { initThemeControls } from './theme.mjs?v=2';
 import {
   animateCount,

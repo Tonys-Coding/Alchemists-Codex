@@ -1,5 +1,5 @@
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { LAB_COUNT, getCompletedLabs } from './sandboxes.mjs?v=11';
+import { LAB_COUNT, getCompletedLabs } from './sandboxes.mjs?v=12';
 import { renderMarkdown } from './markdown.mjs?v=12';
 import { mountReview } from './quiz.mjs?v=1';
 import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=3';
