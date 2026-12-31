@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import { describe, test } from 'node:test';
 import { scanWorkspace } from '../lib/curriculum.mjs';
 import { QUIZ_BLOCK, faultIn, findQuiz, isClose, parseQuiz, questionsForReview, ratingFor } from '../public/js/quiz-text.mjs';
+import { LAB_NAMES } from '../public/js/sandboxes.mjs';
 import { fileURLToPath } from 'node:url';
 
 const TOPICS = new URL('../topics/', import.meta.url);
@@ -123,22 +124,36 @@ describe('Courses with a form of their own', async () => {
       lessons.slice(1).forEach(({ name, text }, i) => assert.notEqual(outline(text), outline(lessons[i].text), name));
     });
 
-    test(`${slug}: every lesson teaches: it defines its terms, shows them in a table or in code, and has one lab`, () => {
+    test(`${slug}: every lesson teaches: it defines its terms, shows them in a table or in code, and has one lab at most`, () => {
       for (const { name, text } of lessons) {
         assert.ok(text.match(/\*\*[^*\n]+\*\*/g).length >= 5, `${name} defines too little`);
         assert.match(text, /^```js$|^\|[-| ]+\|$/m, name);
-        assert.equal(text.match(/^```sandbox$/gm).length, 1, name);
+        assert.ok((text.match(/^```sandbox$/gm) || []).length <= 1, name);
       }
     });
 
     test(`${slug}: the course page says what every lesson teaches, and every page goes by the same name everywhere`, async () => {
-      assert.equal(form.locks.length, lessons.length);
-      for (const [i, lock] of form.locks.entries()) assert.ok(lock.art && lock.teaches && lock.takeaway, `lesson ${i + 1}`);
+      const entries = form.locks || form.drawers;
+      assert.equal(entries.length, lessons.length);
+      for (const [i, { art, teaches, takeaway }] of entries.entries()) assert.ok(art && teaches && takeaway, `lesson ${i + 1}`);
+      if (form.sections) assert.equal(form.sections.reduce((sum, section) => sum + section.lessons, 0), lessons.length);
       for (const [page, name] of [[form.ending.file, form.ending.name], ...Object.entries(form.pages)]) {
         assert.equal((await fs.readFile(new URL(page, folder), 'utf8')).split('\n')[0], `# ${name}`);
       }
     });
   }
 
-  test('Encryption is one of them', () => assert.ok(courses.some((course) => course.slug === 'encryption')));
+  test('Encryption and Databases are among them, each with a course page of its own kind', () => {
+    const kinds = courses.map(({ slug, form }) => [slug, form.kind]);
+    for (const slug of ['encryption', 'how-databases-work']) assert.ok(kinds.some(([name]) => name === slug), slug);
+    assert.equal(new Set(kinds.map(([, kind]) => kind)).size, kinds.length);
+  });
+
+  test('every lab named in a course with a form of its own exists', () => {
+    for (const { lessons } of courses) {
+      for (const { name, text } of lessons) {
+        for (const [, type] of text.matchAll(/^```sandbox\ntype: (\S+)/gm)) assert.ok(LAB_NAMES.includes(type), `${name}: ${type}`);
+      }
+    }
+  });
 });

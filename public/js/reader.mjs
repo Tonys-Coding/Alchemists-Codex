@@ -1,12 +1,13 @@
+import { mountParts } from './parts.mjs?v=1';
+
 const SCROLL_PREFIX = 'codex-scroll:';
 const HIGHLIGHT_PREFIX = 'codex-highlights:';
 const TYPE_SCALE_KEY = 'codex-type-scale';
 const TYPE_STEPS = [0.9, 1, 1.12, 1.24, 1.38, 1.5];
 
-let spyObserver = null;
+let parts = null;
 let progressHandler = null;
 let highlightLayer = null;
-let spyLockedUntil = 0;
 
 function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -230,23 +231,6 @@ function updateProgress() {
   bar.setAttribute('aria-valuenow', String(Math.round(pct)));
 }
 
-function setActiveToc(id) {
-  for (const pill of document.querySelectorAll('.scroll-toc-pill[data-jump-sec]')) {
-    const current = pill.dataset.jumpSec === id;
-    pill.classList.toggle('is-active', current);
-    if (current) pill.setAttribute('aria-current', 'true');
-    else pill.removeAttribute('aria-current');
-  }
-}
-
-function jumpToSection(id) {
-  const target = document.getElementById(id);
-  if (!target) return;
-  spyLockedUntil = Date.now() + 700;
-  setActiveToc(id);
-  target.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
-}
-
 /**
  * Show the learner's highlights in a lesson, and offer to add one when they select text.
  * `event` is how a finished selection announces itself. Touch screens have no "mouseup" for it.
@@ -283,8 +267,8 @@ export function mountHighlights(prose, category, topic, lessonNumber, { event = 
 }
 
 export function unmountReader() {
-  spyObserver?.disconnect();
-  spyObserver = null;
+  parts?.stop();
+  parts = null;
   if (progressHandler) {
     window.removeEventListener('scroll', progressHandler);
     progressHandler = null;
@@ -294,6 +278,12 @@ export function unmountReader() {
   if (bar) bar.hidden = true;
   document.getElementById('reader-recall-pill')?.remove();
   document.body.classList.remove('is-reader-lesson');
+}
+
+/** Fill the sidebar with the parts of the page that was just drawn. */
+export function mountPartsList() {
+  parts?.stop();
+  parts = mountParts(document.getElementById('main-content'), { behavior: scrollBehavior });
 }
 
 export function mountReader({
@@ -307,30 +297,11 @@ export function mountReader({
 } = {}) {
   unmountReader();
   const prose = document.querySelector('.grimoire-right-page .prose');
-  const toc = document.querySelector('.scroll-toc-bar');
   if (!prose || !lessonNumber) return;
 
   document.body.classList.add('is-reader-lesson');
 
-  const headings = [...prose.querySelectorAll('h2[id], h3[id]')];
-  if (toc && headings.length) {
-    spyObserver = new IntersectionObserver(
-      (entries) => {
-        if (Date.now() < spyLockedUntil) return;
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-        if (visible?.target?.id) setActiveToc(visible.target.id);
-      },
-      { rootMargin: '-28% 0px -58% 0px', threshold: [0, 0.2, 0.6] }
-    );
-    for (const heading of headings) spyObserver.observe(heading);
-    setActiveToc(headings[0].id);
-  }
-
-  for (const pill of document.querySelectorAll('[data-jump-sec]')) {
-    pill.addEventListener('click', () => jumpToSection(pill.dataset.jumpSec));
-  }
+  mountPartsList();
 
   progressHandler = () => {
     updateProgress();
@@ -356,7 +327,7 @@ export function mountReader({
   }
 
   bindTypeScaleControls();
-  mountReader._keys = { onPrevLesson, onNextLesson, onToggleFocus, jumpToSection, headings };
+  mountReader._keys = { onPrevLesson, onNextLesson, onToggleFocus };
 }
 
 export function bindReaderKeys() {
@@ -405,17 +376,13 @@ export function bindReaderKeys() {
       keys.onNextLesson?.();
     } else if (event.key === 'j' || event.key === 'k') {
       event.preventDefault();
-      const ids = (keys.headings || []).map((heading) => heading.id);
-      const active = document.querySelector('.scroll-toc-pill.is-active')?.dataset.jumpSec;
-      const index = Math.max(0, ids.indexOf(active));
-      const next = event.key === 'j' ? Math.min(ids.length - 1, index + 1) : Math.max(0, index - 1);
-      if (ids[next]) keys.jumpToSection(ids[next]);
+      parts?.step(event.key === 'j' ? 1 : -1);
     } else if (event.key === 'f') {
       event.preventDefault();
       keys.onToggleFocus?.();
     } else if (event.key === 't') {
       event.preventDefault();
-      document.querySelector('.scroll-toc-bar')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+      parts?.focus();
     }
   });
 }

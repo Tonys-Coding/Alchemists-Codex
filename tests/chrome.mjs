@@ -23,7 +23,12 @@ export async function launchChrome() {
   const profileDir = await fs.mkdtemp(path.join(os.tmpdir(), 'concept-atelier-chrome-'));
   const chrome = spawn(
     chromePath,
-    ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profileDir}`, '--no-first-run', '--window-size=1280,720', 'about:blank'],
+    [
+      '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profileDir}`, '--no-first-run', '--window-size=1280,720',
+      // Several tests can have a page open at once, and none of those pages may be slowed down for being behind another.
+      '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling',
+      'about:blank',
+    ],
     { stdio: 'ignore' }
   );
   const exited = new Promise((resolve) => chrome.once('exit', resolve));

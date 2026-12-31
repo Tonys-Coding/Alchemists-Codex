@@ -1,162 +1,152 @@
 # 📍 Lesson 13 of 13 — Choosing a Database
 
-**Recap:** You now know the families, how they store and find data, and how they behave when many people, or many machines, are involved. This last lesson turns all of that into a decision you can explain to someone else.
+For most new projects, the answer is short: **one relational database**. PostgreSQL or MySQL if there's a server, SQLite if everything runs on one machine.
 
-## Definition & Framing
+This lesson explains why that is, how to recognize the exceptions, and what a second database really costs.
 
-Choosing a database means matching what your app **asks for** with what a database is **good at**, and then accepting the trade-offs on purpose.
+## Why start with a relational one
 
-It's like choosing a vehicle. "Which is the best?" has no answer. "I move furniture twice a week in a city with narrow streets" does. **Start with the trips, and the vehicle becomes obvious.** In a database, the trips are your questions and your writes.
+- **You don't know all your questions yet.** SQL can answer new ones without changing how the data is stored.
+- **Mistakes are caught.** Constraints and transactions protect the data while your code is still changing.
+- **It goes further than people think.** With good indexes, a single server handles thousands of queries per second and hundreds of millions of rows.
+- **It can do a bit of everything.** PostgreSQL stores JSON, searches text, and finds similar vectors, well enough for a long time.
 
-## Deep Explanation
+## Five questions
 
-### Start with one relational database
+If you're not sure, answer these on paper. Rough numbers are enough.
 
-For most new apps, the best first choice is a single relational database, such as PostgreSQL or MySQL, or SQLite for one small server. There are good reasons:
+1. **What will you ask most often?** List the ten most frequent questions. This is the **access pattern**, and it decides more than anything else.
+2. **How much data is there, and how fast does it grow?** Rows, and writes per second at the busiest time.
+3. **What does an outdated answer cost?** For a number of likes, nothing. For an account balance, a lot.
+4. **What has to change together?** Whatever must be all-or-nothing belongs in *one* database.
+5. **Who looks after it?** Backups, updates, and alarms at night come with it. A database your team knows is worth a lot.
 
-- You don't know all your questions yet, and SQL can answer new ones without redesigning anything.
-- Transactions and rules protect you while your code is still changing.
-- One well-indexed server handles far more than most apps ever need.
-- There are plenty of tools, answers, and people who know it.
+## From need to family
 
-Choosing something else should come from a **specific need you can point to**. "We might be huge one day" isn't one.
-
-### Five questions that decide it
-
-1. **What will you ask, and how often?** Write down your ten most common questions. "By ID", "newest first for one user", and "totals by month" lead to different places.
-2. **How much, and how fast?** Estimate rows, writes per second, and growth. Rough numbers are enough.
-3. **What does a wrong or old answer cost?** A stale like-count costs nothing. A stale bank balance is serious.
-4. **What must change together?** Anything that has to be all-or-nothing should live in **one** database.
-5. **Who will look after it?** Backups, upgrades, and 3 a.m. alarms are part of the choice. A managed service or a tool your team knows is worth a lot.
-
-![A decision path: start with one relational database and add others only for a specific need](assets/choose-path.svg)
-
-> **How to read this diagram:** Begin at the top with one relational database. Each question on the way down is a real problem you can measure. Only when the answer is yes do you move right and add something. Most stores never get past the second box.
-
-### Matching needs to families
-
-| If your main need is... | Look at | Because |
+| If you mostly need | Look at | Because |
 |---|---|---|
-| Linked records, rules, and new questions | Relational | Joins, constraints, transactions |
-| Very fast lookups by key, short-lived data | Key-value | Kept in memory, no searching |
-| Self-contained records that vary in shape | Document | One read loads the whole thing |
-| A constant flood of writes, known questions | Wide-column | LSM engine, spread over machines |
-| Following connections many steps deep | Graph | Relationships are stored as data |
+| Linked facts, rules, new questions | Relational | Joins, constraints, transactions |
+| Values by key, very fast, not kept for long | Key–value | In memory, nothing to search |
+| Whole records with different fields | Document | One read loads everything |
+| A flood of writes and one known question | Wide-column | LSM engine, spread over many machines |
+| Long chains of connections | Graph | Relationships are stored, not calculated |
 | Totals over millions of rows | Column store | Reads only the columns it needs |
-| Searching text by relevance | Search engine | Built for words and ranking |
+| Text by relevance | Search engine | Made for words and ranking |
 
-### Growing one step at a time
+The need has to be a real one, something you've measured or can calculate. "We might grow a lot" isn't a need.
 
-Here is the store from its first day to its busiest. Notice how long one database lasts.
+## The cheapest fix comes first
 
-1. **50 orders a day.** One PostgreSQL server. Backups switched on.
-2. **The order history page gets slow.** A plan shows a full scan. Fix: **an index**. (Lessons 6 and 8)
-3. **Every page view loads the same 50 popular products.** Fix: **a cache**, often Redis, that holds those answers for a minute.
-4. **Monthly reports slow down the checkout.** Fix: **a replica** for reports, or a column store. (Lessons 5 and 12)
-5. **You want to record every click, 50,000 a second.** Fix: **a wide-column database** or an event log for that data only. Orders stay where they are.
-6. **Orders outgrow the largest server you can buy.** Fix: **sharding**. Very few stores get here.
+When a database becomes slow, there's nearly always a simpler step than a new database:
 
-Each step fixes a problem that somebody measured. The cheapest fix comes first, too: an index costs a minute, and a second database costs years of care.
+| What you see | First step | Lesson |
+|---|---|---|
+| One query is slow | Read its plan, add an index | 6, 8 |
+| The same few results are loaded all the time | Put a **cache** in front | 2 |
+| Reports slow down everything else | Run them on a replica or a column store | 5, 12 |
+| Too many people are reading | More replicas | 12 |
+| Writes no longer fit on one machine | Sharding, or a database made for it | 12 |
 
-### The price of a second database
+The list is sorted by effort. An index takes a minute. Sharding takes months, and hardly anyone ever needs it.
 
-Using several databases, each for what it does best, is called **polyglot persistence**. It works, but the moment the same fact lives in two places, they can disagree.
+## What a second database costs
 
-Suppose you save an order in PostgreSQL and then add it to a search engine. If the program crashes between the two, the order exists but can't be found. You can't wrap both in one transaction, because they are separate systems. This is the **dual-write problem**.
+Using several databases, each for what it does best, is called **polyglot persistence**. It works. But as soon as the same fact is in two places, the two can disagree.
 
-The usual answer has two parts:
+Suppose you save an order in PostgreSQL and then add it to a search engine. If the program crashes in between, the order exists but can't be found. One transaction can't cover both systems. This is the **dual-write problem**.
 
-- **Name one source of truth.** Orders live in PostgreSQL. The search engine is a copy that you could rebuild at any time.
-- **Use an outbox.** In the *same transaction* as the order, save a row in an `outbox` table that says "tell the search engine about this order". A separate worker reads that table and does the telling, trying again until it works.
+The solution has two parts. First, name one **source of truth**. The other place is a copy that you could rebuild at any time. Second, use an **outbox**: in the *same transaction* as the order, save a note about what still has to be done. A separate program works through these notes.
 
 ```diagram-flow
-Save the order and an outbox row together -> Worker reads the outbox -> Worker updates the search engine -> Worker marks the row as done
-caption: If anything crashes, the outbox row is still there, so the work is tried again.
+Save the order and a note together -> Read the open notes -> Update the search engine -> Mark the note as done
+caption: If something crashes, the note is still there, and the step is repeated
 ```
-
-### Before you go live
-
-Whatever you choose, these matter more than the brand:
-
-- **Backups that you have actually restored.** A backup you've never tested is only a hope.
-- **A connection pool.** Opening a connection is slow, and servers have a limit. A pool keeps a few open and shares them.
-- **Slow query logs.** Know which questions are slow before your users tell you.
-- **Careful table changes.** Test them on a copy, and avoid ones that lock a busy table for long.
-- **Least privilege.** The app's login should be able to do only what the app needs.
-
-## Interactive Sandbox Lab
-
-```sandbox
-type: db-choose
-title: Live Lab — Grow the Store Without Overbuilding It
-prompt: Six problems arrive as the store grows. Each time, choose the simplest fix that solves the problem you can see.
-```
-
-## Real-World Code Snippet
-
-Here is the outbox idea, complete and working. The order and the "to do" note are saved together, and the worker can safely be run again:
 
 ```js
 import { DatabaseSync } from 'node:sqlite';
 
 const db = new DatabaseSync(':memory:');
 db.exec(`
-  CREATE TABLE orders (id INTEGER PRIMARY KEY, customer TEXT NOT NULL) STRICT;
-  CREATE TABLE outbox (id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0) STRICT;
+  CREATE TABLE orders (
+    id INTEGER PRIMARY KEY,
+    customer TEXT NOT NULL);
+  CREATE TABLE outbox (
+    id INTEGER PRIMARY KEY,
+    order_id INTEGER NOT NULL,
+    done INTEGER NOT NULL DEFAULT 0);
 `);
 
-function placeOrder(customer) {
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const { lastInsertRowid } = db.prepare('INSERT INTO orders (customer) VALUES (?)').run(customer);
-    db.prepare('INSERT INTO outbox (order_id) VALUES (?)').run(lastInsertRowid);
-    db.exec('COMMIT'); // the order and the note exist together, or not at all
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
+function saveOrder(customer) {
+  db.exec('BEGIN');
+  const { lastInsertRowid } = db.prepare(
+    'INSERT INTO orders (customer) VALUES (?)'
+  ).run(customer);
+  db.prepare(
+    'INSERT INTO outbox (order_id) VALUES (?)'
+  ).run(lastInsertRowid);
+  db.exec('COMMIT'); // both or neither
 }
 
-// Runs every few seconds. "send" updates the search engine, cache, or email service.
-async function runOutbox(send) {
-  for (const row of db.prepare('SELECT id, order_id FROM outbox WHERE done = 0 ORDER BY id').all()) {
-    try {
-      await send(row.order_id);
-      db.prepare('UPDATE outbox SET done = 1 WHERE id = ?').run(row.id);
-    } catch {
-      break; // leave it for the next run, and keep the order of events
-    }
+// Runs every few seconds
+async function workThroughOutbox(send) {
+  const open = db.prepare(
+    `SELECT id, order_id FROM outbox
+     WHERE done = 0 ORDER BY id`).all();
+  for (const note of open) {
+    await send(note.order_id);
+    db.prepare(`
+      UPDATE outbox SET done = 1
+      WHERE id = ?`).run(note.id);
   }
 }
-
-placeOrder('Ana');
-placeOrder('Ben');
-
-const searchEngine = new Set(); // a set, so adding the same order twice does no harm
-let online = false;
-const send = async (id) => { if (!online) throw new Error('offline'); searchEngine.add(id); };
-
-await runOutbox(send);
-console.log(searchEngine.size); // 0   the search engine was down, but nothing was lost
-online = true;
-await runOutbox(send);
-console.log(searchEngine.size); // 2   both orders arrived on the next run
 ```
 
-If the worker crashes after sending but before marking the row as done, it will send that order **again** next time. So the receiving side must cope with repeats. Being safe to repeat is called being **idempotent**.
+If the program crashes after `send` but before the note is marked, the same order is sent again. So the receiver has to be **idempotent**: doing it twice has the same effect as doing it once. "Save this order under its ID" is idempotent. "Add 1 to the counter" isn't.
 
-## Gotchas / Common Misconceptions
+This also solves the email from lesson 9. The note says "send the email", and it exists only if the order does.
 
-- **"Big companies use it, so we should."** They have problems of a size you don't have, and whole teams to look after the answer.
-- **"We'll switch databases later if we need to."** Moving live data is slow and risky. But picking something exotic "to be safe" is usually the more expensive mistake.
-- **A cache treated as the truth.** Everything in a cache should be safe to lose. If emptying it would lose data, it isn't a cache.
+## Before you go live
 
-## Active Recall Check
+These matter more than which database you picked:
 
-1. A friend is starting a small online store and wants to use four different databases "so it scales". What would you suggest, and what would make you add a second one?
-2. You save an order in your main database and then update a search engine. Why can the two disagree, and how does an outbox fix it?
+- **Backups you have restored.** A backup that nobody has ever tried is only a hope.
+- **A connection pool.** Opening a connection is slow, and there's a limit. A **pool** keeps some open and shares them.
+- **A log of slow queries.** So that you notice before your users do.
+- **As few permissions as possible.** The app's login needs to read and write its tables. It doesn't need to delete them.
 
-## Model Answer
+```quiz
+title: Which one, and when?
 
-1. Start with **one relational database**. It handles linked data, new questions, and transactions, and a single server goes a long way. Add a second only for a **specific, measured problem** that an index or a simpler fix can't solve, such as a cache for the same few pages or a column store for heavy reports.
-2. They are separate systems, so **no single transaction covers both**. A crash between the two saves leaves the order in one and not the other. With an outbox, a note about the pending update is saved **in the same transaction as the order**. A worker then keeps trying until the search engine is updated.
+# pick
+A new app for booking courses: users, courses, dates, payments. A few hundred bookings a day. Where do you start?
+- A wide-column database, so that it can grow later | It's made for a flood of writes. Here it would only make new questions hard.
+* One relational database | Linked facts, clear rules, and payments that must be all-or-nothing.
+- A document database for courses and a relational one for payments | Two systems to look after and to keep in agreement, with nothing gained.
+
+# pick
+One page of your app takes four seconds. Everything else is fast. What do you do first?
+* Look at the plan of its query | It's probably a missing index, and that's fixed in a minute.
+- Add a replica | It would take four seconds there as well.
+- Put a cache in front of the database | The first visitor would still wait, and you still wouldn't know why.
+
+# line
+Orders also have to reach a search engine. Which line can leave the two systems in disagreement?
+| await db.query('BEGIN');
+| await db.query('INSERT INTO orders ...');
+| await db.query('COMMIT');
+> await search.add(order);
+= If the program crashes just before this line, the order is saved and can never be found. A note in an outbox, saved in the same transaction, would survive the crash.
+
+# pick
+An outbox worker may send the same note twice. Which receiver copes with that?
+- One that adds the order's amount to a total | The amount would be counted twice.
+- One that sends an email for every note | The customer would get two.
+* One that saves the order under its ID | The second time, it writes the same thing to the same place.
+
+# pick
+back: 12
+A read from a replica may be slightly outdated. For which of these does it matter?
+- The number of views below a video | Nobody notices if it's a few behind.
+* The balance checked before a withdrawal | An old balance could allow money to go out that isn't there.
+- The list of the most popular courses this month | A few seconds make no difference to it.
+```

@@ -5,5 +5,110 @@
   "familiarity": "new",
   "scopeNote": "13-lesson beginner-to-production arc (🟢 New): the ideas every database shares, how the main families differ, and how to choose between them, with examples from PostgreSQL, MySQL, SQLite, MongoDB, Redis, and Cassandra.",
   "createdAt": "2026-12-25T18:47:00.000Z",
-  "updatedAt": "2026-12-25T18:47:00.000Z"
+  "updatedAt": "2026-12-25T18:47:00.000Z",
+  "form": {
+    "kind": "cabinet",
+    "intro": "Thirteen lessons, from what a database is for to choosing one yourself. Finish a lesson and its drawer opens.",
+    "drawers": [
+      {
+        "art": "file",
+        "teaches": "What a database does that a plain file can’t, and the two ways to run one.",
+        "takeaway": "A database keeps data correct and easy to find, even with many users and after a failure."
+      },
+      {
+        "art": "shapes",
+        "teaches": "The five main families of databases, and which questions each one answers easily.",
+        "takeaway": "Every family makes some questions easy and others hard. Choose by the questions you’ll ask."
+      },
+      {
+        "art": "tables",
+        "teaches": "How to divide data into tables, and how keys link them again.",
+        "takeaway": "Store each fact once, in the table whose rows it describes."
+      },
+      {
+        "art": "funnel",
+        "teaches": "How JOIN, WHERE, GROUP BY, and ORDER BY turn tables into an answer.",
+        "takeaway": "Join, filter, group, sort. And never build SQL out of what a user typed."
+      },
+      {
+        "art": "page",
+        "teaches": "Pages, the cache, and why it matters which values lie next to each other.",
+        "takeaway": "A database reads whole pages. The fewer it needs, the faster the query."
+      },
+      {
+        "art": "tree",
+        "teaches": "How a B-tree finds one row among millions, and what an index costs.",
+        "takeaway": "An index is a sorted list of addresses. It makes reading faster and writing slower."
+      },
+      {
+        "art": "layers",
+        "teaches": "Two ways to write changes to disk, and what each one is good at.",
+        "takeaway": "A B-tree changes pages in place and reads evenly fast. An LSM-tree collects changes and takes in writes faster."
+      },
+      {
+        "art": "routes",
+        "teaches": "How the planner chooses a route to your data, and how to read its plan.",
+        "takeaway": "The planner works with estimates. When a query is slow, compare them with what really happened."
+      },
+      {
+        "art": "log",
+        "teaches": "How several changes succeed or fail together, even when the power goes out.",
+        "takeaway": "Once the log is on disk, a committed change survives a crash."
+      },
+      {
+        "art": "lock",
+        "teaches": "What goes wrong when two people change the same row, and two ways to prevent it.",
+        "takeaway": "Check and change in one statement, or lock the row before you decide."
+      },
+      {
+        "art": "eye",
+        "teaches": "What a transaction can see of the others, and how strict you should be.",
+        "takeaway": "Every level allows certain surprises. Know your default, and be ready to run a transaction again."
+      },
+      {
+        "art": "copies",
+        "teaches": "What copies of the data are good for, how to divide data, and what you give up.",
+        "takeaway": "Copies help when a machine fails or many people read. Shards help when one machine is too small."
+      },
+      {
+        "art": "compass",
+        "teaches": "How to get from what you need to a database, one question at a time.",
+        "takeaway": "Start with one relational database. Add another when you’ve measured that you need it."
+      }
+    ],
+    "sections": [
+      {
+        "name": "Storing and asking",
+        "about": "What a database is, how data is arranged in it, and how you get answers out.",
+        "lessons": 4
+      },
+      {
+        "name": "Finding data quickly",
+        "about": "What happens on disk, and why one query takes a millisecond and another a minute.",
+        "lessons": 4
+      },
+      {
+        "name": "Keeping data correct",
+        "about": "When the power fails, and when many people change the same thing.",
+        "lessons": 3
+      },
+      {
+        "name": "Growing and choosing",
+        "about": "More than one machine, and which database to take in the first place.",
+        "lessons": 2
+      }
+    ],
+    "ending": {
+      "file": "capstone/final-challenge.md",
+      "name": "Final Challenge",
+      "line": "One lab with a whole database in it. It’s best after all thirteen lessons, but you can try it any time.",
+      "ready": "You’ve finished all thirteen lessons. Now run a whole database yourself."
+    },
+    "pages": {
+      "capstone/final-challenge.md": "Final Challenge",
+      "capstone/cheatsheet.md": "Cheat Sheet",
+      "capstone/self-test.md": "Self-Test",
+      "references/database-decision-guide.md": "Database Decision Guide"
+    }
+  }
 }

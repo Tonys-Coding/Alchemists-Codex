@@ -296,6 +296,42 @@
   }
 }
 
+/* A scroll with its parts list. On a narrow window the list opens from a bar that stays above the scroll. */
+.grimoire-stage {
+  min-inline-size: 0;
+}
+
+@media (min-width: 1100px) {
+  .grimoire-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(14.5rem, 17vw, 19rem);
+
+    &.is-parts-folded {
+      grid-template-columns: minmax(0, 1fr) 4rem;
+    }
+
+    > .grimoire-right-page {
+      grid-area: 1 / 1;
+    }
+
+    > .parts {
+      grid-area: 1 / 2;
+    }
+
+    &:has(> .parts[hidden]) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .is-focus-mode .grimoire-stage {
+    grid-template-columns: minmax(0, 1fr);
+
+    > .parts {
+      display: none;
+    }
+  }
+}
+
 /* Ultra-wide desks keep the syllabus and recall columns readable while the scroll uses the rest. */
 @media (min-width: 1800px) {
   .grimoire-spread.has-margin:not(.is-focus-mode):not(.is-sidebar-collapsed) {
@@ -356,8 +392,8 @@ dialog.atelier-dialog::backdrop {
     grid-column: auto;
   }
 
-  .scroll-focus-btn,
-  .sidebar-toggle-btn,
+  .parts-focus,
+  .grimoire-left-page .sidebar-toggle-btn,
   .stage-restore-bar {
     display: none;
   }
@@ -503,7 +539,6 @@ dialog.atelier-dialog::backdrop {
   .btn,
   .quest-item-btn,
   .realm-pill,
-  .scroll-toc-pill,
   .reader-magnifier-btn,
   .reader-magnifier-mark,
   .tab-btn,

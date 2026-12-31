@@ -1,147 +1,151 @@
 # 📍 Lesson 2 of 13 — The Main Database Families
 
-**Recap:** A database finds, protects, and shares data so your code doesn't have to. But databases don't all store data in the same shape. Today we compare the five shapes you'll meet most often.
+A **data model** is the shape in which a database lets you store things. The shape decides which questions are easy and which are slow, so it's the first thing to know about any database.
 
-## Definition & Framing
+There are five common families. To compare them fairly, this lesson stores the same order in each one: order 1001, in which Ana from Lisbon bought one lamp for $40 and two mugs for $12 each.
 
-A **database family** is a group of databases that organize data in the same basic shape. The five main ones are **relational**, **key-value**, **document**, **wide-column**, and **graph**.
+## Relational: tables that refer to each other
 
-Think about how you could store recipes. You could use index cards sorted by ingredient, a stack of sealed envelopes with a number on each, or a wall of notes joined by string. All of them hold the same recipes. Each makes one question easy and another one painful. **Choosing a family means choosing which questions will be easy.**
-
-## Deep Explanation
-
-Let's store the same order in all five. Ana bought one lamp for $40 and two mugs for $12 each, as order 1001.
-
-### 1. Relational: tables that refer to each other
-
-Data lives in **tables** made of rows and columns. Each table describes one kind of thing, and rows point at each other by ID.
+Data goes into **tables** with fixed columns. Each kind of thing has its own table, and rows refer to each other by ID.
 
 ```text
-orders        1001 | customer 1 | 2026-03-02
-order_items   1001 | product 1 (Lamp) | quantity 1 | $40
-              1001 | product 2 (Mug)  | quantity 2 | $12
+orders       id    customer_id
+             1001  1
+
+customers    id  name  city
+             1   Ana   Lisbon
+
+order_items  order_id  product  qty  price
+             1001      Lamp     1    40
+             1001      Mug      2    12
 ```
 
-You can combine tables in any way you like when you ask a question, so relational databases handle questions you didn't plan for. They are also strict about rules. **Examples:** PostgreSQL, MySQL, SQLite, SQL Server, Oracle.
+Every fact is stored once, and you can combine tables in any way you like when you ask. That makes this family the best at **questions nobody thought of yet**. The structure, called the **schema**, is fixed in advance, and the database enforces it.
 
-### 2. Key-value: a label and a sealed envelope
+**Examples:** PostgreSQL, MySQL, SQLite, SQL Server, Oracle.
 
-You store a value under a key and fetch it back with the same key. In the simplest form, the database doesn't look inside the value.
+## Key–value: a value under a name
+
+There is a **key**, and there is a value. The database doesn't look inside the value.
 
 ```text
-order:1001  →  (whatever you put in, returned exactly as it was)
+order:1001  →  {"customer":"Ana", ...}
 ```
 
-It is very fast and very simple. The catch is that you need to know the key. "Which orders contain a lamp?" means opening every envelope. **Examples:** Redis, Memcached, and Amazon DynamoDB, which adds more ways to search.
+Fetching by key is about as fast as a database can be. Anything else is up to you.
 
-### 3. Document: one self-contained record
+```bet
+You have a million orders in a key–value database, under keys like `order:1001`. Which question does it answer quickly?
+- Which orders contain a mug? | The database can't see inside the values. You'd have to fetch all of them and look.
+* What is in order 1001? | You know the key, so it's one step, no matter how many orders there are.
+- What are Ana's orders? | Her name is inside the values. You would have to keep a second entry yourself, such as `orders-of:ana`.
+```
 
-Each record is a document, usually written like JSON, and related details are nested inside it.
+**Examples:** Redis, Memcached. Amazon DynamoDB started from this idea and adds sorting and more ways to search.
+
+## Document: one record with everything in it
+
+A record is a **document**, usually written like JSON. Details are nested inside.
 
 ```json
 {
   "_id": 1001,
-  "customer": { "id": 1, "name": "Ana", "city": "Lisbon" },
+  "customer": {
+    "name": "Ana", "city": "Lisbon"
+  },
   "items": [
-    { "product": "Lamp", "quantity": 1, "price": 40 },
-    { "product": "Mug", "quantity": 2, "price": 12 }
+    { "name": "Lamp", "qty": 1, "price": 40 },
+    { "name": "Mug", "qty": 2, "price": 12 }
   ]
 }
 ```
 
-Everything for the order page arrives in one read, and the database *can* search inside the document. Facts that appear in many documents get repeated, though. If Ana moves city, you may have many copies to change. **Examples:** MongoDB, Couchbase, Firestore.
+One read brings the whole order, and unlike a key–value database, this one can search inside. Documents in the same collection don't need the same fields.
 
-### 4. Wide-column: drawers of sorted folders
+The price is repetition. If Ana's city is written in 50 orders and she moves, there are 50 places to change.
 
-Rows are grouped into **partitions**. A partition key picks the drawer, and a second key sorts the rows inside it. Each partition lives together, and different partitions can live on different machines.
+**Examples:** MongoDB, Couchbase, Firestore.
 
-```text
-drawer: customer 1   →  2026-03-02 | order 1001 | $64
-                        2026-03-09 | order 1003 | $12
-drawer: customer 2   →  2026-03-04 | order 1002 | $180
-```
+## Wide-column: sorted rows in partitions
 
-"Ana's orders by date" opens one drawer and reads in order, even with billions of rows. "Every order over $100" would have to open every drawer. You design each table around one question. **Examples:** Cassandra, ScyllaDB, HBase, Google Bigtable.
-
-### 5. Graph: dots and arrows
-
-Things are **nodes**, and the connections between them are **relationships** that are stored as data too.
+Rows are grouped by a **partition key** and sorted inside each group. Different partitions can live on different machines.
 
 ```text
-(Ana) -PLACED-> (Order 1001) -CONTAINS-> (Lamp)
-                             -CONTAINS-> (Mug) <-CONTAINS- (Order 1004) <-PLACED- (Ben)
+partition: customer 1
+   2026-03-02   order 1001   $64
+   2026-03-09   order 1003   $12
+
+partition: customer 2
+   2026-03-04   order 1002   $180
 ```
 
-Following connections is what a graph does best. "What else did people buy who bought the same things as Ana?" is a short walk along the arrows. **Examples:** Neo4j, Amazon Neptune, Memgraph.
+"Customer 1's orders, by date" reads one partition from top to bottom, and that stays fast with billions of rows. "All orders over $100" would have to visit every partition. So you design each table around **one question you already know**, and often store the same data twice for a second question.
 
-![A property graph: people and a group are nodes, and labeled arrows say how they are related (Wikimedia Commons, CC0)](assets/wikimedia/property-graph.png)
+**Examples:** Cassandra, ScyllaDB, HBase, Google Bigtable.
 
-> **How to read this diagram:** The circles are things: two people and a chess group. The arrows are relationships such as "knows" and "is member". Both can carry details, such as a name or a start date. In our store the circles would be customers, orders, and products, and the arrows would be PLACED and CONTAINS.
+## Graph: things and connections
 
-### Side by side
-
-| Family | Shape | Easy | Hard |
-|---|---|---|---|
-| Relational | Linked tables | New questions, strict rules | Spreading writes over many machines |
-| Key-value | Key → value | Very fast lookups by key | Searching by anything else |
-| Document | Nested records | Loading one whole thing | Facts shared by many records |
-| Wide-column | Partitions of sorted rows | Huge volumes, one known question | Questions you didn't design for |
-| Graph | Nodes and relationships | Following many connections | Simple totals over everything |
-
-### The edges are blurry
-
-These are starting points and not walls. PostgreSQL can store and search JSON documents. Redis values can be lists, sets, and sorted rankings. MongoDB can combine two collections. You may also hear the word **NoSQL**, which loosely covers every family except relational. It tells you what a database *isn't*, so ask which family it belongs to.
-
-There are specialists too: search engines for text, time-series databases for measurements, and vector databases for finding similar meanings. They usually sit beside a main database and don't replace it.
-
-## Interactive Sandbox Lab
-
-```sandbox
-type: db-family-match
-title: Live Lab — One Store, Five Shapes, Four Questions
-prompt: Choose a database family and a question. The lab answers it from the same five orders and counts every record it had to read.
-```
-
-## Real-World Code Snippet
-
-The same order page, asked for in four different query languages. Each one fetches order 1001:
-
-```sql
--- Relational (PostgreSQL, MySQL, SQLite): combine two tables
-SELECT p.name, i.quantity, i.price_each
-FROM order_items i
-JOIN products p ON p.id = i.product_id
-WHERE i.order_id = 1001;
-```
-
-```js
-// Key-value (Redis): fetch by key, then unpack it yourself
-const order = JSON.parse(await redis.get('order:1001'));
-
-// Document (MongoDB): the items are already inside
-const doc = await db.collection('orders').findOne({ _id: 1001 });
-```
+Things are **nodes**. The connections between them are stored as data too, and are called **relationships** or edges.
 
 ```text
-// Graph (Neo4j's Cypher language): draw the path you want
-MATCH (o:Order {id: 1001})-[c:CONTAINS]->(p:Product)
-RETURN p.name, c.quantity, c.price
+(Ana) ─PLACED→ (1001) ─CONTAINS→ (Mug)
+                                   ↑
+(Ben) ─PLACED→ (1004) ─CONTAINS────┘
 ```
 
-Notice what each one makes you do. The relational and graph versions describe a connection. The document version needs nothing extra. The key-value version hands you raw text, and the rest is your job.
+Following connections is quick, because each node knows its neighbors. "What else did people buy who bought the same things as Ana?" is a short walk: from Ana to her orders, to the products, to other orders, to their products. In a relational database, each of those steps is another join.
 
-## Gotchas / Common Misconceptions
+**Examples:** Neo4j, Amazon Neptune, Memgraph.
 
-- **"NoSQL is newer, so it's better."** These families trade away some abilities to gain others. Relational databases are still the most common choice for new apps.
-- **"Relational databases can't scale."** One well-run server handles far more than most apps will ever need. Lesson 12 covers what happens after that.
-- **"Document databases have no structure."** The structure still exists. It just moves into your code, which now has to cope with every shape of document ever saved.
+## What each shape makes easy
 
-## Active Recall Check
+| Family | Easy | Hard |
+|---|---|---|
+| **Relational** | New questions, strict rules, linked facts | Spreading writes over many machines |
+| **Key–value** | Fetching by key | Everything else |
+| **Document** | Loading one whole record | Facts that many records share |
+| **Wide-column** | One known question over huge amounts of data | Questions you didn't plan for |
+| **Graph** | Following many connections | Simple totals over everything |
 
-1. A key-value database can return order 1001 instantly. Why does it struggle with "list every order that contains a lamp"?
-2. Pick a family for each and say why: (a) showing a customer's order history from billions of orders, always by date; (b) suggesting products bought by similar shoppers.
+You may have noticed that no column says "fast" or "slow". Each family is fast at what it was designed for.
 
-## Model Answer
+## Where the lines blur
 
-1. It finds a value only by its **key**, and it doesn't look inside the value. Nothing connects the word "lamp" to the orders that contain one, so every order has to be read and checked.
-2. (a) **Wide-column.** Make the customer the partition key and sort by date, and one drawer answers the question however large the whole table gets. (b) **Graph.** The question is a walk along connections, from the shopper to their products, to other buyers, and on to what those buyers bought.
+These are starting points, not walls. PostgreSQL can store and search JSON. Redis values can be lists, sets, and rankings. MongoDB can combine two collections.
+
+**NoSQL** is a loose name for every family except the relational one. It tells you what a database isn't. To know what to expect from it, ask which family it belongs to.
+
+There are also specialists that usually work beside a main database:
+
+- **Column stores** add up a few columns over millions of rows. Lesson 5 shows why they are good at it.
+- **Search engines** find text by relevance and forgive typos.
+- **Time-series databases** store measurements that arrive all the time.
+- **Vector databases** find things with a similar meaning, such as related pictures or passages.
+
+```quiz
+title: Which shape fits?
+
+# pick
+A sensor network writes billions of readings. The only question is "all readings of one sensor, in order of time". Which family was made for this?
+- Graph | There are no connections to follow, just a long list per sensor.
+* Wide-column | The sensor is the partition key and time is the sort order, so one partition answers the question.
+- Key–value | It could store each reading, but it couldn't list them by sensor and time.
+
+# pick
+You're building something new and don't know yet what reports people will want. Which family keeps the most options open?
+* Relational | Every fact is stored once, and you can combine the tables in new ways later.
+- Document | Good for loading records whole. New questions that cut across documents are harder.
+- Wide-column | It's designed around questions you already know.
+
+# pick
+In a document database, every order contains the customer's full address. A customer moves. What's the difficulty?
+- Documents can't be changed once they're saved | They can. Changing one is easy.
+- The address no longer fits into the document | Documents may grow, up to a limit that an address won't reach.
+* Every document with the old address has to be changed | That's the price of having everything in one place.
+
+# pick
+"It's a NoSQL database." What do you know about it now?
+- It can't be queried | Most of them have a query language, and some even look like SQL.
+- It's faster than a relational one | For some questions, and slower for others.
+* Only that it isn't relational | It could be any of four very different families.
+```

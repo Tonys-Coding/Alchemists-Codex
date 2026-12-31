@@ -1,35 +1,82 @@
-# Curriculum Cheat Sheet: How Databases Work
+# Cheat Sheet
 
-A 5-minute recap of all 13 lessons, handy before you design a table, fix a slow page, or choose a database.
+The thirteen lessons in one place: the main ideas, what to use when, and what to check when something goes wrong.
 
-1. **What a database is for:** A plain file loses data when two people save at once, breaks when the power fails, and accepts nonsense. A database handles overlap, crashes, rules, and fast searches for you.
-2. **The main families:** Relational links tables. Key-value looks things up by name. Document keeps a whole record together. Wide-column suits a flood of writes. Graph follows connections. Choose by the questions you ask.
-3. **Modeling data:** Store each fact once and point to it with a key. Let the database enforce the rules. In a document database, nest what you read together and link what is shared or keeps growing.
-4. **Asking for data:** Describe the result, not the steps. Join, filter, group, then sort. Use `LEFT JOIN` to keep rows that have no match, and never paste user input into a query.
-5. **Data on disk:** A database reads whole pages, never single rows. Memory is far faster than disk, so a warm cache matters. Row stores suit apps, and column stores suit totals.
-6. **Indexes:** A sorted, separate structure that skips most of the table. In a combined index, the first column matters most. Every index makes writes slower, so add one for a reason.
-7. **Storage engines:** A B-tree updates in place and reads predictably. An LSM-tree appends, then merges later, so it takes in writes quickly and does more work when reading.
-8. **Query plans:** The planner compares routes using statistics and picks the cheapest guess. Read the plan from the inside out, and look for big gaps between expected and actual rows.
-9. **Transactions and recovery:** All of the changes or none. The log reaches the disk before "confirmed" does, so a committed change survives a crash. Keep transactions short.
-10. **Many users at once:** Two people who read and then write can undo each other's work. Use one atomic update or lock the row. Lock in a fixed order. Old row versions let readers carry on while others write.
-11. **Isolation levels:** Each level allows certain surprises. The defaults differ, and so does the meaning of the names. Stricter levels stop unsafe work, so your code must be ready to try again.
-12. **Replicas, shards, consistency:** Copies help with reads and failures, but they lag. Splits add room, but the key decides whether one machine gets all the work. When the network breaks, choose between refusing and being out of date.
-13. **Choosing:** Start with one relational database. Add another only for a problem you have measured. Things that must change together belong in one database.
+## The main idea of each lesson
 
-## When something is slow
-1. **Look at the plan** before you change anything. (Lesson 8)
-2. **Full scan for a few rows?** Add or fix an index. (Lesson 6)
-3. **Same answer, thousands of times?** Cache it. (Lesson 13)
-4. **Heavy reports next to live checkouts?** Move them to a replica or a column store. (Lessons 5 and 12)
-5. **Everyone waiting?** Look for a long transaction holding a lock. (Lessons 9 and 10)
+1. **What a database is for.** It handles four things that a file leaves to you: many users, crashes, rules, and fast searches.
+2. **Families.** Relational, key–value, document, wide-column, graph. Choose by the questions you'll ask.
+3. **Modeling.** Store each fact once, in the table whose rows it describes. Keys link the tables again.
+4. **Asking.** Join, filter, group, sort. `LEFT JOIN` keeps rows without a match. Pass user input as a parameter, never as part of the SQL.
+5. **Pages.** The database reads whole pages. What counts is how many it needs, and how many come from disk.
+6. **Indexes.** A sorted structure that skips most of the table. First the columns you compare with `=`, then the one you sort by.
+7. **Storage engines.** A B-tree changes pages in place. An LSM-tree collects changes, writes them in one go, and merges later.
+8. **Query plans.** The planner estimates and takes the cheapest route. Compare its estimate with what really happened.
+9. **Transactions.** All of the changes or none. The log is on disk before you hear "saved".
+10. **Many users.** Reading, calculating, and writing back loses updates. Use one statement, or lock the row.
+11. **Isolation levels.** A level says which surprises are still possible. Stricter ones answer with an error, so be ready to try again.
+12. **Copies and shards.** Copies are for failures and for reading. Shards are for size. Copies can be out of date.
+13. **Choosing.** Start with one relational database. Things that have to change together belong in one place.
 
-## When something is wrong
-1. **Count too low after a busy day?** Look for read-then-write code. (Lesson 10)
-2. **A new order is missing, then appears?** It was read from a replica that is behind. (Lesson 12)
-3. **Two systems disagree?** Look for two saves with no outbox. (Lesson 13)
-4. **The same fact has two values?** It is stored in more than one place. (Lesson 3)
+## A query and its order
 
-## What's Next
-- **One database in depth:** pick PostgreSQL or SQLite and learn its tools, settings, and backups properly.
-- **Database security:** permissions, encryption at rest, and keeping secrets out of your code.
-- **Search and vector databases:** finding things by relevance or by meaning. The Modern AI course covers embeddings.
+The numbers show in which order the parts take effect:
+
+```sql
+/* 5 */ SELECT c.name,
+          SUM(o.total) AS spent
+/* 1 */ FROM customers c
+        JOIN orders o
+          ON o.customer_id = c.id
+/* 2 */ WHERE c.city = 'Lisbon'
+/* 3 */ GROUP BY c.id, c.name
+/* 4 */ HAVING SUM(o.total) > 50
+/* 6 */ ORDER BY spent DESC
+/* 7 */ LIMIT 10;
+```
+
+## Numbers worth knowing
+
+- **100 nanoseconds:** a page from memory
+- **100 microseconds:** a page from a solid-state drive, a thousand times as long
+- **8 kB:** a page in PostgreSQL (SQLite 4, MySQL 16)
+- **3 levels:** enough for a B-tree with millions of entries
+- **5 indexes:** made writing about nine times slower in our test
+- **W + R > N:** a read always meets the newest value
+
+## What each level allows
+
+| Level | Different answers to the same question | Write skew |
+|---|---|---|
+| **Read Committed** | Yes | Yes |
+| **Repeatable Read** | No | Yes |
+| **Serializable** | No | No |
+
+PostgreSQL starts with Read Committed, MySQL with Repeatable Read, SQLite with Serializable.
+
+## Terms that are easy to mix up
+
+| Term | Meaning |
+|---|---|
+| **Primary key** | Identifies a row in its own table |
+| **Foreign key** | Leads to a row in another table |
+| **Full scan** | Reads the whole table |
+| **Cache hit** | The page was in memory already |
+| **Memtable** | New changes in memory, before they go to a file |
+| **Snapshot** | The data as it was at one moment |
+| **Deadlock** | Two transactions wait for each other |
+| **Replica** | The same data on another machine |
+| **Shard** | Different data on another machine |
+
+## When something is slow or wrong
+
+| What you see | Look at | Lesson |
+|---|---|---|
+| One query is slow | Its plan. A full scan for a few rows needs an index | 6, 8 |
+| Expected and actual rows are far apart | Outdated statistics | 8 |
+| It was fast until the data grew | Whether the busy pages still fit into memory | 5 |
+| Everyone is waiting | A long transaction that holds a lock | 10 |
+| The stock is slightly wrong | Code that reads, calculates, and writes back | 10 |
+| "Could not serialize access" | Whether the code tries again | 11 |
+| A new row is missing, then it appears | A read from a follower that is behind | 12 |
+| The same fact has two values | A fact that is stored twice | 3, 13 |

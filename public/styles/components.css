@@ -845,78 +845,6 @@
   overflow: hidden;
 }
 
-.scroll-toc-bar {
-  position: sticky;
-  inset-block-start: calc(var(--topbar-offset, 4.35rem) + 0.2rem);
-  z-index: 24;
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin-block-end: var(--space-4);
-  padding: 8px 12px;
-  background-color: var(--page-inset);
-  border: 2px solid var(--border-parchment);
-}
-
-.scroll-toc-links {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 6px;
-  min-inline-size: 0;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
-}
-
-.scroll-read-progress {
-  display: none;
-}
-
-.scroll-toc-pill {
-  flex-shrink: 0;
-  max-inline-size: 16rem;
-  min-block-size: 2.25rem;
-  padding: 6px 10px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  background-color: var(--page-right);
-  border: 1px solid var(--border-parchment-strong);
-  color: var(--ink-page);
-  font-family: var(--font-ui);
-  font-size: 0.78rem;
-  cursor: pointer;
-}
-
-.scroll-toc-pill:hover,
-.scroll-toc-pill.is-active {
-  background-color: var(--crimson);
-  border-color: var(--crimson-dark);
-  color: var(--crimson-ink);
-}
-
-.scroll-toc-meta {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 8px;
-}
-
-.scroll-focus-btn[aria-pressed="true"] {
-  background-color: var(--bg-timber);
-  border-color: var(--border-brass);
-  color: var(--ink-lantern);
-}
-
-.scroll-read-time {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--ink-page-secondary);
-}
-
 .gotchas-heading {
   display: flex;
   align-items: center;
@@ -4037,24 +3965,6 @@ dialog.lightbox-dialog {
     margin-inline-start: 0;
   }
 
-  .scroll-toc-bar {
-    padding: 6px 8px;
-  }
-
-  .scroll-toc-links {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    max-inline-size: 100%;
-    padding-block-end: 2px;
-  }
-
-  .scroll-toc-pill {
-    flex-shrink: 0;
-    min-block-size: 2.35rem;
-    padding: 6px 10px;
-  }
-
   /* Keep prose tables comfortable & swipeable without clipping page width */
   .prose .atelier-table th,
   .prose .atelier-table td {
@@ -4130,11 +4040,6 @@ dialog.lightbox-dialog {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-  }
-
-  .lesson-nav-footer #btn-jump-riddle {
-    grid-column: 1 / -1;
-    order: -1;
   }
 
   .view-tabs {
@@ -4223,10 +4128,6 @@ dialog.lightbox-dialog {
   block-size: 100%;
   inline-size: 0;
   background-color: var(--crimson);
-}
-
-.scroll-toc-bar {
-  box-shadow: 0 8px 16px oklch(18% 0.03 52 / 0.12);
 }
 
 .dash-fold {
@@ -4384,14 +4285,11 @@ mark.codex-highlight {
     box-shadow: 0 8px 18px oklch(12% 0.02 48 / 0.35);
   }
 
-  .scroll-toc-bar {
-    inset-block-start: calc(var(--topbar-offset, 4rem) + 0.2rem);
-  }
 }
 
 @media (max-width: 900px) {
-  .sidebar-toggle-btn,
-  .scroll-focus-btn,
+  .grimoire-left-page .sidebar-toggle-btn,
+  .parts-focus,
   .stage-restore-bar {
     display: none;
   }
@@ -4402,7 +4300,6 @@ mark.codex-highlight {
   .btn-icon,
   .quest-item-btn,
   .realm-pill,
-  .scroll-toc-pill,
   .reader-magnifier-btn,
   .reader-magnifier-mark,
   .tab-btn,
@@ -4512,11 +4409,4 @@ mark.codex-highlight {
     gap: 0.45rem;
   }
 
-  .scroll-read-time {
-    display: none;
-  }
-
-  .scroll-toc-meta {
-    flex-shrink: 0;
-  }
 }

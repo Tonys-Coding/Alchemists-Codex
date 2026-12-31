@@ -4,10 +4,10 @@
  */
 import { escapeHtml } from './ai-sandboxes.mjs?v=10';
 import { api } from './api.mjs?v=3';
-import { QUIZ_BANKS, saveLastVisited, scoreQuizAnswer } from './dashboard.mjs?v=16';
-import { showLab, tuckLabsAway } from './phone-lab.mjs?v=5';
-import { comparePart, fileScreen, finishPart, finishedSheet, lessonScreen, liftTitle, listSections, tidyHeadings } from './phone-lesson.mjs?v=5';
-import { lockCard, numberStops } from './locks.mjs?v=2';
+import { QUIZ_BANKS, saveLastVisited, scoreQuizAnswer } from './dashboard.mjs?v=17';
+import { showLab, tuckLabsAway } from './phone-lab.mjs?v=6';
+import { comparePart, fileScreen, finishPart, finishedSheet, lessonScreen, liftTitle, listSections, tidyHeadings } from './phone-lesson.mjs?v=6';
+import { lessonCard, numberStops } from './course-form.mjs?v=1';
 import { ICONS, plainSubject, row } from './phone-parts.mjs?v=3';
 import {
   cardPath,
@@ -29,8 +29,8 @@ import {
   searchScreen,
   todayScreen,
   youScreen,
-} from './phone-screens.mjs?v=5';
-import { mountQuestions, mountReview } from './quiz.mjs?v=2';
+} from './phone-screens.mjs?v=6';
+import { mountQuestions, mountReview } from './quiz.mjs?v=3';
 import { closeSheet, dropSheets, makeDraggable, openSheet } from './phone-sheet.mjs?v=2';
 import {
   bindTypeScaleControls,
@@ -38,7 +38,7 @@ import {
   restoreReadingPosition,
   saveReadingPosition,
   stepTypeScale,
-} from './reader.mjs?v=8';
+} from './reader.mjs?v=9';
 import { buildReviewQueue, dayKey } from './review.mjs?v=1';
 import { chooseScheme, getRenderedScheme, readStoredScheme } from './theme.mjs?v=2';
 
@@ -495,8 +495,8 @@ export function createPhoneUi(app) {
     await app.refreshWorkspace();
     drawn = await load(route);
     document.getElementById('ph-finish').innerHTML = finishPart(drawn.detail, drawn.lesson);
-    const lock = document.getElementById('lock-card');
-    if (lock) lock.outerHTML = lockCard(drawn.detail, drawn.lesson);
+    const card = document.getElementById('lesson-card');
+    if (card) card.outerHTML = lessonCard(drawn.detail, drawn.lesson);
     drawTabs();
   }
 

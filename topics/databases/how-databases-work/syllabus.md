@@ -1,6 +1,6 @@
 # How Databases Work
 Familiarity: 🟢 New
-Scope: Full floor-to-ceiling 13-lesson arc for beginners—starting from why databases exist and the main families, then modeling, querying, storage, and indexes, and ending with transactions, concurrent users, scaling, and choosing the right one. Every lesson uses the same small online store and compares how different databases handle the same idea.
+Scope: Full floor-to-ceiling 13-lesson arc for beginners—starting from why databases exist and the main families, then modeling, querying, storage, and indexes, and ending with transactions, concurrent users, scaling, and choosing the right one. The examples use the same few tables throughout (customers, products, orders) and show where databases differ.
 
 | # | Title | Covers | Level | Status |
 |---|---|---|---|---|

@@ -411,33 +411,10 @@ function withoutModelAnswer(text) {
   );
 }
 
-/**
- * Extract top-level H2 section metadata and estimated reading time from lesson markdown.
- */
-export function extractLessonOutline(markdown, { excludeActiveRecall = true } = {}) {
-  const text = withoutModelAnswer(String(markdown || ''));
-  const words = text.replace(/```[\s\S]*?```/g, ' ').trim().split(/\s+/).filter(Boolean).length;
-  const minutes = Math.max(2, Math.round(words / 185));
-  const sections = [];
-
-  for (const line of text.split(/\r?\n/)) {
-    const m = line.trim().match(/^##\s+(.+)$/);
-    if (!m) continue;
-    const rawTitle = m[1].trim();
-    if (excludeActiveRecall && /^active recall check/i.test(rawTitle)) continue;
-    sections.push({
-      id: `sec-${slugHeading(rawTitle)}`,
-      label: rawTitle
-        .replace(/Definition\s*&\s*Framing/i, 'Definition')
-        .replace(/Deep Explanation/i, 'Explanation')
-        .replace(/Interactive Sandbox Lab/i, 'Sandbox Lab')
-        .replace(/Real-World Code Snippet/i, 'Code')
-        .replace(/Gotchas\s*\/\s*Common Misconceptions/i, 'Gotchas'),
-      fullTitle: rawTitle,
-    });
-  }
-  if (/^```quiz\b/m.test(text)) sections.push({ id: 'sages-scroll', label: 'Quiz', fullTitle: 'Quiz' });
-  return { minutes, sections };
+/** About how long a page takes to read. Code and labs don't count. */
+export function readingMinutes(markdown) {
+  const text = withoutModelAnswer(String(markdown || '')).replace(/```[\s\S]*?```/g, ' ');
+  return Math.max(2, Math.round(text.trim().split(/\s+/).filter(Boolean).length / 185));
 }
 
 /**

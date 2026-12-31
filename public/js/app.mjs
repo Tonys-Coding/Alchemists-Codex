@@ -1,24 +1,26 @@
 import { api } from './api.mjs?v=3';
-import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=16';
-import { lockCard, lockWall, numberStops } from './locks.mjs?v=2';
-import { extractLessonOutline, renderMarkdown } from './markdown.mjs?v=13';
+import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=17';
+import { courseFront, howItWorks, lessonCard, numberStops } from './course-form.mjs?v=1';
+import { readingMinutes, renderMarkdown } from './markdown.mjs?v=14';
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { mountSandboxes } from './sandboxes.mjs?v=13';
-import { openForVisitors, visit } from './lab-room.mjs?v=2';
+import { mountSandboxes } from './sandboxes.mjs?v=14';
+import { openForVisitors, visit } from './lab-room.mjs?v=3';
 import { isHomeScreenApp, openUpdate, startOfflineCopy } from './offline.mjs?v=1';
-import { createPhoneUi } from './phone.mjs?v=6';
+import { createPhoneUi } from './phone.mjs?v=7';
 import { initThemeControls } from './theme.mjs?v=2';
 import {
   animateCount,
   bindReaderKeys,
   bindTypeScaleControls,
   initTypeScale,
+  mountPartsList,
   mountReader,
   restoreReadingPosition,
   unmountReader,
-} from './reader.mjs?v=8';
-import { mountQuestions } from './quiz.mjs?v=2';
-import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=4';
+} from './reader.mjs?v=9';
+import { partsSidebar } from './parts.mjs?v=1';
+import { mountQuestions } from './quiz.mjs?v=3';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=5';
 import { dayKey, describeDay, firstReview, rateReview, reviewDay } from './review.mjs?v=1';
 
 const TOME_COLORS = [
@@ -571,11 +573,8 @@ function wireCommonStageControls(detail) {
     els.tavernApp?.classList.toggle('is-focus-mode', state.focusMode);
     const expandBtn = document.getElementById('btn-expand-sidebar');
     if (expandBtn) expandBtn.hidden = !state.sidebarCollapsed && !state.focusMode;
-    const focusBtn = document.getElementById('btn-toggle-focus');
-    if (focusBtn) {
-      focusBtn.setAttribute('aria-pressed', String(state.focusMode));
-      focusBtn.textContent = state.focusMode ? 'Show Panels' : 'Focus Mode';
-    }
+    if (expandBtn) expandBtn.querySelector('span').textContent = state.focusMode ? 'Show Panels' : 'Show Chapters Sidebar';
+    document.getElementById('btn-toggle-focus')?.setAttribute('aria-pressed', String(state.focusMode));
   };
 
   document.getElementById('btn-collapse-sidebar')?.addEventListener('click', () => {
@@ -597,20 +596,6 @@ function wireCommonStageControls(detail) {
     if (!state.focusMode) state.sidebarCollapsed = false;
     syncSpreadSidebarUi();
   });
-
-  // The buttons that lead to the quiz, or to the riddle in a scroll without one
-  const jumpToQuestions = () => {
-    playSfx('select');
-    const quiz = document.getElementById('sages-scroll');
-    quiz?.scrollIntoView({ behavior: reducedMotionMedia.matches ? 'auto' : 'smooth', block: 'start' });
-    quiz?.querySelector('h2').focus({ preventScroll: true });
-    const input = document.getElementById('recall-answer-input');
-    if (input) {
-      input.scrollIntoView({ behavior: reducedMotionMedia.matches ? 'auto' : 'smooth', block: 'center' });
-      input.focus();
-    }
-  };
-  for (const button of els.main.querySelectorAll('#btn-jump-riddle, [data-jump-quiz]')) button.addEventListener('click', jumpToQuestions);
 
   // Wire Visual Compare toggles if present in custom markdown
   for (const fig of els.main.querySelectorAll('[data-vtoggle]')) {
@@ -678,7 +663,7 @@ function wireCommonStageControls(detail) {
   }
 }
 
-function renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml = '', subLabel }) {
+function renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml = '', partsHtml = '' }) {
   document.title = `${detail.title} | Alchemist's Codex`;
   const nextUnread = detail.lessons.find((l) => !l.completed) || detail.lessons[0];
 
@@ -769,18 +754,20 @@ function renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml = '', subL
         </details>
       </aside>
 
+      ${partsHtml ? `<div class="grimoire-stage">${partsHtml}` : ''}
       <section class="grimoire-right-page ${hasScroll ? 'has-scroll' : ''}" aria-label="Active grimoire page">
         <div class="stage-restore-bar" id="btn-expand-sidebar-wrap">
           <button type="button" class="btn btn-parchment sidebar-restore-btn" id="btn-expand-sidebar" ${state.sidebarCollapsed || state.focusMode ? '' : 'hidden'}>
-            ${pxIcon('sidebar-show')} Show Chapters Sidebar
+            ${pxIcon('sidebar-show')} <span>${state.focusMode ? 'Show Panels' : 'Show Chapters Sidebar'}</span>
           </button>
         </div>
         ${rightPageHtml}
       </section>
+      ${partsHtml ? '</div>' : ''}
 
       ${
         marginPageHtml
-          ? `<aside class="grimoire-margin-page" aria-label="Active recall and tome notes">${marginPageHtml}</aside>`
+          ? `<aside class="grimoire-margin-page" aria-label="What comes next">${marginPageHtml}</aside>`
           : ''
       }
     </div>
@@ -840,7 +827,7 @@ function renderSyllabusView(detail) {
     return `href="${escapeHtml(addressOf(detail.category, detail.slug, view, target))}"`;
   };
   const rightPageHtml = detail.form
-    ? `<h2 class="page-heading">${escapeHtml(detail.title)}</h2>${lockWall(detail, linkTo)}`
+    ? `<h2 class="page-heading">${escapeHtml(detail.title)}</h2>${courseFront(detail, linkTo)}`
     : detail.lessons.length
     ? `
       <h2 class="page-heading">Living Syllabus</h2>
@@ -886,13 +873,13 @@ function renderSyllabusView(detail) {
       <h3>${detail.form ? 'How it works' : 'Concept Learner Arc'}</h3>
       <p style="margin:0;color:var(--ink-page-secondary);">${
         detail.form
-          ? 'Read a scroll, step through its door, then take the quiz at the end. Stamp the seal and its lock swings open.'
+          ? howItWorks(detail)
           : 'Study one scroll per sitting, inscribe your Active Recall answer, and stamp the wax seal to track your mastery live.'
       }</p>
     </section>
   `;
 
-  renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml, subLabel: 'Syllabus' });
+  renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml });
 
   for (const btn of els.main.querySelectorAll('[data-open-lesson]')) {
     btn.addEventListener('click', () => {
@@ -983,17 +970,6 @@ function wrapInParchmentScroll(innerHtml, badgeHtml = '', startRolled = false) {
   `;
 }
 
-/** How a lesson's quiz stands: not taken yet, or when it comes back. */
-function describeQuiz(lesson) {
-  const { length } = lesson.quiz.questions;
-  const questions = `${length} questions wait at the end of this scroll.`;
-  if (!lesson.review?.ratedOn) return questions;
-  const missed = lesson.review.missed?.length;
-  const score = missed ? `You got ${length - missed} of ${length} right.` : `You got all ${length} right.`;
-  const day = reviewDay(lesson, dayKey());
-  return `${score} ${day <= dayKey() ? 'Due for review today.' : `Next review ${describeDay(day, dayKey())}.`}`;
-}
-
 /** The part of the riddle panel where the learner checks their answer and rates how well they remembered. */
 function renderRecallCheck(lesson) {
   const today = dayKey();
@@ -1046,77 +1022,10 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
   const savedAnswer = detail.notes?.lessons?.[String(lesson.number)]?.answer || '';
   const prevLesson = detail.lessons.find((l) => l.number === lesson.number - 1);
   const nextLesson = detail.lessons.find((l) => l.number === lesson.number + 1);
-  const outline = extractLessonOutline(markdownContent, { excludeActiveRecall: true });
-
-  const tocHtml = outline.sections.length
-    ? `
-      <nav class="scroll-toc-bar" aria-label="Scroll sections">
-        <div class="scroll-toc-links">
-          ${outline.sections
-            .map((s) => `<button type="button" class="scroll-toc-pill" data-jump-sec="${escapeHtml(s.id)}">${escapeHtml(s.label)}</button>`)
-            .join('')}
-          <span class="scroll-read-progress" id="scroll-read-progress" aria-hidden="true"></span>
-        </div>
-        <div class="scroll-toc-meta">
-          <span class="scroll-read-time">~${outline.minutes} min read</span>
-          <button type="button" class="scroll-toc-pill scroll-focus-btn" id="btn-toggle-focus" aria-pressed="${state.focusMode}" title="Toggle distraction-free focus reading">
-            ${state.focusMode ? 'Show Panels' : 'Focus Mode'}
-          </button>
-        </div>
-      </nav>
-    `
-    : '';
-
-  const innerScrollHtml = !lesson.hasContent
-    ? `
-      <article class="prose">
-        <h2 class="page-heading">Scroll ${lesson.number} of ${total}: ${escapeHtml(lesson.title)}</h2>
-        <p>${escapeHtml(lesson.covers || 'This scroll has not been inscribed into the folder yet.')}</p>
-        <div class="riddle-actions" style="justify-content:flex-start;">
-          <button type="button" class="btn btn-crimson" id="btn-gen-this-lesson">Generate Scroll ${lesson.number}</button>
-          <button type="button" class="btn btn-parchment" id="btn-paste-this-lesson">Paste Scroll ${lesson.number}</button>
-        </div>
-      </article>
-    `
-    : `
-      ${tocHtml}
-      ${lesson.quiz ? lockCard(detail, lesson) : ''}
-      <article class="prose">
-        <h2 class="page-heading">Scroll ${lesson.number} of ${total}: ${escapeHtml(lesson.title)}</h2>
-        ${renderMarkdown(markdownContent, {
-          skipFirstHeading: true,
-          stripActiveRecall: true,
-          assetBaseUrl: api.getAssetBaseUrl(detail.category, detail.slug),
-        })}
-      </article>
-
-      <nav class="lesson-nav-footer" aria-label="Scroll pagination">
-        ${prevLesson ? `<button type="button" class="btn btn-parchment" data-nav-lesson="${prevLesson.number}">&larr; Scroll ${prevLesson.number}</button>` : '<span></span>'}
-        ${lesson.quiz ? '' : `<button type="button" class="btn btn-brass" id="btn-jump-riddle">${pxIcon('quill')} Answer Sage's Riddle</button>`}
-        ${nextLesson ? `<button type="button" class="btn btn-crimson" data-nav-lesson="${nextLesson.number}">Scroll ${nextLesson.number} &rarr;</button>` : `<button type="button" class="btn btn-moss" id="btn-go-capstone">${pxIcon('capstone')} Capstone &rarr;</button>`}
-      </nav>
-    `;
-
-  const badgeHtml = `${pxIcon('scroll')} SCROLL ${String(lesson.number).padStart(2, '0')} OF ${String(total).padStart(2, '0')} &middot; ${pxGemForLevel(lesson.level?.key)} ${escapeHtml((lesson.level?.label || 'Foundational').toUpperCase())}`;
-
-  const rightPageHtml = wrapInParchmentScroll(innerScrollHtml, badgeHtml, startRolled);
-
   const sealButton = `
     <button type="button" class="btn ${lesson.completed ? 'btn-moss' : 'btn-brass'}" id="btn-toggle-lesson-done">
       ${pxStatusIcon(lesson.completed)} ${lesson.completed ? 'Seal Stamped' : 'Stamp Seal'}
     </button>`;
-
-  // The quiz is in the scroll itself, so the margin only says how it stands.
-  const quizPanel = () => `
-    <section class="sage-riddle" aria-labelledby="riddle-heading">
-      <h2 id="riddle-heading">${pxIcon('quill')} Sage's Scroll</h2>
-      <p class="quiz-standing" id="quiz-standing">${describeQuiz(lesson)}</p>
-      <div class="riddle-actions">
-        <button type="button" class="btn btn-crimson" data-jump-quiz>${pxIcon('quill')} Take the Quiz</button>
-        ${sealButton}
-      </div>
-    </section>
-    ${savedAnswer.trim() ? `<section class="margin-card"><h3>Your Earlier Answer</h3><p class="earlier-answer">${escapeHtml(savedAnswer)}</p></section>` : ''}`;
 
   const riddlePanel = () => `
     <section class="sage-riddle" aria-labelledby="riddle-heading">
@@ -1128,34 +1037,58 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
       <textarea id="recall-answer-input" rows="6" placeholder="Inscribe your answer onto the parchment...">${escapeHtml(savedAnswer)}</textarea>
       <div class="riddle-actions">
         <button type="button" class="btn btn-crimson" id="btn-save-recall">${pxIcon('quill')} Inscribe Note</button>
-        ${sealButton}
       </div>
       <p class="recall-save-status" id="recall-save-status" aria-live="polite">${savedAnswer ? 'Saved' : 'Unsaved'}</p>
       ${lesson.hasContent ? `<div class="recall-check" id="recall-check">${renderRecallCheck(lesson)}</div>` : ''}
     </section>`;
 
-  const marginPageHtml = `
-    ${lesson.quiz ? quizPanel() : riddlePanel()}
+  const innerScrollHtml = !lesson.hasContent
+    ? `
+      <article class="prose">
+        <h2 class="page-heading">Scroll ${lesson.number} of ${total}: ${escapeHtml(lesson.title)}</h2>
+        <p>${escapeHtml(lesson.covers || 'This scroll has not been inscribed into the folder yet.')}</p>
+        <div class="riddle-actions" style="justify-content:flex-start;">
+          <button type="button" class="btn btn-crimson" id="btn-gen-this-lesson">Generate Scroll ${lesson.number}</button>
+          <button type="button" class="btn btn-parchment" id="btn-paste-this-lesson">Paste Scroll ${lesson.number}</button>
+        </div>
+      </article>
+      ${riddlePanel()}
+    `
+    : `
+      ${lesson.quiz ? lessonCard(detail, lesson) : ''}
+      <article class="prose">
+        <h2 class="page-heading">Scroll ${lesson.number} of ${total}: ${escapeHtml(lesson.title)}</h2>
+        ${renderMarkdown(markdownContent, {
+          skipFirstHeading: true,
+          stripActiveRecall: true,
+          assetBaseUrl: api.getAssetBaseUrl(detail.category, detail.slug),
+        })}
+      </article>
 
-    <section class="margin-card">
-      <h3>Scroll Status</h3>
-      <p style="margin:0;color:var(--ink-page-secondary);">
-        <strong>Scroll ${lesson.number} of ${total}</strong> &middot; ${pxGemForLevel(lesson.level?.key)} ${escapeHtml(lesson.level?.label || 'Foundational')}<br>
-        ${lesson.quiz ? 'Each right answer earns 20 XP. Stamping the seal earns 50.' : 'Notes save as you write. Inscribe still stamps the entry for XP.'}
-      </p>
-    </section>
-  `;
+      ${lesson.quiz ? '' : riddlePanel()}
+      ${lesson.quiz && savedAnswer.trim() ? `<section class="margin-card"><h3>Your Earlier Answer</h3><p class="earlier-answer">${escapeHtml(savedAnswer)}</p></section>` : ''}
 
-  renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml, subLabel: `Scroll ${lesson.number}` });
+      <nav class="lesson-nav-footer" aria-label="Scroll pagination">
+        ${prevLesson ? `<button type="button" class="btn btn-parchment" data-nav-lesson="${prevLesson.number}">&larr; Scroll ${prevLesson.number}</button>` : '<span></span>'}
+        ${sealButton}
+        ${nextLesson ? `<button type="button" class="btn btn-crimson" data-nav-lesson="${nextLesson.number}">Scroll ${nextLesson.number} &rarr;</button>` : `<button type="button" class="btn btn-moss" id="btn-go-capstone">${pxIcon('capstone')} Capstone &rarr;</button>`}
+      </nav>
+    `;
+
+  const badgeHtml = `${pxIcon('scroll')} SCROLL ${String(lesson.number).padStart(2, '0')} OF ${String(total).padStart(2, '0')} &middot; ${pxGemForLevel(lesson.level?.key)} ${escapeHtml((lesson.level?.label || 'Foundational').toUpperCase())}`;
+
+  const rightPageHtml = wrapInParchmentScroll(innerScrollHtml, badgeHtml, startRolled);
+
+  renderGrimoireSpread(detail, {
+    rightPageHtml,
+    partsHtml: lesson.hasContent ? partsSidebar({ minutes: readingMinutes(markdownContent), isFocused: state.focusMode }) : '',
+  });
   bindTypeScaleControls();
 
   const prose = els.main.querySelector('.parchment-scroll .prose');
   if (detail.form) numberStops(prose);
   mountQuestions(prose, () =>
     quizFor(detail, lesson, {
-      onSaved: () => {
-        document.getElementById('quiz-standing').textContent = describeQuiz(lesson);
-      },
       next: lesson.completed ? null : { text: 'Stamp the seal', press: () => setLessonSealed(detail, lesson.number, true) },
     })
   );
@@ -1231,7 +1164,7 @@ function renderCapstoneEmptyView(detail) {
       </div>
     </article>
   `;
-  renderGrimoireSpread(detail, { rightPageHtml, subLabel: 'Capstone' });
+  renderGrimoireSpread(detail, { rightPageHtml });
   document.getElementById('btn-paste-capstone')?.addEventListener('click', () => openIngestForTopic(detail.category, detail.slug));
   document.getElementById('btn-gen-capstone')?.addEventListener('click', async (event) => {
     const btn = event.currentTarget;
@@ -1266,7 +1199,7 @@ function renderReferencesEmptyView(detail) {
       <button type="button" class="btn btn-parchment" id="btn-paste-ref">Paste Reference Note</button>
     </article>
   `;
-  renderGrimoireSpread(detail, { rightPageHtml, subLabel: 'References' });
+  renderGrimoireSpread(detail, { rightPageHtml });
   document.getElementById('btn-paste-ref')?.addEventListener('click', () => openIngestForTopic(detail.category, detail.slug));
 }
 
@@ -1290,10 +1223,8 @@ function renderFileView(detail, filePath, content) {
         assetBaseUrl: api.getAssetBaseUrl(detail.category, detail.slug),
       })}
     </article>
-  `;
-
-  const marginPageHtml =
-    filePath === 'capstone/self-test.md' && !/^```quiz\b/m.test(content)
+    ${
+      filePath === 'capstone/self-test.md' && !/^```quiz\b/m.test(content)
       ? `
       <section class="sage-riddle" aria-labelledby="selftest-heading">
         <h2 id="selftest-heading">${pxIcon('capstone')} Capstone Self-Test</h2>
@@ -1305,17 +1236,13 @@ function renderFileView(detail, filePath, content) {
         <p class="recall-save-status" id="selftest-save-status" aria-live="polite">${detail.notes?.selfTest?.trim() ? 'Saved' : 'Unsaved'}</p>
       </section>
     `
-      : `
-      <section class="margin-card">
-        <h3>${isCapstone ? `${pxIcon('capstone')} Capstone Synthesis` : `${pxIcon('books')} Durable Reference`}</h3>
-        <p style="margin:0;color:var(--ink-page-secondary);">${isCapstone ? 'High-signal 5-minute review artifact distilled from all scrolls in this course.' : 'Permanent architectural reference and decision guide for this topic.'}</p>
-      </section>
-    `;
+      : ''
+    }
+  `;
 
   renderGrimoireSpread(detail, {
     rightPageHtml,
-    marginPageHtml,
-    subLabel: isCapstone ? 'Capstone' : 'References',
+    partsHtml: partsSidebar({ minutes: readingMinutes(content), isFocused: state.focusMode }),
   });
 
   for (const btn of els.main.querySelectorAll('[data-switch-file]')) {
@@ -1525,6 +1452,7 @@ async function selectTopicFile(category, topic, filePath) {
   updateHash();
   renderBookshelf();
   renderFileView(detail, filePath, fileRes.content);
+  mountPartsList();
   scrollToTopOfNewView(isNewView);
 }
 

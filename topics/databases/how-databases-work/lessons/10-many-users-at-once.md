@@ -1,36 +1,26 @@
 # 📍 Lesson 10 of 13 — Many Users at Once
 
-**Recap:** A transaction makes a group of changes all-or-nothing, even in a crash. But so far only one shopper was in the store. Now two of them reach for the last lamp in the same second.
+A database serves many transactions at the same time. As long as they touch different rows, nothing special happens. When two of them want the same row, the result can depend on which one is a millisecond faster. That's a **race condition**.
 
-## Definition & Framing
+A database has two tools against it: **locks**, which make others wait, and **versions**, which let them look at an older state.
 
-A **race condition** is a bug where the result depends on who happens to go first. Each person's steps are correct on their own. The trouble comes from how the steps **overlap**.
+## The lost update
 
-Picture two people sharing a kitchen whiteboard that says "1 egg left". Both read it. Both start cooking a one-egg cake. Both wipe the board and write "0". Nobody did anything silly, and yet one of them has no egg.
-
-**Concurrency control** is the set of tools a database uses to stop this. There are two big ideas: **locks**, which make people wait, and **versions**, which let people keep reading while others write.
-
-## Deep Explanation
-
-### How the last lamp gets sold twice
-
-This is the most common mistake in shop code. The app reads a number, does some thinking, and writes a new number back:
+This is the most common race. A program reads a number, calculates a new one, and writes it back. Two of them do it at the same time, with one lamp in stock:
 
 ```diagram-sequence
-Ana's checkout -> Database: how many lamps are left?
-Database -> Ana's checkout: 1
-Ben's checkout -> Database: how many lamps are left?
-Database -> Ben's checkout: 1
-Ana's checkout -> Database: set stock to 0, save my order
-Ben's checkout -> Database: set stock to 0, save my order
-caption: Two orders and one lamp. Ben acted on a number that was already out of date.
+Ana -> Database: How many are left?
+Database -> Ana: 1
+Ben -> Database: How many are left?
+Database -> Ben: 1
+Ana -> Database: Set stock to 0, save my order
+Ben -> Database: Set stock to 0, save my order
+caption: Two orders for one lamp
 ```
 
-This is called a **lost update**. Notice that a transaction alone doesn't fix it. Each checkout is complete and all-or-nothing, and the result is still wrong.
+Ben decided with a number that was no longer true. This is called a **lost update**. A transaction alone doesn't prevent it: each of the two did everything completely, and the result is still wrong.
 
-### Fix 1: let the database do the arithmetic
-
-Often the best fix is to stop reading first. Put the check and the change in **one statement**:
+## Fix 1: check and change in one statement
 
 ```sql
 UPDATE products
@@ -38,130 +28,125 @@ SET    stock = stock - 1
 WHERE  id = 1 AND stock > 0;
 ```
 
-The database lets only one change at a time touch a row. Ana's update runs first and leaves 0. Ben's update waits a moment, looks at the row again, finds that `stock > 0` is no longer true, and changes **0 rows**. Your code checks that number and tells Ben the lamp is sold out.
+Only one transaction at a time can change a row. The first one makes it 0. The second waits, looks at the row again, finds that `stock > 0` is no longer true, and changes **0 rows**. Your code reads that number and knows that the lamp is sold out.
 
-### Fix 2: lock the row while you think
+This is the best fix whenever the new value can be calculated in SQL.
 
-Sometimes you need to read, decide something in code, and then write. In that case, take a **lock**. A lock is a claim on some data that makes others wait.
+## Fix 2: lock the row while you decide
+
+Sometimes your code has to look at the value first. Then lock the row as you read it:
 
 ```sql
 BEGIN;
-SELECT stock FROM products WHERE id = 1 FOR UPDATE;   -- "this row is mine for now"
--- your code decides what to do
-UPDATE products SET stock = stock - 1 WHERE id = 1;
-COMMIT;                                               -- the lock is released
+SELECT stock FROM products
+WHERE  id = 1 FOR UPDATE;
+-- decide in your code
+UPDATE products SET stock = stock - 1
+WHERE  id = 1;
+COMMIT;  -- the lock is released here
 ```
 
-Ben's `SELECT ... FOR UPDATE` waits until Ana commits, and then he reads the **new** number, 0. A **shared** lock lets several people read at once. An **exclusive** lock, like this one, lets in just one.
+A **lock** is a claim on a row. A second `FOR UPDATE` on the same row waits until the first transaction ends, and then it reads the *new* value.
 
-Assuming there will be a clash and locking first is called **pessimistic**. The alternative is **optimistic**: don't lock, but check at the end that nothing changed. Usually each row has a `version` number, and you write `WHERE id = 1 AND version = 7`. If somebody got there first, zero rows change and you try again. Optimistic suits data that rarely clashes, such as editing a profile. Pessimistic suits data that everyone wants at once.
-
-### Deadlock: when both sides wait forever
-
-Locks bring a new danger. Ana's order has a lamp and a mug. Ben's has a mug and a lamp.
-
-1. Ana locks the **lamp**.
-2. Ben locks the **mug**.
-3. Ana needs the mug, so she waits for Ben.
-4. Ben needs the lamp, so he waits for Ana.
-
-Neither can ever continue. That is a **deadlock**.
-
-![A deadlock: two processes each hold one resource and wait for the other's (Wikimedia Commons, Free Art License)](assets/wikimedia/process-deadlock.svg)
-
-> **How to read this diagram:** P1 and P2 are two transactions, and R1 and R2 are two rows. Follow the arrows and you go around in a circle: each transaction holds one row and wants the one the other is holding. A circle of waiting means nobody can move. Remove any one arrow and the problem is gone.
-
-Databases watch for these circles. When they find one, they cancel one transaction so the other can finish. PostgreSQL reports `ERROR: deadlock detected`. Two habits deal with it:
-
-- **Always lock things in the same order**, such as lowest product ID first. Then a circle can't form.
-- **Be ready to try again.** A cancelled transaction did nothing wrong. Running it again normally works.
-
-### Versions: readers don't have to wait
-
-If every reader had to lock what it reads, one long report could block every checkout. Most modern databases avoid that by keeping **several versions of a row** for a while. The name for this is **multiversion concurrency control**, or MVCC.
-
-When Ana changes the stock from 5 to 4, the database doesn't destroy the 5. It adds a new version that says 4. A report that started earlier keeps seeing 5, and anyone who starts later sees 4. Each one works from a **snapshot**, a consistent picture of the data at one moment.
-
-![Two versions of one row: an earlier reader sees stock 5 while a later reader sees stock 4](assets/row-versions.svg)
-
-> **How to read this diagram:** One product row has two versions, an old one and a new one. The report on the left started before the change, so its snapshot points to the old version. The page on the right started after the change, so it sees the new one. Neither waited for the other.
-
-This gives a very useful rule: **readers don't block writers, and writers don't block readers.** Two *writers* on the same row still have to take turns.
-
-Old versions pile up, so they have to be cleaned away once nobody needs them. In PostgreSQL that job is called **VACUUM**, and it normally runs by itself. This is one reason a transaction left open for hours is harmful: the database has to keep every old version it might still ask for.
-
-### How different databases handle it
-
-| Database | Writers | Readers during a write |
+| | Another shared lock | Another exclusive lock |
 |---|---|---|
-| PostgreSQL | Take turns on each row | See an older version |
-| MySQL (InnoDB) | Take turns on each row | See an older version |
-| SQLite | One writer for the whole database | See an older version in WAL mode |
-| MongoDB | Clashes on a document are detected and tried again | See an older version |
-| Redis | Runs commands one at a time | Wait their very short turn |
+| **Shared lock**, for reading | Allowed | Waits |
+| **Exclusive lock**, for changing | Waits | Waits |
 
-## Interactive Sandbox Lab
+Locking first is called **pessimistic**, because it expects a clash. The **optimistic** way doesn't lock. It gives every row a version number and checks at the end whether it's still the same: `WHERE id = 1 AND version = 7`. If no row was changed, someone else was faster, and you start again. That works well when clashes are rare.
+
+## Deadlocks
+
+Locks bring a new danger. Transaction A locks the lamp and then needs the mug. Transaction B has locked the mug and then needs the lamp. Each waits for the other, and neither can ever go on. That's a **deadlock**.
+
+Databases look for such circles and break them by cancelling one of the two:
+
+```text
+ERROR:  deadlock detected
+```
+
+Two habits deal with it:
+
+- **Lock in the same order everywhere**, for example by ascending ID. Then a circle can't form.
+- **Be ready to repeat a transaction.** The cancelled one did nothing wrong. A second try nearly always works.
+
+In the lab, you decide who takes the next step.
 
 ```sandbox
 type: db-last-item
-title: Live Lab — Two Shoppers, One Lamp
-prompt: You control the timing. Move Ana and Ben forward one step at a time and try to sell the last lamp twice. Then see whether the safer versions can be broken too.
 ```
 
-## Real-World Code Snippet
+## Versions: readers don't have to wait
 
-Here is a safe checkout for a cart with several items, written for PostgreSQL. It applies both habits: a fixed order, and one statement per change.
+If every reader needed a lock, one long report would block every write. Most databases avoid that by keeping several versions of a row. This is **multiversion concurrency control**, or **MVCC**.
 
-```js
-export async function checkout(client, customerId, cart) {
-  // Always the same order, so two carts can never wait for each other in a circle.
-  const items = [...cart].sort((a, b) => a.productId - b.productId);
+You can watch PostgreSQL do it. `ctid` is the row's address from lesson 5, and `xmin` is the number of the transaction that wrote it:
 
-  await client.query('BEGIN');
-  try {
-    const { rows } = await client.query(
-      'INSERT INTO orders (customer_id) VALUES ($1) RETURNING id',
-      [customerId]
-    );
-    for (const { productId, quantity } of items) {
-      // The check and the change happen in one step.
-      const taken = await client.query(
-        `UPDATE products SET stock = stock - $2
-         WHERE id = $1 AND stock >= $2
-         RETURNING price`,
-        [productId, quantity]
-      );
-      if (taken.rowCount === 0) throw new Error(`Product ${productId} is sold out`);
+```text
+SELECT ctid, xmin, stock FROM products
+WHERE id = 1;
 
-      await client.query(
-        `INSERT INTO order_items (order_id, product_id, quantity, price_each)
-         VALUES ($1, $2, $3, $4)`,
-        [rows[0].id, productId, quantity, taken.rows[0].price]
-      );
-    }
-    await client.query('COMMIT');
-    return rows[0].id;
-  } catch (error) {
-    await client.query('ROLLBACK'); // the order and any stock already taken are undone
-    throw error;
-  }
-}
+ ctid  | xmin | stock
+ (0,1) |  789 |     5
+
+UPDATE products SET stock = 4
+WHERE id = 1;
+
+ ctid  | xmin | stock
+ (0,3) |  792 |     4
 ```
 
-If the third item is sold out, the first two go back on the shelf automatically. That is the transaction from Lesson 9 working together with the row locks from this one.
+The `UPDATE` didn't overwrite the row. It wrote a new one at a new address, and the old one is still on the page. A transaction that began earlier keeps seeing 5. One that begins now sees 4. Each has its own **snapshot**, a view of the data at one moment.
 
-## Gotchas / Common Misconceptions
+So **readers don't block writers, and writers don't block readers**. Only two *writers* of the same row have to take turns.
 
-- **"It's in a transaction, so it's safe."** A transaction by itself doesn't stop a lost update at most databases' default settings. The next lesson explains exactly what those settings promise.
-- **"It has never happened to us."** Races depend on timing. They hide during testing and appear on your busiest day, when more people overlap.
-- **Holding a lock while calling another service.** If the card company takes ten seconds to answer, everyone who wants that row waits ten seconds. Do slow work before or after the transaction.
+Old versions have to be removed once nobody can see them anymore. In PostgreSQL that's the job of **`VACUUM`**, which runs by itself. It can't remove a version that some open transaction might still need, and that's why a transaction left open for hours is a problem for everyone.
 
-## Active Recall Check
+## Who does what
 
-1. Two checkouts both read "1 lamp left" and both sell it. Why doesn't wrapping each one in a transaction fix that, and what does?
-2. How does a deadlock happen, and what simple habit prevents it?
+| Database | Two writers | Readers during a write |
+|---|---|---|
+| PostgreSQL, MySQL (InnoDB) | Take turns on each row | See an older version |
+| SQLite | Take turns on the whole database | See an older version in WAL mode |
+| MongoDB | Clash on a document, and one repeats | See an older version |
+| Redis | Commands run one after the other | Wait for a moment |
 
-## Model Answer
+Locks are held until the transaction ends. If yours calls a slow web service in the middle, everyone who wants the same row waits for that service.
 
-1. A transaction makes each checkout **all-or-nothing**, but both still acted on the same old number. The fix is to join the check and the change: use one `UPDATE ... WHERE stock > 0` and look at how many rows changed, or lock the row with `SELECT ... FOR UPDATE` before reading it, so the second shopper waits and sees the new number.
-2. Two transactions each **hold a lock the other needs**, so both wait forever. Taking locks **in the same order every time**, such as lowest product ID first, means a circle can't form. You should also be ready to run a cancelled transaction again.
+```quiz
+title: Two at the same time
+
+# pick
+Two transactions run this at the same moment: read `stock`, subtract 1 in the app, write it back. Both are complete and correct. Stock was 5. What is it now?
+- 3 | It would be if one had waited for the other.
+* 4 | Both read 5 and both wrote 4. One of the updates is lost.
+- 5 | At least one of them was saved.
+
+# line
+This is meant to be safe for the last item. Which line lets it go wrong?
+| BEGIN;
+> SELECT stock FROM products WHERE id = 1;
+| -- the app checks that stock > 0
+| UPDATE products SET stock = stock - 1 WHERE id = 1;
+| COMMIT;
+= Without `FOR UPDATE`, another transaction can read the same number before this one writes.
+
+# pick
+One part of an app locks the account first and then the order. Another part locks the order first and then the account. What will happen sooner or later?
+* A deadlock | Each holds what the other needs. If both used the same order, it couldn't happen.
+- A lost update | Both take locks, so neither works with an old value.
+- Nothing, because the locks are on different tables | The circle is formed by who waits for whom, whatever the tables are.
+
+# pick
+A report runs for ten minutes and reads every product. Can someone change a price in the meantime?
+- No, the rows are locked until the report ends | Plain reads don't lock rows in a database with MVCC.
+- Yes, and the report sees the new price from then on | One statement sees a single snapshot, from start to end.
+* Yes, and the report still sees the old price | The change creates a new version, and the report's snapshot shows the old one.
+
+# pick
+back: 9
+A transaction is waiting for a lock. When will it get it?
+- As soon as the other one has finished its `UPDATE` | The lock stays, because that change could still be rolled back.
+* When the other one commits or rolls back | Only then is it certain which value counts.
+- After a fixed time of one second | You can set a limit, but by default it waits as long as it takes.
+```

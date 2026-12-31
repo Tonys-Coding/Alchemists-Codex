@@ -1,89 +1,54 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  BPlusTree,
-  CheckoutMachine,
-  GROWTH_ROUNDS,
-  LEVELS,
-  LsmStore,
-  PageCache,
-  RACE_STEPS,
-  ReplicaPair,
-  StoreRace,
-  buildQuery,
-  createDesign,
-  familyWork,
-  indexCost,
-  planQuery,
-  playIsolation,
-  runAccident,
-  scanCost,
-  splitOrders,
+  BPlusTree, COLUMNS, COPIES, CUSTOMERS, CheckoutMachine, FACTS, LEVELS, LsmStore, PAGES, PageCache, RACE_STEPS, SCAN_COST, SHARDS, StoreRace, TABLE, TOMBSTONE,
+  alwaysMeets, indexCost, leaveCall, meetsNewest, pagesFor, pagesTouched, placeOf, planQuery, readTwice, runQuery, splitOrders, valuesFor, writeQuery,
 } from '../public/js/database-engine.mjs';
 
-test('lesson 1: every accident hurts the file and none of them hurts the database', () => {
-  for (const accident of ['race', 'crash', 'bad']) {
-    assert.equal(runAccident('file', accident).ok, false, accident);
-    const { ok, orders } = runAccident('database', accident);
-    assert.equal(ok, true, accident);
-    assert.deepEqual(orders.slice(0, 2).map((o) => o.id), [1001, 1002]);
-  }
-  assert.ok(!runAccident('file', 'race').orders.some((o) => o.id === 1003), 'Ana’s order is overwritten');
-  assert.equal(runAccident('file', 'crash').orders, null, 'half a file cannot be read');
+test('lesson 3: every column has one home, and the lesson’s four tables are all used', () => {
+  assert.deepEqual([...new Set(Object.values(FACTS).map((fact) => fact.home))].sort(), ['customers', 'order_items', 'orders', 'products']);
+  assert.equal(FACTS.paid.home, 'order_items', 'the price paid stays with the order');
+  assert.equal(FACTS.price.home, 'products');
 });
 
-test('lesson 2: every family gives the same answer, and only the work differs', () => {
-  const families = ['relational', 'key-value', 'document', 'wide-column', 'graph'];
-  const expected = {
-    page: '1 × Lamp, 2 × Mug, total $64',
-    history: '1003, 1001',
-    totals: 'Lamp 2, Mug 5, Desk 1',
-    similar: 'Desk',
-  };
-  for (const [question, answer] of Object.entries(expected)) {
-    for (const family of families) assert.equal(familyWork(family, question).answer, answer, `${family}/${question}`);
-  }
-  assert.equal(familyWork('document', 'page').count, 1);
-  assert.equal(familyWork('key-value', 'history').who, 'Your code');
-  assert.deepEqual(families.filter((f) => familyWork(f, 'similar').fit === 'good'), ['graph']);
+test('lesson 4: the query gives the totals the lesson shows, and is written the way it runs', () => {
+  const all = { left: true, where: true, group: true, sort: true };
+  assert.deepEqual(runQuery(all).map(({ name, orders, total }) => [name, orders, total]), [['Ana', 2, 76], ['Dev', 1, 40], ['Chloe', 0, 0]]);
+  assert.ok(!runQuery().some((row) => row.name === 'Chloe'), 'a plain join drops customers without orders');
+  assert.equal(runQuery().length, 5);
+  assert.equal(runQuery({ left: true }).length, 6);
+  // No pair of customer and order is lost or counted twice by grouping.
+  assert.deepEqual(runQuery({ group: true }).flatMap((row) => row.from).sort(), runQuery().flatMap((row) => row.from).sort());
+  const sql = writeQuery(all).join('\n');
+  assert.ok(['SELECT', 'LEFT JOIN', 'WHERE', 'GROUP BY', 'ORDER BY'].every((word, i, words) => !i || sql.indexOf(word) > sql.indexOf(words[i - 1])));
+  assert.doesNotMatch(writeQuery().join('\n'), /LEFT|WHERE|GROUP|ORDER BY/);
+  assert.equal(CUSTOMERS.length, 4);
 });
 
-test('lesson 3: the big table contradicts itself and forgets Ben, separate tables do neither', () => {
-  const flat = createDesign('flat');
-  const separate = createDesign('separate');
-  for (const design of [flat, separate]) {
-    design.changeEmail();
-    design.cancelBensOrder();
+test('lesson 5: each layout is good at one of the two questions', () => {
+  const count = (layout, question) => pagesFor(layout, question).length;
+  assert.deepEqual([count('rows', 'one'), count('rows', 'all'), count('columns', 'one'), count('columns', 'all')], [1, PAGES, COLUMNS.length, 2]);
+  for (const layout of ['rows', 'columns']) {
+    const places = Array.from({ length: 16 }, (_, row) => COLUMNS.map((_c, column) => placeOf(layout, row, column))).flat();
+    assert.equal(new Set(places.map(({ page, slot }) => `${page}/${slot}`)).size, 64, 'no two values share a place');
+    assert.ok(places.every(({ page }) => page < PAGES));
   }
-  assert.equal(flat.emailsOf('Ana').length, 2);
-  assert.equal(flat.emailsOf('Ben').length, 0);
-  assert.equal(flat.addChloe(), false);
-  assert.equal(separate.emailsOf('Ana').length, 1);
-  assert.equal(separate.emailsOf('Ben').length, 1);
-  assert.equal(separate.addChloe(), true);
+  assert.equal(valuesFor('one').length, COLUMNS.length);
 });
 
-test('lesson 4: the query builder gives the totals the lesson shows', () => {
-  const { rows } = buildQuery({ join: 'left', lisbon: true, group: true, sort: true });
-  assert.deepEqual(rows, [
-    { name: 'Ana', orders: 2, total: 76 },
-    { name: 'Dev', orders: 1, total: 40 },
-    { name: 'Chloe', orders: 0, total: 0 },
+test('lesson 5: a cache keeps what was used last, and a scan bigger than it pushes its own pages out', () => {
+  const cache = new PageCache(2);
+  assert.deepEqual([1, 2, 1, 3, 2].map((page) => cache.fetch(page)), [
+    { isHit: false, dropped: null }, { isHit: false, dropped: null }, { isHit: true, dropped: null }, { isHit: false, dropped: 2 }, { isHit: false, dropped: 1 },
   ]);
-  assert.ok(!buildQuery({ join: 'inner' }).rows.some((r) => r.name === 'Chloe'));
-  assert.equal(buildQuery({ join: 'inner' }).rows.length, 5);
-});
-
-test('lesson 5: a warm cache avoids the disk, and each layout wins at something', () => {
-  const cache = new PageCache(8);
-  assert.equal(cache.run('row', 'one').reads, 1);
-  assert.equal(cache.run('row', 'one').reads, 0);
-  assert.equal(new PageCache(8).run('row', 'average').reads, 48);
-  assert.equal(new PageCache(8).run('column', 'average').reads, 6);
-  assert.equal(new PageCache(8).run('column', 'one').reads, 8);
-  const small = new PageCache(8);
-  small.run('row', 'average');
-  assert.equal(small.run('row', 'average').reads, 48, 'a scan bigger than the cache pushes its own pages out');
+  const missesOnSecondRun = (size) => {
+    const pages = new PageCache(size);
+    const run = () => pagesFor('rows', 'all').filter((page) => !pages.fetch(page).isHit).length;
+    run();
+    return run();
+  };
+  assert.equal(missesOnSecondRun(PAGES - 1), PAGES);
+  assert.equal(missesOnSecondRun(PAGES), 0);
 });
 
 test('lesson 6: the tree stays sorted, balanced, and complete while it grows', () => {
@@ -106,41 +71,42 @@ test('lesson 6: the tree stays sorted, balanced, and complete while it grows', (
     assert.equal(path.length, levels.length);
   }
   assert.equal(tree.find(998).found, false);
-  const from = sorted[100];
-  assert.deepEqual(tree.range(from, 40).keys, sorted.slice(100, 140));
+  assert.deepEqual(tree.range(sorted[100], 40).keys, sorted.slice(100, 140));
 });
 
 test('lesson 7: the newest entry wins, deletes hide old values, and merging keeps the answers', () => {
   const store = new LsmStore(3);
   store.set(1001, 'packed');
   store.set(1002, 'packed');
-  assert.equal(store.set(1003, 'packed'), true, 'the third entry flushes');
+  assert.equal(store.set(1003, 'packed'), true, 'the third entry fills the memtable');
   store.set(1001, 'shipped');
   store.delete(1002);
   store.set(1004, 'packed');
   assert.deepEqual(store.get(1003).checked, ['Memtable', 'File 2', 'File 1']);
   assert.equal(store.get(1001).value, 'shipped');
   assert.equal(store.get(1002).deleted, true);
+  assert.ok(store.files[0].entries.some(([key, value]) => key === 1002 && value === TOMBSTONE), 'deleting writes something');
   assert.deepEqual(store.compact(), { before: 6, after: 3 });
   assert.equal(store.get(1001).value, 'shipped');
   assert.equal(store.get(1003).checked.length, 2);
   assert.equal(store.get(1002).found, false);
 });
 
-test('lesson 8: the planner matches the real PostgreSQL numbers and can be misled', () => {
-  assert.equal(scanCost(1_000_000), 20_834);
-  const plan = (actualPct, statsPct = actualPct) => planQuery({ rows: 1_000_000, actualPct, statsPct, hasIndex: true });
-  assert.equal(plan(0.1).useIndex, true, 'refunded orders');
-  assert.equal(plan(99.9).useIndex, false, 'shipped orders');
-  assert.equal(plan(0.0024).useIndex, true, 'one customer');
-  assert.ok(indexCost(1_000_000, 24) < 120);
-  const stale = plan(30, 0.01);
-  assert.equal(stale.rightChoice, false);
-  assert.ok(stale.realCost > stale.bestCost);
-  assert.equal(plan(30).rightChoice, true);
+test('lesson 8: the planner matches the numbers measured on a real PostgreSQL, and can be misled', () => {
+  assert.equal(SCAN_COST, 20_834);
+  const share = (percent) => (TABLE.rows * percent) / 100;
+  assert.ok(Math.abs(indexCost(21) - 85.69) < 10, 'one customer');
+  assert.ok(Math.abs(pagesTouched(share(0.5)) - 3800) < 100, 'half a percent of the rows is on nearly half of the pages');
+  assert.equal(planQuery({ actual: share(3) }).usesIndex, true);
+  assert.equal(planQuery({ actual: share(60) }).usesIndex, false);
+  // Where the two costs meet, somewhere past half of the table.
+  const meets = Array.from({ length: 100 }, (_, i) => i + 1).find((percent) => !planQuery({ actual: share(percent) }).usesIndex);
+  assert.ok(meets > 45 && meets < 60, `${meets}%`);
+  for (let percent = 1; percent <= 100; percent += 1) assert.ok(planQuery({ actual: share(percent) }).isBest, 'with good statistics it is always right');
+  assert.equal(planQuery({ actual: share(85), expected: share(0.1) }).isBest, false);
 });
 
-test('lesson 9: with the log on, a crash at any moment leaves a store that makes sense', () => {
+test('lesson 9: with the log, a crash at any moment leaves all of a change or none of it', () => {
   for (let steps = 1; steps <= 5; steps += 1) {
     const machine = new CheckoutMachine({ log: true });
     for (let i = 0; i < steps; i += 1) machine.step();
@@ -153,7 +119,7 @@ test('lesson 9: with the log on, a crash at any moment leaves a store that makes
   }
 });
 
-test('lesson 9: with the log off, a crash after "confirmed" breaks the store', () => {
+test('lesson 9: without the log, a crash can leave half of a change, or lose one that was confirmed', () => {
   const crashAfter = (steps) => {
     const machine = new CheckoutMachine({ log: false });
     for (let i = 0; i < steps; i += 1) machine.step();
@@ -164,8 +130,8 @@ test('lesson 9: with the log off, a crash after "confirmed" breaks the store', (
   assert.equal(crashAfter(4).makesSense, false);
 });
 
-/** Every possible way to interleave two shoppers. */
-function allOrders(strategy) {
+/** Every possible way in which two shoppers can take turns. */
+function allRaces(strategy) {
   const results = [];
   const play = (moves) => {
     const race = new StoreRace(strategy);
@@ -173,9 +139,8 @@ function allOrders(strategy) {
     if (race.finished) return results.push(race);
     assert.ok(moves.length < 20, `${strategy} never finishes`);
     for (const who of ['ana', 'ben']) {
-      const { state } = race.shoppers[who];
       // Asking a waiting shopper to move again changes nothing, so skip those branches.
-      if (state === 'ready') play([...moves, who]);
+      if (race.shoppers[who].state === 'ready') play([...moves, who]);
     }
   };
   play([]);
@@ -183,64 +148,58 @@ function allOrders(strategy) {
 }
 
 test('lesson 10: only "read, then write" can sell the last lamp twice, whatever the timing', () => {
-  assert.ok(allOrders('read-write').some((race) => race.oversold));
-  assert.ok(allOrders('read-write').some((race) => !race.oversold), 'it hides when nobody overlaps');
+  assert.ok(allRaces('read-write').some((race) => race.oversold));
+  assert.ok(allRaces('read-write').some((race) => !race.oversold), 'it hides when nobody overlaps');
   for (const strategy of ['lock', 'atomic']) {
-    for (const race of allOrders(strategy)) {
+    for (const race of allRaces(strategy)) {
       assert.equal(race.orders.length, 1, strategy);
       assert.equal(race.stock, 0, strategy);
     }
   }
 });
 
-test('lesson 10: opposite lock orders can deadlock, and one side always gets through', () => {
-  const races = allOrders('deadlock');
+test('lesson 10: opposite lock orders can deadlock, one side always gets through, and one order for both never does', () => {
+  const races = allRaces('deadlock');
   assert.ok(races.some((race) => race.deadlocked));
   assert.ok(races.some((race) => !race.deadlocked));
   for (const race of races) {
-    const states = Object.values(race.shoppers).map((s) => s.state);
+    const states = Object.values(race.shoppers).map((shopper) => shopper.state);
     assert.ok(states.includes('done'));
     assert.equal(states.includes('cancelled'), race.deadlocked);
     assert.deepEqual(race.locks, {});
   }
-  assert.ok(Object.values(RACE_STEPS).every((s) => s.ana.length === s.ben.length));
+  assert.ok(allRaces('ordered').every((race) => !race.deadlocked));
+  assert.ok(Object.values(RACE_STEPS).every((steps) => steps.ana.length === steps.ben.length));
 });
 
-test('lesson 11: the levels behave like the real PostgreSQL server used for the lesson', () => {
-  const problems = (situation) => LEVELS.map((level) => playIsolation(situation, level).problem);
-  assert.deepEqual(problems('twice'), [true, false, false]);
-  assert.deepEqual(problems('lost'), [true, false, false]);
-  assert.deepEqual(problems('skew'), [true, true, false]);
+test('lesson 11: the levels behave like the real PostgreSQL used for the lesson', () => {
+  const [committed, repeatable, serializable] = LEVELS;
+  const prices = (level, commitAt) => readTwice(level, commitAt).map((read) => read.price);
+  assert.deepEqual(prices(committed, 50), [40, 45], 'a non-repeatable read');
+  for (const level of [repeatable, serializable]) assert.deepEqual(prices(level, 50), [40, 40]);
+  for (const level of LEVELS) {
+    assert.deepEqual(prices(level, 10), [45, 45], 'before both reads');
+    assert.deepEqual(prices(level, 90), [40, 40], 'after both reads');
+  }
+  assert.deepEqual(LEVELS.map((level) => leaveCall(level, 10).onCall), [0, 0, 1], 'write skew');
+  for (const level of LEVELS) {
+    for (const later of [-40, 40]) assert.deepEqual([leaveCall(level, later).overlaps, leaveCall(level, later).onCall], [false, 1]);
+  }
 });
 
-test('lesson 12: a follower can be behind, and a cut network forces a choice', () => {
-  const pair = new ReplicaPair();
-  assert.equal(pair.readFollower('refuse').stale, false);
-  assert.equal(pair.place(), 1006);
-  assert.equal(pair.readFollower('refuse').stale, true);
-  pair.connected = false;
-  assert.equal(pair.catchUp(), null);
-  assert.equal(pair.readFollower('refuse').refused, true);
-  assert.equal(pair.readFollower('answer').stale, true);
-  pair.connected = true;
-  assert.deepEqual(pair.catchUp(), [1006]);
-  assert.equal(pair.lag, 0);
+test('lesson 12: a read is sure to meet the newest value exactly when the numbers overlap', () => {
+  const groups = (size) => Array.from({ length: 2 ** COPIES }, (_, bits) => Array.from({ length: COPIES }, (_x, i) => i).filter((i) => bits & (1 << i))).filter((group) => group.length === size);
+  for (let written = 1; written <= COPIES; written += 1) {
+    for (let asked = 1; asked <= COPIES; asked += 1) {
+      const isSure = groups(written).every((w) => groups(asked).every((r) => meetsNewest(w, r)));
+      assert.equal(alwaysMeets(written, asked), isSure, `W ${written}, R ${asked}`);
+    }
+  }
 });
 
-test('lesson 12: only a hash of the customer is both even and kept together', () => {
-  const good = ['date', 'country', 'order', 'customer'].filter((key) => {
-    const { even, historyShards } = splitOrders(key);
-    return even && historyShards === 1;
-  });
+test('lesson 12: only the customer spreads the work and keeps each customer’s orders together', () => {
+  const good = ['date', 'country', 'order', 'customer'].filter((key) => splitOrders(key).isEven && splitOrders(key).historyShards === 1);
   assert.deepEqual(good, ['customer']);
   assert.equal(splitOrders('date').busiestPct, 100);
-});
-
-test('lesson 13: every round has one best answer and explains the others', () => {
-  assert.equal(GROWTH_ROUNDS.length, 6);
-  for (const { title, options } of GROWTH_ROUNDS) {
-    assert.equal(options.length, 4, title);
-    assert.equal(options.filter((o) => o.best).length, 1, title);
-    assert.ok(options.every((o) => o.reply.length > 40), title);
-  }
+  assert.equal(splitOrders('order').historyShards, SHARDS);
 });
