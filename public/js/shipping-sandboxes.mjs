@@ -2,9 +2,9 @@
  * Lab screens for the "Shipping Code Safely" course.
  * The simulations live in shipping-engine.mjs. This file only draws them.
  */
-import { escapeHtml } from './ai-sandboxes.mjs?v=10';
+import { escapeHtml } from './lab-log.mjs?v=1';
 import { pxIcon } from './pixel-icons.mjs';
-import { button, buttons, choice, count, panel, plural, startLab, stepList, table, toggle } from './lab-kit.mjs?v=2';
+import { button, buttons, choice, count, panel, plural, startLab, stepList, table, toggle } from './lab-kit.mjs?v=3';
 import {
   AI_ROUNDS,
   BROKEN_VERSIONS,

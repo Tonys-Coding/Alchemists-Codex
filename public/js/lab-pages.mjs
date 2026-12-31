@@ -1,7 +1,7 @@
 /** Databases, lesson 5: load pages from disk, in two layouts, and see what a cache is worth. */
 import { COLUMNS, PAGE_ROWS, PageCache, PAGES, pagesFor, placeOf, valuesFor } from './database-engine.mjs?v=2';
-import { showIf, sprite } from './lab-pieces.mjs?v=1';
-import { backRoom, group, label, makeStage, onTap, pause, set, shape } from './lab-scene.mjs?v=1';
+import { showIf, sprite } from './lab-pieces.mjs?v=2';
+import { backRoom, group, label, makeStage, onTap, pause, set, shape } from './lab-scene.mjs?v=2';
 
 const pageAt = (page) => [48 + (page % 4) * 88, 172 + Math.floor(page / 4) * 102];
 const slotAt = (slot) => [27 + slot * 43.7, 64];

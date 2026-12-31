@@ -49,7 +49,7 @@ function visitor(page) {
     },
     slide: async (value) => {
       await page.evaluate((next) => {
-        const input = document.querySelector('dialog.room[open] .room-slide');
+        const input = [...document.querySelectorAll('dialog.room[open] .room-slide')].find((slide) => slide.getClientRects().length);
         input.value = next;
         input.dispatchEvent(new Event('input', { bubbles: true }));
       }, value);

@@ -1,7 +1,7 @@
 /** Databases, lesson 10: decide who goes next, and find out what locks prevent and what they cause. */
 import { StoreRace } from './database-engine.mjs?v=2';
-import { redraw, thread } from './lab-pieces.mjs?v=1';
-import { backRoom, group, label, makeStage, onTap, shape } from './lab-scene.mjs?v=1';
+import { redraw, thread } from './lab-pieces.mjs?v=2';
+import { backRoom, group, label, makeStage, onTap, shape } from './lab-scene.mjs?v=2';
 
 const SIDES = { ana: { x: 88, name: 'Ana' }, ben: { x: 272, name: 'Ben' } };
 const STEPS = {

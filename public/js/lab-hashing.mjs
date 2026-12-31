@@ -1,6 +1,6 @@
 /** Encryption, lesson 5: attack a table of password hashes, protect it, and then protect a message with HMAC. */
 import { crackSeconds, describeTime, loginSeconds } from './cipher-core.mjs?v=2';
-import { asSlider, backRoom, fromText, glide, group, label, makeStage, onDrag, pause, randomBytes, set, sha256, shape, toHex, waxStamp } from './lab-scene.mjs?v=1';
+import { asSlider, backRoom, fromText, glide, group, label, makeStage, onDrag, pause, randomBytes, set, sha256, shape, toHex, waxStamp } from './lab-scene.mjs?v=2';
 
 const USERS = [
   ['ada', 'dragon'],

@@ -54,7 +54,6 @@ Phones, and windows up to 768 pixels wide, get their own screens: four tabs (**T
 - `public/js/phone.mjs` runs the screens. `phone-screens.mjs` and `phone-lesson.mjs` draw them, `phone-lab.mjs` wraps the labs, and `public/styles/phone.css` styles all of it.
 - Progress, notes, reviews, quizzes, and the labs themselves are the same code and the same saved data as on desktop.
 - Dialogs are shared too. `data-phone-text` and `data-phone-placeholder` in `index.html` hold their plainer phone wording.
-- A lab without a list of goals gets one in `phone-lab-goals.mjs`. `tests/phone.test.mjs` checks that every one of those goals can be reached.
 
 ## Offline Access (Published Site)
 
@@ -99,7 +98,7 @@ topics/
 
 ## A Form for Every Course
 
-No two courses should feel alike, and no two lessons in a row should be built the same way. A course can have a form of its own, in `form` in its `meta.json`, but it always keeps its plain name, such as Encryption or Modern AI, and so do its pages, such as Cheat Sheet, Self-Test, and Final Challenge. In Encryption, the course page is a wall of locks, one for each lesson, and finishing a lesson opens its lock (`public/js/locks.mjs`). In How Databases Work, it's a filing cabinet, and finishing a lesson opens its drawer (`public/js/cabinet.mjs`). `course-form.mjs` picks the right one.
+No two courses should feel alike, and no two lessons in a row should be built the same way. A course can have a form of its own, in `form` in its `meta.json`, but it always keeps its plain name, such as Encryption or Modern AI, and so do its pages, such as Cheat Sheet, Self-Test, and Final Challenge. In Encryption, the course page is a wall of locks, one for each lesson, and finishing a lesson opens its lock (`public/js/locks.mjs`). In How Databases Work, it's a filing cabinet, and finishing a lesson opens its drawer (`public/js/cabinet.mjs`). In Modern AI, it's a clockwork, and finishing a lesson sets its wheel in motion (`public/js/clockwork.mjs`). `course-form.mjs` picks the right one.
 
 The form is for the look, never for the text. Lessons explain their subject directly: what it is, how it works, its terms, how it compares, how it looks in code, and what goes wrong. They aren't wrapped in a story, a case, or the history of the field.
 
@@ -110,6 +109,8 @@ Lessons are written with a few set pieces, each a fenced block:
 | `quiz` | Sage's Scroll: 3 to 5 questions that end the lesson. The format is described at the top of `public/js/quiz-text.mjs`. |
 | `bet` | A quick check: one question in the middle of the text, answered on the spot. |
 | `timeline` | Moments in order, one per line: `when \| title \| text`. |
+| `diagram-flow` | Steps with arrows: `one -> two -> three`. They wrap on a wide screen and stand below each other on a phone. |
+| `diagram-sequence` | Who tells whom what, one message per line: `App -> Model: a question`. |
 
 `tests/scrolls.test.mjs` holds courses with a form to the rules: whole quizzes, a reason for every wrong answer, right answers that aren't given away by their length, no heading used twice, and no two neighbors with the same outline.
 
@@ -128,7 +129,7 @@ prompt: Encrypt a real payload with WebCrypto AES-256-GCM, then flip 1 ciphertex
 A scroll has a lab when working with something by hand explains it better than text. The written courses have:
 
 - **Encryption (11 labs):** each in a room of its own, `crypto-three-pillars` through `crypto-envelope-kms`, plus `crypto-ten-thieves`, the ten attacks of the Final Challenge. See [Labs With a Room](#labs-with-a-room).
-- **Modern AI (15 labs):** small teaching models, in `public/js/ai-sandboxes.mjs`.
+- **Modern AI (13 labs):** each in a room of its own, `ai-next-token` through `ai-routing` in twelve of the lessons, plus `ai-feature-pipeline`, the Final Challenge. Lessons 5, 9, and 15 have none. The models and simulations are in `public/js/ai-engine.mjs`, with no page code, and `tests/ai-engine.test.mjs` checks the numbers in the lessons against them. `public/js/ai-numbers.mjs` holds what was worked out in advance: a small trained network, and how close words and sentences are to each other.
 - **How Databases Work (11 labs):** each in a room of its own, `db-normalize` through `db-replicas-shards` in lessons 3 to 12, plus `db-whole-picture`, the Final Challenge. Lessons 1, 2, and 13 have none. The simulations are in `public/js/database-engine.mjs`, with no page code, so the tests can check each one against what its lesson teaches.
 - **Shipping Code Safely (12 labs):** `ship-bug-path` through `ship-safety-net`, split the same way: `public/js/shipping-engine.mjs` and `public/js/shipping-sandboxes.mjs`.
 

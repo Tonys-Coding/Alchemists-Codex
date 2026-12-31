@@ -1,6 +1,6 @@
 /** Encryption, lesson 8: send the TLS 1.3 messages in order, then leave parts out and see which attack gets through. */
 import { judgeHandshake } from './cipher-core.mjs?v=2';
-import { asButton, backRoom, between, fromText, glide, group, hoodedFigure, keyShape, label, makeStage, onDrag, onTap, pause, randomBytes, set, shape, shuffled, toHex, waxStamp } from './lab-scene.mjs?v=1';
+import { asButton, backRoom, between, fromText, glide, group, hoodedFigure, keyShape, label, makeStage, onDrag, onTap, pause, randomBytes, set, shape, shuffled, toHex, waxStamp } from './lab-scene.mjs?v=2';
 
 const SECRET = 'password=kettle-7';
 const SLOTS = [80, 180, 280];

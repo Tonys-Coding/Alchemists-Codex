@@ -1,90 +1,142 @@
 # 📍 Lesson 3 of 15 — Inside the Transformer
 
-## Definition & Framing
+Nearly every modern language model is a **transformer**. It's a kind of neural network with one idea at its center: every word can look at the words before it and take in what it needs from them.
 
-A **transformer** is the neural-network design behind modern language models. Its central trick is **attention**: when the model is working on one token, it can look back at other tokens in the context and decide which ones matter for the next prediction.
+It needs to, because a word by itself says little. In `Ana fed the cat because it`, the word *it* stands for the cat. You know that from the other words. **Attention** is the part of a transformer that finds this out.
 
-Older sequence models read text mostly in order, passing a running summary from left to right. A transformer can relate distant tokens in one layer, which is why a pronoun near the end of a sentence can depend on a noun near the beginning.
+## Every token starts as a list of numbers
 
-You do not need the matrix algebra to use AI features. You do need the picture: tokens become vectors, attention mixes information across the context, and stacked layers repeat that mixing until the model can score the next token.
+First, each token is replaced by its **embedding**, a list of numbers that was learned in training. In real models the list has hundreds or thousands of numbers. Here we'll use two, so that you can draw them as an arrow.
 
-## Deep Explanation
+An embedding doesn't know where in the text its token stands. *Dog bites man* and *man bites dog* would look the same to the model. So the **position** is worked into the numbers as well.
 
-### From token IDs to vectors
+## Three roles for every word
 
-A token ID is just an integer. The model looks that integer up in an **embedding table** and gets a vector: a list of numbers that places the token in a learned space. Similar uses of a word tend to land in similar regions after training. Lesson 6 reuses this idea for search.
+From its numbers, each word gets three new lists, made with three sets of learned weights:
 
-Position matters too. `dog bites man` and `man bites dog` contain the same tokens. The model adds **position information** so the same token in slot 2 is not treated as identical to that token in slot 7.
+| List | What it says | For *it* and *cat* |
+|---|---|---|
+| **Query** | What I'm looking for | *it*: "a thing that was mentioned" |
+| **Key** | What I can be found by | *cat*: "I'm a thing" |
+| **Value** | What I pass on | *cat*: "furry, an animal, was fed" |
 
-### Attention, in plain language
+The words in quotation marks are only for us. In the model, all three are just numbers.
 
-For each token, attention builds three roles:
+## From query to mix
 
-- a **query**: what this token is looking for
-- a **key**: what this token offers as a match
-- a **value**: the information this token will contribute if selected
+One word looks back in three steps:
 
-The query is compared with every key in the allowed context. High matches get more weight. The token’s new representation is a weighted mix of the values. In a decoder-only chat model, a token may attend to itself and earlier tokens, not to future tokens that have not been generated yet.
+1. **Score.** Multiply its query with the key of every word, number by number, and add up. The more the two arrows point the same way, the higher the score. The result is divided by the square root of the list's length, so that long lists don't lead to huge scores.
+2. **Share.** Turn the scores into shares that add up to 1. The function for this is called **softmax**. It favors high scores strongly.
+3. **Mix.** Take that share of each word's value, and add them all up.
 
-![Scaled multi-head attention: several attention heads run in parallel, then their results are concatenated (Wikimedia Commons)](assets/wikimedia/multihead-attention.png)
+With the query (2, 0), which points to the right, *it* gets this:
 
-> **How to read this diagram:** The bottom boxes are the incoming vectors. They are projected into queries, keys, and values. Several **heads** run the same attention calculation in parallel, each free to focus on a different relationship. Their outputs are concatenated and mixed by one more linear layer. “Multi-head” means several relationship-finders, not several separate chatbots.
+| Word | Key | Score | Share |
+|---|---|---|---|
+| Ana | (0.35, 1.25) | 0.49 | 15% |
+| fed | (−1.25, 0.35) | −1.77 | 2% |
+| the | (−0.45, −1.15) | −0.64 | 5% |
+| cat | (1.3, 0.1) | 1.84 | 59% |
+| because | (0.5, −1.1) | 0.71 | 19% |
 
-### Why many layers
+*It* now takes most of its meaning from *cat*. Make the query longer, (4, 0.3), and *cat* gets 85%. The direction decides who is chosen, and the length decides how clearly.
 
-One attention layer can connect tokens. Stacking layers lets the model build richer patterns: first local phrases, then sentence structure, then longer dependencies across the prompt. Between attention blocks, each token also passes through a small feed-forward network that transforms that token’s own vector.
-
-![The original transformer encoder-decoder architecture, with attention, feed-forward layers, and output probabilities (Wikimedia Commons)](assets/wikimedia/transformer-architecture.png)
-
-> **How to read this diagram:** The left stack is the **encoder**, which reads the input. The right stack is the **decoder**, which writes the output and also attends to the encoder. Many chat models today use a decoder-only stack, but they keep the same attention and feed-forward ideas. The top of the diagram turns the final vector into output probabilities. That is the next-token score from Lesson 1.
-
-```diagram-sequence
-Token -> Embedding + position: becomes a vector
-Token -> Attention: mixes in other tokens that match its query
-Token -> Feed-forward layer: rewrites its own vector
-Stack -> Next-token scores: repeat across many layers
-caption: A transformer layer relates tokens, then rewrites each token. Many layers make the next-token scores usable.
-```
-
-### What this explains in products
-
-- A long prompt can change the answer because later tokens attend back to earlier instructions.
-- A detail buried in the middle can be missed if the model’s attention does not use it strongly. Putting the key constraint near the instruction often helps.
-- The model is not “reading a database row.” It is mixing vectors inside the context window from Lesson 2.
-
-## Interactive Sandbox Lab
-
-```sandbox
-type: ai-attention
-title: Live Lab — Toy Attention on One Sentence
-prompt: Click the word “it” and read which earlier words receive the most attention. The scores are a teaching toy, not a real model dump.
-```
-
-## Real-World Code Snippet
+The whole thing in code:
 
 ```js
-// Conceptual attention for one token. Real models use large learned matrices.
+const dot = (a, b) =>
+  a.reduce((s, x, i) => s + x * b[i], 0);
+
 function attend(query, keys, values) {
-  const scores = keys.map((key) => dot(query, key));
-  const weights = softmax(scores); // turn scores into weights that sum to 1
-  return weightedSum(values, weights);
+  const root = Math.sqrt(query.length);
+  const raised = keys.map((key) =>
+    Math.exp(dot(query, key) / root));
+  const all = raised.reduce((a, b) => a + b);
+  const shares = raised.map((r) => r / all);
+  return values[0].map((_, d) =>
+    dot(shares, values.map((v) => v[d])));
 }
 ```
 
-`dot(query, key)` is high when that earlier token matches what the current token is looking for. `softmax` makes those matches compete. The result is a blend of `values`, which is how information moves from one token to another.
+In the lab, you hold the query arrow. Turn it, make it longer, and see what the word takes in.
 
-## Gotchas / Common Misconceptions
+```sandbox
+type: ai-attention
+```
 
-- **“Attention means the model understands the sentence like a person.”** Attention is a learned weighting mechanism. It can track useful relations and still miss the point of the task.
-- **“More heads means the model searches the internet.”** Heads only look inside the current context, plus whatever the product retrieved into that context.
-- **“The encoder-decoder picture means every chatbot translates.”** The 2017 diagram is the general transformer. Chat models reuse its parts even when they only generate a reply.
+## Only looking back
 
-## Active Recall Check
+When a model writes, the later words don't exist yet. So in training, each word is also only allowed to see the words before it. This is called a **causal mask**: the scores of all later words are set to minus infinity, which makes their share zero.
 
-1. In one sentence each, what are a query, a key, and a value doing during attention?
-2. Why does a transformer need position information in addition to token embeddings?
+It lets the model practice on every position of a text at the same time. A text with a thousand tokens is a thousand small exercises.
 
-## Model Answer
+## Heads and layers
 
-1. The **query** is what the current token is looking for. The **key** is what each token offers as a match. The **value** is the information a token passes along when it is matched.
-2. An embedding says which token it is, not where it sits. Without position information, `dog bites man` and `man bites dog` would look like the same set of tokens.
+One attention step can only look for one kind of thing. So a transformer has many of them side by side, called **heads**, each with its own weights. One may link pronouns to nouns, another may find the matching bracket in code. Nobody assigns these jobs. They develop in training, and many heads do things we can't put into words.
+
+After attention, every word goes through a small network by itself, the **feed-forward** part. It holds more than half of the weights in a typical model, and much of what the model knows seems to be there.
+
+| Part | What it does |
+|---|---|
+| **Attention** | Moves information between words |
+| **Feed-forward** | Works on each word with what it has collected |
+
+The two together are one **layer**. The result is added to what was there before, so nothing gets lost along the way. Then comes the next layer, dozens of times.
+
+```diagram-flow
+Tokens -> Numbers with position -> Attention -> Feed-forward -> Next layers -> Scores for the next token
+caption: The way through a transformer. Attention and feed-forward repeat in every layer
+```
+
+After the last layer, the numbers of the **last** word are turned into a score for every token in the vocabulary. Those are the chances from lesson 1, before softmax.
+
+## The price of looking at everything
+
+Every word is compared with all the words before it. If a text is ten times as long, that's a hundred times as many comparisons:
+
+| Tokens | Comparisons per head and layer |
+|---|---|
+| 1,000 | 500 thousand |
+| 10,000 | 50 million |
+| 100,000 | 5 billion |
+
+While it writes, a model would have to do most of this again for each new token. But the keys and values of the earlier words don't change, so they are kept in memory and reused. This store is called the **KV cache**. Thanks to it, one more token only needs one new row of comparisons.
+
+It has a practical use that you'll meet in lesson 14. If two calls start with exactly the same text, a provider can reuse the store from the first one and charge you less.
+
+```quiz
+title: One word looks back
+
+# order
+How does one word take in something from the others?
+1. Compare its query with every key
+2. Turn the scores into shares that add up to 1
+3. Take that share of every value
+4. Add the parts together
+= The keys only decide how much. What gets passed on are the values.
+
+# pick
+You leave out the position. Which two sentences can the model no longer tell apart?
+- *The cat slept* and *The cat sleeps* | Those have different words, so different embeddings.
+* *Ana paid Ben* and *Ben paid Ana* | The same words with the same numbers. Only the order differs.
+- *It rained* and *It poured* | Different words again.
+
+# pick
+In *The bank by the river was steep*, can *bank* take in something from *river*?
+- Yes, attention goes in both directions | In a model that writes text, each word only sees what came before it.
+- No, the two words are too far apart | Distance doesn't matter. Attention can reach any earlier word in the window.
+* No, but every later word can use both | At *steep*, the model can see *bank* and *river* together.
+
+# pick
+The query stays in the same direction and becomes twice as long. What changes?
+- Another word gets the largest share | The direction decides that, and it's the same.
+- Nothing, because softmax evens it out | Softmax does the opposite. Bigger gaps between scores lead to bigger gaps between shares.
+* The largest share gets larger | All scores double, so the gaps between them double too.
+
+# pick
+A document gets ten times as long. How many comparisons does attention make when reading it?
+- 10 times as many | That would be true if each word looked at a fixed number of others.
+* 100 times as many | Ten times as many words, and each one has ten times as many to look at.
+- The same number, with a KV cache | The cache avoids doing work twice. The first reading still has to be done.
+```

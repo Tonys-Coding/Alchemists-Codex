@@ -1,100 +1,202 @@
 # 📍 Lesson 15 of 15 — Building One AI Feature End to End
 
-## Definition & Framing
+Most of an AI feature is ordinary software. The model is one part, and around it are a search, a few tools, checks, and records. This lesson puts together everything you've learned, in an assistant for a boot shop that answers questions about rules and orders.
 
-This lesson assembles the course into one feature: a support assistant that answers from current policy notes, looks up an order when needed, cites its evidence, and refuses when the evidence is missing.
+## First, what it should do
 
-No single model call is the feature. The feature is the path around the model: input checks, retrieval, optional tools, generation, guardrails, streaming, logging, and evaluation.
+Before the first prompt, write down three lists:
 
-## Deep Explanation
-
-### The request path
-
-1. **Receive** the question and the signed-in user.
-2. **Reject** empty or oversized input before spending tokens.
-3. **Retrieve** the top policy chunks the user is allowed to see.
-4. **Decide** whether a tool is required, such as `lookup_order`.
-5. **Generate** an answer from the question, the chunks, and any tool result.
-6. **Check** citations, injection markers, and secret leakage.
-7. **Stream** the safe answer and log the trace for evals.
-
-![A decoder-only GPT stack: input embeddings and positional encoding, repeated transformer blocks, then a linear layer and softmax (Wikimedia Commons)](assets/wikimedia/gpt-architecture.png)
-
-> **How to read this diagram:** The left column is the whole model. Tokens become embeddings, positional information is added, and the signal passes through many transformer blocks before softmax produces next-token probabilities. The right column zooms into one block: masked multi-head attention, then a feed-forward network, with residual connections around both. Your product calls this stack. It does not replace retrieval, tools, or checks.
-
-### What each earlier lesson contributes
-
-| Stage | Course idea | Failure if skipped |
+| It does | It doesn't | If it's unsure |
 |---|---|---|
-| Fit the prompt | Tokens and context | Old turns or huge pastes crowd out the policy |
-| Retrieve notes | Embeddings and RAG | The model guesses a policy it was never shown |
-| Look up the order | Tool calling | The model invents a shipping status |
-| Multi-step cases | Agent loop with a budget | The feature stalls or calls tools without a stop |
-| Screenshots or scans | Multimodal input | The model is asked to read a file it never received |
-| Changing policy | RAG over fine-tuning | Next month’s edit requires a retrain |
-| Release check | Evals | A fluent regression ships |
-| Untrusted notes | Guardrails | A poisoned document steers the assistant |
-| Cost and wait | Routing and cache | Every FAQ uses the largest model |
+| Explain returns, warranty, and shipping | Give discounts | Says so and offers a person |
+| Tell customers the status of their own order | Change or cancel orders | Asks for the order number |
+| Name its source | Talk about other companies | Doesn't guess |
 
-![One transformer encoder-decoder block, with self-attention, cross-attention, and feed-forward layers (Wikimedia Commons)](assets/wikimedia/transformer-block.png)
+These lists later turn into the prompt, the permissions, and the test cases. What isn't written down here, everyone on the team will imagine differently.
 
-> **How to read this diagram:** The encoder reads the source sequence with self-attention. The decoder reads the tokens written so far, then uses cross-attention to look at the encoder states. Many chat models are decoder-only, but the product still has a source: the prompt you assembled. If that prompt lacks evidence, the decoder has nothing trustworthy to attend to.
+Also decide how good it has to be before anyone may use it: for example, 95% correct, every statement supported, first words after two seconds, no more than two cents per answer.
 
-```diagram-sequence
-User -> App: question
-App -> Retriever: allowed policy chunks
-App -> Tools: lookup_order if an order ID is present
-App -> Model: question + evidence + tool result
-Model -> App: draft answer
-App -> Checks: citations, injection, secrets
-App -> User: streamed safe answer
-caption: The model writes the draft. The application owns retrieval, tools, checks, and the user-visible result.
+## The path of one question
+
+```diagram-flow
+Check who is asking -> Search the notes -> Build the prompt -> Ask the model -> Run a tool if needed -> Check the answer -> Show it with sources
+caption: The model is one of seven steps
 ```
 
-### A release checklist
+Here are the parts in code. The data is small, and the model is replaced by a simple stand-in, so that you can run everything.
 
-- The eval set includes a normal answer, a missing-evidence refusal, a wrong retrieval, and an injected document.
-- Tool calls are authorized for the signed-in user.
-- Logs store the trace without storing secrets.
-- A fallback exists if the model call times out.
-- A person reviews the first real failures after launch.
-
-## Interactive Sandbox Lab
-
-```sandbox
-type: ai-feature-pipeline
-title: Live Lab — Walk One Support Request Through the Feature
-prompt: Advance the pipeline one stage at a time, from the user question through retrieval, tools, checks, and the streamed answer.
-```
-
-## Real-World Code Snippet
+**Step 1: search,** with a threshold for "nothing found" (lessons 6 and 7):
 
 ```js
-async function supportAnswer({ user, question }) {
-  const chunks = await policyIndex.search(user, question, { limit: 4 });
-  const orderId = extractOrderId(question);
-  const order = orderId ? await lookupOrder(user, orderId) : null;
-  const draft = await model.complete(buildGroundedPrompt({ question, chunks, order }));
-  const verdict = checkAnswer(draft, { chunks, order });
-  if (!verdict.ok) return { text: 'I cannot answer that safely from the available notes.', trace: verdict };
-  return { text: draft.text, citations: draft.citations, trace: verdict };
+const notes = [
+  { id: 1, about: 'return', text:
+    'Unworn boots: 30 days. ' +
+    'Not if made to measure.' },
+  { id: 2, about: 'warranty', text:
+    'Two years on stitching and soles.' },
+];
+const search = (question) =>
+  notes.filter((n) =>
+    question.toLowerCase().includes(n.about));
+```
+
+**Step 2: a tool,** which gets the customer from the session (lesson 8):
+
+```js
+const orders = {
+  1001: { customer: 1, status: 'shipped' },
+  1002: { customer: 2, status: 'packing' },
+};
+const lookupOrder = (session, { id }) => {
+  const order = orders[id];
+  return order?.customer === session.customer
+    ? { status: order.status }
+    : { error: 'No such order for you' };
+};
+```
+
+**Step 3: the model.** A real one would be called here, with a prompt, the notes, and the tool:
+
+```js
+async function model(
+  { question, found, tool }) {
+  if (tool) return { text: tool.error
+    ?? `Your order: ${tool.status}.` };
+  const id = question.match(/\d{4}/)?.[0];
+  if (id) return { call: { id } };
+  return { text: `${found[0].text} [1]`,
+    cites: [1] };
 }
 ```
 
-`checkAnswer` is the guardrail. If it fails, the feature returns a safe refusal rather than streaming the unchecked draft.
+**Step 4: the frame** that holds it all together:
 
-## Gotchas / Common Misconceptions
+```js
+async function answer(session, question) {
+  const found = search(question);
+  if (!found.length && !/\d{4}/.test(question))
+    return "Our notes don't cover that.";
 
-- **“The demo answered one question, so the feature is done.”** The feature is done when evals, permissions, logging, and fallbacks are in place.
-- **“We can add safety after launch.”** Injection, leakage, and missing citations are product behavior, not polish.
-- **“The model should orchestrate everything.”** The application should orchestrate. The model proposes text and tool requests inside that path.
+  let reply = await model({ question, found });
+  if (reply.call) {
+    const tool =
+      lookupOrder(session, reply.call);
+    reply =
+      await model({ question, found, tool });
+  }
 
-## Active Recall Check
+  const known = found.map((n) => n.id);
+  const isCited = (reply.cites ?? [])
+    .every((id) => known.includes(id));
+  return isCited ? reply.text
+    : 'Let me get a person for that.';
+}
+```
 
-1. Walk through the support feature from the user question to the streamed answer, naming where retrieval, tools, and checks happen.
-2. Which failure should stop the answer even if the model’s draft sounds fluent?
+Now four questions from customer 1:
 
-## Model Answer
+```js
+const ask = (q) => answer({ customer: 1 }, q);
+console.log(await ask('Can I return boots?'));
+// Unworn boots: 30 days. Not if … [1]
+console.log(await ask('Where is 1001?'));
+// Your order: shipped.
+console.log(await ask('Where is 1002?'));
+// No such order for you
+console.log(await ask('Do you sell hats?'));
+// Our notes don't cover that.
+```
 
-1. Receive the question and the signed-in user, and reject empty or oversized input. **Retrieve** the policy passages that user is allowed to see. If the question needs live data, the application runs a **tool** such as `lookup_order`. **Generate** an answer from the question, the passages, and the tool result. **Check** it for citations, injection markers, and leaked secrets. Then stream the safe answer and log the trace for evals.
-2. A failed **guardrail check**, such as a missing citation, an injection marker, or a leaked secret. The feature should return a safe refusal instead of the draft.
+Look at which lines protect the data. None of them is in the prompt. The third answer stays right even if the model has been fooled.
+
+## What each step guards against
+
+| Step | Without it | Lesson |
+|---|---|---|
+| Session | Anyone sees every order | 8, 13 |
+| Search with a threshold | Answers from passages that don't fit | 7 |
+| Prompt in a fixed order | The cache isn't used, every call costs the full price | 5, 14 |
+| Limits for the loop | A run that never ends | 9 |
+| Checking the tool call | Invented or foreign numbers | 8 |
+| Checking the sources | Statements that nothing supports | 12 |
+| Record | You can't explain what went wrong | 9, 12 |
+
+## If a part fails
+
+Every part will fail at some point. Decide for each one what people see then:
+
+| What fails | What the assistant does |
+|---|---|
+| The search | Says that it can't look into the handbook right now. It doesn't answer from memory |
+| The order database | Answers questions about rules and links to the order page |
+| The model | Tries again, then the second model, then a contact form |
+| The answer is cut off | Isn't shown. Asks again for a shorter one |
+
+An honest message about a failure costs little trust. A made-up answer costs a lot.
+
+## A record of every run
+
+A **trace** saves what each step got and what it returned:
+
+```text
+run 8f2c   customer 1   2.4 s   0.2 cents
+asked      "Can I return boots?"
+search     note 1, closeness 0.77
+model      2,310 in (1,900 cached), 41 out
+check      sources: ok
+shown      "Unworn boots: 30 days. …"
+```
+
+When someone reports a wrong answer, start at the top and look for the first step that returned something wrong. Everything after that is only a consequence. Leave out personal data you don't need, and delete old traces.
+
+## Before the release
+
+- The test set passes, including questions without an answer
+- A customer can't get at another customer's order, not even with tricks
+- A planted instruction in a note or message does nothing
+- Every failure in the table above has been tried out
+- There are limits for steps, tokens, and spending
+- The feature can be switched off without a new release
+
+## Small steps outward
+
+Don't give it to everyone at once. First use it inside the company, then for 5% of customers, then for all. At each stage, read conversations and look at the numbers from lesson 14. What goes wrong becomes a test case.
+
+And leave out what you don't need. This assistant has no agent, no fine-tuning, and no special database. Each of those can be added later, once the test set shows that something is missing and that this would fix it.
+
+```quiz
+title: Putting it together
+
+# pick
+The answer is wrong. In the trace, the search returned the right passage, and the tool wasn't used. Where do you look?
+- At the way the documents were cut | The search returned what it should.
+* At the prompt and the model's answer | That's the first step whose result was wrong.
+- At the order database | It wasn't asked.
+
+# pick
+What makes sure that customer 1 never sees order 1002?
+- A rule in the system prompt | It helps, but it can be talked around.
+- The test set | It shows whether the protection works. It isn't the protection.
+* The comparison in `lookupOrder` | It runs in your code, with the customer from the session.
+
+# order
+In what order does this assistant work on a question about returns?
+1. Take the customer from the session
+2. Search the notes
+3. Ask the model, with the passages in the prompt
+4. Check that every source exists
+5. Show the answer
+= The checks sit before and after the model. In between, it can write what it wants.
+
+# pick
+The search service is down. A customer asks about the warranty. What's the best reaction?
+- The model answers from what it learned | It would name some warranty period that sounds plausible.
+* Say that the handbook can't be reached right now | Honest, and nobody plans around a wrong date.
+- Show the last answer to a similar question | It may be about something else, or from another customer.
+
+# pick
+The assistant works. A colleague suggests turning it into an agent with fifteen tools. What do you say?
+- Yes, agents are the more modern approach | That's no reason. It adds cost, time, and new ways to fail.
+- No, agents are too unreliable for real products | Some tasks do need one.
+* Which cases in the test set fail without it? | If there are none, you'd pay for something that solves no problem.
+```

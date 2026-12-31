@@ -1,5 +1,5 @@
 /** Encryption, lesson 1: one message, encoded, hashed, and encrypted side by side. Then the way back. */
-import { asButton, backRoom, fromText, glide, group, isCalm, keyShape, label, makeStage, onDrag, onTap, pause, randomBytes, set, sha256, shape, toHex } from './lab-scene.mjs?v=1';
+import { asButton, backRoom, fromText, glide, group, isCalm, keyShape, label, makeStage, onDrag, onTap, pause, randomBytes, set, sha256, shape, toHex } from './lab-scene.mjs?v=2';
 
 const SHORT = 'HELLO';
 const LONG = 'HELLO WIDE WORLD';

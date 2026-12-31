@@ -1,21 +1,19 @@
 /** Every lab in the library, and what puts them into a lesson. */
-import { AI_SANDBOX_REGISTRY, escapeHtml, getCompletedLabs } from './ai-sandboxes.mjs?v=10';
-import { DATABASE_LABS } from './database-labs.mjs?v=1';
-import { ENCRYPTION_LABS } from './encryption-labs.mjs?v=3';
-import { hangDoor } from './lab-room.mjs?v=3';
+import { AI_LABS } from './ai-labs.mjs?v=1';
+import { DATABASE_LABS } from './database-labs.mjs?v=2';
+import { ENCRYPTION_LABS } from './encryption-labs.mjs?v=4';
+import { escapeHtml, getCompletedLabs } from './lab-log.mjs?v=1';
+import { hangDoor } from './lab-room.mjs?v=4';
 import { pxIcon, pxStatusIcon } from './pixel-icons.mjs';
-import { SHIPPING_SANDBOX_REGISTRY } from './shipping-sandboxes.mjs?v=2';
+import { SHIPPING_SANDBOX_REGISTRY } from './shipping-sandboxes.mjs?v=3';
 
 export { getCompletedLabs };
 
 /** Labs that are worked right inside the lesson. */
-const SANDBOX_REGISTRY = {
-  ...AI_SANDBOX_REGISTRY,
-  ...SHIPPING_SANDBOX_REGISTRY,
-};
+const SANDBOX_REGISTRY = SHIPPING_SANDBOX_REGISTRY;
 
 /** Labs behind a door, each in a room that fills the screen. */
-const ROOM_REGISTRY = { ...DATABASE_LABS, ...ENCRYPTION_LABS };
+const ROOM_REGISTRY = { ...AI_LABS, ...DATABASE_LABS, ...ENCRYPTION_LABS };
 
 export const LAB_NAMES = Object.keys({ ...SANDBOX_REGISTRY, ...ROOM_REGISTRY });
 export const LAB_COUNT = LAB_NAMES.length;

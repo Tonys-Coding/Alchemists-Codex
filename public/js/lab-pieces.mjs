@@ -1,5 +1,5 @@
 /** More pieces for drawing labs: cards, tables, and things that move. Used by the rooms of the Databases course. */
-import { between, glide, group, label, onTap, set, shape } from './lab-scene.mjs?v=1';
+import { between, glide, group, label, onTap, set, shape } from './lab-scene.mjs?v=2';
 
 /** Something with a place of its own. A newer move takes over from one that is still going on. */
 export function sprite(el, x = 0, y = 0) {

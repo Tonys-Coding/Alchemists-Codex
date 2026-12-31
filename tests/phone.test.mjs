@@ -15,31 +15,6 @@ const COURSE = '#/databases/how-databases-work';
 const OPEN = { folder: 'software-engineering/shipping-code-safely', name: 'Shipping Code Safely', title: 'Commits, Branches & Pull Requests', next: 'Reviewing Code' };
 const OPEN_LESSON = `#/${OPEN.folder}/lesson/6`;
 
-/**
- * How a learner reaches every goal of the labs that have no goals list of their own, in lesson order.
- * "|" separates the steps. "a<=b" types or slides b into a, and anything else is pressed.
- */
-const repeat = (step, times) => Array(times).fill(step).join('|');
-const OLDER_LABS = {
-  'artificial-intelligence/modern-ai-concepts': {
-    'ai-next-token': '[data-train="cat"]|[data-predict]',
-    'ai-tokenizer': '[data-run]|#ai-tok-budget<=4|[data-run]',
-    'ai-attention': '[data-word="6"]|[data-word="1"]',
-    'ai-sampling': '[data-sample]|#ai-temp<=1.4|[data-sample]|#ai-temp<=0.2|[data-sample]',
-    'ai-prompt-roles': '[data-run]|#ai-system<=Explain each step.|[data-run]',
-    'ai-embeddings': '[data-run]|#ai-emb<=invoice|[data-run]',
-    'ai-rag': '[data-run]|#ai-rag-q<=Who won the match?|[data-run]',
-    'ai-tool-call': '[data-ask]|[data-run]',
-    'ai-agent-loop': repeat('[data-step]', 6),
-    'ai-multimodal': '[data-ask]|[data-cell="3"]|[data-ask]',
-    'ai-adaptation': '[data-mode="prompt"]|[data-mode="rag"]|[data-mode="tune"]',
-    'ai-eval': '[data-run]',
-    'ai-injection': '[data-run]|[data-guard]|[data-run]',
-    'ai-routing': '[data-run]|#ai-route<=hard|[data-run]',
-    'ai-feature-pipeline': repeat('[data-step]', 6),
-  },
-};
-
 describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROME_PATH to run these)' }, () => {
   let chrome;
   let page;
@@ -256,40 +231,4 @@ describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROM
     await page.waitFor(() => document.querySelector('#ph-answer-status').textContent === 'Saved');
     assert.equal((await readNotes(OPEN.folder)).lessons['6'].answer, 'First half, second half');
   });
-
-  for (const [course, labs] of Object.entries(OLDER_LABS)) {
-    const total = Object.keys(labs).length;
-    test(`every goal of the ${total} labs in ${course} can be reached`, async () => {
-      await open(`#/${course}`);
-      for (const [index, [lab, steps]] of Object.entries(labs).entries()) {
-        await goTo(`#/${course}/lesson/${index + 1}/lab/1`);
-        await page.waitFor((type) => Boolean(document.querySelector(`dialog.ph-lab[open] [data-sandbox-type="${type}"]`)), lab);
-        await page.evaluate(async (script) => {
-          const screen = document.querySelector('dialog.ph-lab[open]');
-          const until = async (find, what) => {
-            for (let i = 0; i < 100; i += 1) {
-              const found = find();
-              if (found) return found;
-              await new Promise((resolve) => setTimeout(resolve, 20));
-            }
-            throw new Error(`Waited too long for ${what}`);
-          };
-          for (const step of script) {
-            const [selector, value] = step.split('<=');
-            const el = await until(() => screen.querySelector(`${selector}:enabled`), selector);
-            if (value === undefined) el.click();
-            else {
-              el.value = value;
-              el.dispatchEvent(new Event('input', { bubbles: true }));
-            }
-            await new Promise((resolve) => setTimeout(resolve, 60)); // Real encryption takes a moment.
-          }
-        }, steps.split('|'));
-        const next = () => document.querySelector('dialog.ph-lab[open] .ph-lab-foot .ph-button:not([hidden])')?.textContent;
-        await page.waitFor(`() => (${next})() === 'Back to the lesson'`);
-        await page.tap('dialog.ph-lab[open] .ph-lab-foot .ph-button');
-        await page.waitFor(() => /^Lab finished/.test(document.querySelector('.ph-lab-card .ph-button').textContent));
-      }
-    });
-  }
 });

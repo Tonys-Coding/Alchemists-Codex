@@ -1,5 +1,5 @@
 /** The Encryption course's own shape: a wall of locks, one for each lesson, that open as the lessons are finished. */
-import { escapeHtml } from './ai-sandboxes.mjs?v=10';
+import { escapeHtml } from './lab-log.mjs?v=1';
 
 /** What is on the front of each lock, drawn in a box of 60 by 48 around the middle. */
 const FACES = {

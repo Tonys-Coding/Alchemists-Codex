@@ -1,6 +1,6 @@
 /** Encryption, lesson 3: follow one changed letter through the rounds of real AES. */
 import { AES_STEPS, aesStages, countBits, expandKey } from './cipher-core.mjs?v=2';
-import { backRoom, between, fromText, glide, group, isCalm, label, makeStage, onTap, pause, randomBytes, shape } from './lab-scene.mjs?v=1';
+import { backRoom, between, fromText, gearPath, glide, group, isCalm, label, makeStage, onTap, pause, randomBytes, shape } from './lab-scene.mjs?v=2';
 
 const MESSAGE = 'SIXTEEN BYTES OK';
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -22,15 +22,6 @@ const WITHOUT = {
   key: 'Without AddRoundKey the change still spreads, but the rounds no longer use the key. Anyone could undo them.',
 };
 const BLOT = 'M0 -19c8 -3 15 1 18 8c4 7 1 13 0 17c-3 9 -11 14 -19 13c-9 1 -16 -4 -18 -12c-3 -7 -1 -14 3 -19c4 -5 10 -8 16 -7z';
-
-const gearPath = (reach) => {
-  const points = Array.from({ length: 32 }, (_, i) => {
-    const angle = (i / 32) * Math.PI * 2;
-    const far = i % 4 < 2 ? reach : reach * 0.78;
-    return `${(Math.cos(angle) * far).toFixed(1)} ${(Math.sin(angle) * far).toFixed(1)}`;
-  });
-  return `M${points.join('L')}z`;
-};
 
 function build(room) {
   const stage = makeStage({ height: 330, name: 'A block of 16 letters above the AES state, a grid of 4 by 4 bytes, with the four steps of a round beside it' });

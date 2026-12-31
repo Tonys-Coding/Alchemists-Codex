@@ -2178,6 +2178,486 @@
   }
 }
 
+/* ---------- The Modern AI rooms ---------- */
+
+/* The weights of the small network */
+.weight {
+  &.is-0 {
+    fill: var(--r-wax-lit);
+  }
+
+  &.is-1 {
+    fill: var(--r-wax-dark);
+  }
+
+  &.is-2 {
+    fill: var(--r-wood-dark);
+  }
+
+  &.is-3 {
+    fill: var(--r-brass-dark);
+  }
+
+  &.is-4 {
+    fill: var(--r-brass-lit);
+  }
+}
+
+.s-hole {
+  fill: var(--r-wall);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.wheel-spokes {
+  fill: none;
+  stroke: var(--r-brass);
+  stroke-width: 9;
+}
+
+.chance-bar {
+  fill: var(--r-brass);
+}
+
+.is-in-view {
+  stroke: var(--r-brass-lit);
+  stroke-width: 3;
+}
+
+/* A line to type into */
+.room-type {
+  inline-size: 100%;
+  min-block-size: 3rem;
+  padding-inline: 0.75rem;
+  background-color: var(--r-parchment);
+  border: 2px solid var(--r-shadow);
+  border-radius: 0;
+  color: var(--r-ink);
+  font: 600 1.125rem/1.2 var(--font-mono);
+
+  &:focus-visible {
+    outline: 3px solid var(--r-brass-lit);
+    outline-offset: 2px;
+  }
+}
+
+/* Letters that snap together into tokens */
+.token {
+  fill: var(--r-parchment);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+
+  &.is-whole {
+    fill: oklch(87% 0.075 86);
+  }
+
+  &.is-lit {
+    fill: var(--r-brass-lit);
+    stroke: var(--r-brass-dark);
+    stroke-width: 2.5;
+  }
+}
+
+/* What fills a context window */
+.pack {
+  &.is-rules {
+    fill: oklch(80% 0.06 250);
+  }
+
+  &.is-question {
+    fill: oklch(83% 0.1 80);
+  }
+
+  &.is-notes {
+    fill: oklch(80% 0.07 145);
+  }
+
+  &.is-other {
+    fill: oklch(78% 0.02 70);
+  }
+
+  &.is-chat {
+    fill: oklch(80% 0.06 310);
+  }
+
+  &.is-answer {
+    fill: var(--r-brass-lit);
+  }
+
+  &.is-cut {
+    fill: var(--r-wax-lit);
+  }
+}
+
+/* The query arrow and what it points at */
+.arrow-query {
+  fill: none;
+  stroke: var(--r-brass-lit);
+  stroke-linecap: round;
+  stroke-width: 6;
+}
+
+.arrow-head {
+  fill: var(--r-brass-lit);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.arrow-ghost {
+  fill: none;
+  stroke: var(--r-light-soft);
+  stroke-dasharray: 5 5;
+  stroke-width: 3;
+}
+
+.dial-face {
+  fill: var(--r-wood-dark);
+  stroke: var(--r-brass-dark);
+  stroke-width: 2;
+}
+
+.dial-ring {
+  fill: none;
+  stroke: var(--r-wood);
+  stroke-width: 1.5;
+}
+
+.gem {
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.link {
+  fill: none;
+  stroke: var(--r-brass);
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+/* Candles as tall as a chance */
+.candle {
+  fill: var(--r-parchment);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+
+  &.is-lit {
+    fill: var(--r-brass-lit);
+  }
+}
+
+.flame {
+  fill: oklch(82% 0.16 75);
+  stroke: oklch(62% 0.17 45);
+  stroke-width: 1.5;
+}
+
+.cut-line {
+  stroke: var(--r-wax-lit);
+  stroke-width: 3;
+  stroke-dasharray: 7 5;
+}
+
+/* The map of meaning */
+.map-sheet {
+  fill: oklch(27% 0.035 60);
+  stroke: var(--r-brass-dark);
+  stroke-width: 2;
+}
+
+.map-thread {
+  fill: none;
+  stroke: var(--r-brass);
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.map-dot {
+  fill: var(--r-parchment);
+}
+
+.map-name {
+  fill: var(--r-light);
+  font: 600 11px/1 var(--font-ui);
+  pointer-events: none;
+}
+
+.map-word {
+  & > rect {
+    fill: oklch(27% 0.035 60 / 0.75);
+  }
+
+  &.is-lit > rect {
+    fill: var(--r-brass-lit);
+  }
+
+  &.is-lit > .map-name,
+  &.is-asked > .map-name {
+    fill: var(--r-ink);
+  }
+
+  &.is-asked > rect {
+    fill: var(--r-parchment);
+    stroke: var(--r-wax-lit);
+    stroke-width: 2.5;
+  }
+}
+
+.map-sheet ~ g {
+  --warm: oklch(78% 0.16 55);
+  --cold: oklch(82% 0.05 235);
+}
+
+/* A handbook to cut */
+.s-line {
+  fill: var(--r-ink);
+  font: 500 13.5px/1 var(--font-body);
+  pointer-events: none;
+
+  &.is-light {
+    fill: var(--r-light);
+  }
+
+  &.is-dim {
+    fill: var(--r-light-soft);
+  }
+}
+
+.s-ink.is-light {
+  fill: var(--r-light);
+}
+
+.chance-bar {
+  &.is-lit {
+    fill: var(--r-brass-lit);
+  }
+
+  &.is-dim {
+    fill: var(--r-iron-lit);
+  }
+}
+
+.cut-place {
+  pointer-events: none;
+
+  &:not(.is-cut) {
+    opacity: 0.28;
+
+    & > .cut-line {
+      stroke-width: 1.5;
+    }
+  }
+}
+
+/* A belt for requests */
+.belt {
+  fill: var(--r-iron);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.belt-lines {
+  fill: none;
+  stroke: var(--r-iron-dark);
+  stroke-width: 2;
+}
+
+/* A photo, a frame to crop it, and what is left */
+.is-pixels {
+  image-rendering: pixelated;
+}
+
+.crop-frame {
+  fill: oklch(90% 0.13 85 / 0.12);
+  stroke: var(--r-brass-lit);
+  stroke-width: 3;
+}
+
+.is-over {
+  fill: var(--r-wax-lit);
+}
+
+/* Training further */
+.tuning-line {
+  stroke: var(--r-brass-lit);
+  stroke-width: 2.5;
+}
+
+.tuning-curve {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-width: 3;
+
+  &.is-own {
+    stroke: var(--r-light);
+  }
+
+  &.is-other {
+    stroke: oklch(76% 0.15 150);
+  }
+
+  &.is-plants {
+    stroke: var(--r-wax-lit);
+  }
+}
+
+.tuning-dot {
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+
+  &.is-own {
+    fill: var(--r-light);
+  }
+
+  &.is-other {
+    fill: oklch(76% 0.15 150);
+  }
+
+  &.is-plants {
+    fill: var(--r-wax-lit);
+  }
+}
+
+.s-ink.is-copied {
+  fill: var(--r-wax-dark);
+  font-weight: 700;
+}
+
+/* Threads from a statement to its source, and test results on a scale */
+.s-line.is-short {
+  font-size: 12.5px;
+}
+
+.proof-thread {
+  fill: none;
+  stroke: oklch(76% 0.15 150);
+  stroke-linecap: round;
+  stroke-width: 4;
+  pointer-events: none;
+
+  &.is-none {
+    stroke: var(--r-wax-lit);
+  }
+
+  &.is-loose {
+    stroke: var(--r-brass-lit);
+  }
+}
+
+.proof-none {
+  fill: var(--r-wax-dark);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.proof-dot {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 1;
+
+  &.is-lit {
+    fill: var(--r-light);
+  }
+
+  &.is-out {
+    fill: var(--r-wax-lit);
+  }
+}
+
+.proof-goal {
+  fill: oklch(76% 0.15 150 / 0.22);
+}
+
+/* Pipes with valves */
+.pipe-edge {
+  fill: none;
+  stroke: var(--r-shadow);
+  stroke-width: 19;
+}
+
+.pipe {
+  fill: none;
+  stroke: var(--r-iron-lit);
+  stroke-width: 14;
+
+  &.is-dry {
+    stroke: var(--r-iron-dark);
+  }
+}
+
+.valve {
+  & > .valve-body {
+    fill: var(--r-iron);
+    stroke: var(--r-shadow);
+    stroke-width: 2;
+  }
+
+  & > .valve-arm {
+    fill: var(--r-brass-lit);
+    stroke: var(--r-shadow);
+    stroke-width: 1.5;
+  }
+
+  &.is-closed > .valve-body {
+    fill: var(--r-wax);
+  }
+
+  &.is-sieve > .valve-body {
+    fill: var(--r-moss);
+  }
+}
+
+.drop {
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+
+  &.is-planted {
+    fill: var(--r-wax-lit);
+  }
+
+  &.is-data {
+    fill: var(--r-brass-lit);
+  }
+}
+
+.ana {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+/* Time and money */
+.time-line {
+  stroke: var(--r-wood);
+  stroke-width: 1.5;
+}
+
+.side {
+  &.is-small {
+    fill: oklch(45% 0.06 150 / 0.5);
+  }
+
+  &.is-large {
+    fill: oklch(45% 0.07 280 / 0.5);
+  }
+}
+
+.miss {
+  fill: none;
+  stroke: var(--r-wax-lit);
+  stroke-width: 3.5;
+}
+
+/* The lantern of the Final Challenge */
+.lantern-glow {
+  fill: oklch(82% 0.13 80 / 0.28);
+}
+
+.part-fixed {
+  fill: var(--r-moss);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .door-leaf {
     transition: none;

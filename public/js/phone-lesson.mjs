@@ -1,9 +1,9 @@
 /** The phone screens for reading: a lesson, and a course's cheat sheet, self-test, and guides. */
-import { escapeHtml } from './ai-sandboxes.mjs?v=10';
-import { lessonCard, lessonEnd } from './course-form.mjs?v=1';
-import { renderMarkdown } from './markdown.mjs?v=14';
-import { DONE_SEAL, ICONS, WAX_SEAL, titleHtml } from './phone-parts.mjs?v=3';
-import { courseHref, fileHref, lessonHref, modelAnswer, ratingButtons, topBar } from './phone-screens.mjs?v=6';
+import { escapeHtml } from './lab-log.mjs?v=1';
+import { lessonCard, lessonEnd } from './course-form.mjs?v=2';
+import { renderMarkdown } from './markdown.mjs?v=15';
+import { DONE_SEAL, ICONS, WAX_SEAL, titleHtml } from './phone-parts.mjs?v=4';
+import { courseHref, fileHref, lessonHref, modelAnswer, ratingButtons, topBar } from './phone-screens.mjs?v=7';
 import { dayKey, describeDay, reviewDay } from './review.mjs?v=1';
 
 /** Shorter names for the sections every lesson has. */

@@ -2,11 +2,10 @@
  * Labs on a phone. In the lesson a lab is a small card. Opening it fills the screen
  * and shows one goal at a time, with the controls within reach of a thumb.
  */
-import { escapeHtml } from './ai-sandboxes.mjs?v=10';
-import { OLDER_LAB_GOALS } from './phone-lab-goals.mjs?v=2';
-import { openForVisitors, visit } from './lab-room.mjs?v=3';
-import { ICONS, beads, tile } from './phone-parts.mjs?v=3';
-import { getCompletedLabs } from './sandboxes.mjs?v=14';
+import { escapeHtml } from './lab-log.mjs?v=1';
+import { openForVisitors, visit } from './lab-room.mjs?v=4';
+import { ICONS, beads, tile } from './phone-parts.mjs?v=4';
+import { getCompletedLabs } from './sandboxes.mjs?v=15';
 
 /** Controls taller than this share of the screen stay above the result, so they can't cover it. */
 const TALLEST_FOOTER = 0.42;
@@ -63,31 +62,15 @@ function refreshLabCards(root) {
 function trackGoals(lab, onReached) {
   const body = lab.querySelector('.sandbox-body');
   const items = [...body.querySelectorAll('.sb-goals li')];
-  if (items.length) {
-    const goals = items.map((item) => ({ text: item.lastElementChild.textContent, done: false }));
-    new MutationObserver(() => {
-      items.forEach((item, i) => {
-        if (goals[i].done || !item.classList.contains('is-done')) return;
-        goals[i].done = true;
-        onReached();
-      });
-    }).observe(body.querySelector('.sb-goals'), { subtree: true, attributeFilter: ['class'] });
-    return goals;
-  }
-
-  const goals = (OLDER_LAB_GOALS[lab.dataset.sandboxType] || []).map((goal) => ({ ...goal, done: false }));
-  const reach = (isReached) => {
-    for (const goal of goals) {
-      if (goal.done || !isReached(goal)) continue;
-      goal.done = true;
+  if (!items.length) return [];
+  const goals = items.map((item) => ({ text: item.lastElementChild.textContent, done: false }));
+  new MutationObserver(() => {
+    items.forEach((item, i) => {
+      if (goals[i].done || !item.classList.contains('is-done')) return;
+      goals[i].done = true;
       onReached();
-    }
-  };
-  for (const type of ['click', 'input']) {
-    // Heard on the way down, because some labs redraw themselves and remove the pressed button.
-    body.addEventListener(type, (event) => reach((goal) => goal.on && event.target.closest(goal.on)), true);
-  }
-  new MutationObserver(() => reach((goal) => goal.when?.(body))).observe(body, { subtree: true, childList: true, characterData: true });
+    });
+  }).observe(body.querySelector('.sb-goals'), { subtree: true, attributeFilter: ['class'] });
   return goals;
 }
 

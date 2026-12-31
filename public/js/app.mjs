@@ -1,12 +1,12 @@
 import { api } from './api.mjs?v=3';
-import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=17';
-import { courseFront, howItWorks, lessonCard, numberStops } from './course-form.mjs?v=1';
-import { readingMinutes, renderMarkdown } from './markdown.mjs?v=14';
+import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=18';
+import { courseFront, howItWorks, lessonCard, numberStops } from './course-form.mjs?v=2';
+import { readingMinutes, renderMarkdown } from './markdown.mjs?v=15';
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { mountSandboxes } from './sandboxes.mjs?v=14';
-import { openForVisitors, visit } from './lab-room.mjs?v=3';
+import { mountSandboxes } from './sandboxes.mjs?v=15';
+import { openForVisitors, visit } from './lab-room.mjs?v=4';
 import { isHomeScreenApp, openUpdate, startOfflineCopy } from './offline.mjs?v=1';
-import { createPhoneUi } from './phone.mjs?v=7';
+import { createPhoneUi } from './phone.mjs?v=8';
 import { initThemeControls } from './theme.mjs?v=2';
 import {
   animateCount,
@@ -17,10 +17,10 @@ import {
   mountReader,
   restoreReadingPosition,
   unmountReader,
-} from './reader.mjs?v=9';
-import { partsSidebar } from './parts.mjs?v=1';
-import { mountQuestions } from './quiz.mjs?v=3';
-import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=5';
+} from './reader.mjs?v=10';
+import { partsSidebar } from './parts.mjs?v=2';
+import { mountQuestions } from './quiz.mjs?v=4';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=6';
 import { dayKey, describeDay, firstReview, rateReview, reviewDay } from './review.mjs?v=1';
 
 const TOME_COLORS = [

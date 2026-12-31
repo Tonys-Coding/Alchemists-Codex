@@ -1,4 +1,4 @@
-import { mountParts } from './parts.mjs?v=1';
+import { mountParts } from './parts.mjs?v=2';
 
 const SCROLL_PREFIX = 'codex-scroll:';
 const HIGHLIGHT_PREFIX = 'codex-highlights:';

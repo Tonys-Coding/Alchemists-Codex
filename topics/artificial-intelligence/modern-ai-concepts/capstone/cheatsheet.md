@@ -1,24 +1,98 @@
-# Curriculum Cheat Sheet: Modern AI Concepts & Features
+# Cheat Sheet
 
-A 5-minute recap of all 15 lessons—ideal before designing or reviewing an AI feature.
+The fifteen lessons in one place: the main ideas, the numbers, and where to look when an answer is wrong.
 
-1. **Training vs. inference:** Training changes weights by scoring next-token predictions on huge text. Inference keeps weights fixed and generates a reply one token at a time.
-2. **Tokens and context:** The model reads token IDs, not raw sentences. Instructions, history, retrieved text, tool results, and the new answer share one context window. Cost and length follow tokens.
-3. **Transformers and attention:** Tokens become vectors. Attention lets each token mix in other tokens using queries, keys, and values. Stacked layers turn that mixing into next-token scores.
-4. **Logits, softmax, sampling:** Logits become probabilities. Temperature and sampling decide which token is chosen. A fluent choice is not a truth check.
-5. **Prompts and roles:** System, user, and assistant messages are labeled text in the context. Instructions steer format and rules. They cannot invent a missing fact.
-6. **Embeddings:** An embedding model maps text to vectors. Semantic search ranks passages by similarity. Use the same model for queries and documents.
-7. **RAG:** Retrieve first, then generate from the retrieved chunks. Chunking, permissions, citations, and refusal when evidence is missing are part of the feature.
-8. **Tool calling:** The model requests a function. The application validates arguments, checks permissions, runs the tool, and returns the result.
-9. **Agents:** An agent loops over choose, act, and observe. It needs memory, a tool allowlist, and a step budget.
-10. **Multimodal inputs:** Images, audio, and scans are encoded into tokens or transcripts before the language model conditions on them. Small text and bad transcripts cause confident errors.
-11. **Prompting, RAG, fine-tuning:** Prompt for rules and format. Retrieve facts that change. Fine-tune stable style or format, and watch for overfitting.
-12. **Hallucinations and evals:** A hallucination is fluent and unsupported. Score a fixed eval set for correctness, grounding, refusal, and format, and rerun old failures.
-13. **Safety:** Treat retrieved text and tool results as data. Keep secrets out of prompts. Authorize tools in the application. Check outputs before they ship.
-14. **Latency, cost, routing:** Stream for perceived speed. Cache repeated work with a freshness rule. Route easy requests to cheaper models and keep a fallback.
-15. **End-to-end feature:** The application owns the path: retrieve, call tools, generate, check, stream, and log. The model writes the draft inside that path.
+## The main idea of each lesson
 
-## What's Next
-- **Evaluation harnesses and regression sets** — turning the Lesson 12 checks into a release gate.
-- **Retrieval quality** — chunking, hybrid keyword-plus-vector search, and permission-aware indexes.
-- **Human approval workflows** — keeping irreversible agent actions behind a person.
+1. **Models.** A model predicts the next piece of text. Training sets its weights, and using it doesn't change them.
+2. **Tokens.** Text is read in pieces. The context window holds everything the model sees in one call, including its answer.
+3. **Transformers.** Attention lets every token take in what it needs from the ones before it. Many heads and layers do this at once.
+4. **Sampling.** Scores become chances, and one token is drawn. Temperature sharpens or flattens the chances.
+5. **Prompts.** Say what to do, why, and what a finished answer looks like. Examples say more than descriptions.
+6. **Embeddings.** Texts about the same thing get similar numbers. Close means related, not equal.
+7. **Retrieval.** Find the right passages first, then answer only from them, with a source.
+8. **Tools.** The model asks, and your code decides: shape, permission, limits.
+9. **Agents.** A loop of tool calls with a goal. It needs feedback, limits, and a reason to stop.
+10. **Pictures and sound.** They become tokens too. Send the part that matters, large enough to read.
+11. **Fine-tuning.** It changes how a model behaves. For facts, use the prompt.
+12. **Evaluation.** A confident tone proves nothing. Test with fixed cases, and with enough of them.
+13. **Safety.** A model can't tell orders from material. Take away one of the three things a leak needs.
+14. **Time and money.** Stream, run steps side by side, put the fixed part first, and save the large model for hard work.
+15. **The whole feature.** The model is one part of many. The rest is ordinary, careful software.
+
+## The path of one question
+
+```diagram-flow
+Check who is asking -> Search the notes -> Build the prompt -> Ask the model -> Run a tool if needed -> Check the answer -> Show it with sources
+caption: Every arrow is a place where you can look at what was passed on
+```
+
+## A prompt to start from
+
+```text
+You answer questions for a boot shop.
+
+Use only the notes below.
+Name the note after each statement,
+like [2].
+If the notes don't answer the question,
+say: "Our notes don't cover that."
+
+<notes>
+[1] Unworn boots can be returned
+    within 30 days.
+</notes>
+
+Question: Can I return my boots?
+```
+
+What never changes goes first, and what's new goes last. Then the beginning can be reused in the next call.
+
+## Numbers worth knowing
+
+- **3 to 4 characters:** one token of English text, on average
+- **28 × 28 pixels:** one token of a picture, with one major provider
+- **A tenth:** what a reused token often costs, compared with a new one
+- **60%:** what's left after ten steps that are each right 95% of the time
+- **± 25 points:** how far a test with 10 cases can be off, for a feature that is right 80% of the time
+- **± 4 points:** the same with 400 cases
+
+## Which part does what
+
+| You want to | Use | Lesson |
+|---|---|---|
+| Change the tone, the format, or the rules | The prompt | 5 |
+| Answer from your own documents | Retrieval | 7 |
+| Read live data, calculate, or do something | A tool | 8 |
+| Let it find its own way to a goal | An agent, with limits | 9 |
+| Teach a fixed style for thousands of calls | Fine-tuning | 11 |
+
+## When an answer is wrong
+
+| What you see | Look at | Lesson |
+|---|---|---|
+| It leaves out half of the rule | How the documents are cut | 7 |
+| It answers although nothing fits | The threshold, and what the prompt says about it | 7 |
+| It finds the topic but not the order number | Add a search by letters | 6 |
+| It breaks off in the middle | The length limit and the size of the window | 2, 4 |
+| It shows someone else's data | The check in the tool, not the prompt | 8, 13 |
+| It reads a price wrong | The size of the picture when it arrives | 10 |
+| It got worse after a change | The same test cases, before and after | 12 |
+| It's slow and expensive | The order of the prompt, and steps that wait for no reason | 14 |
+
+## Terms that are easy to mix up
+
+| Term | Meaning |
+|---|---|
+| **Training** | The weights change |
+| **Inference** | The model is used, and nothing changes |
+| **Context window** | What the model can see in one call |
+| **Memory** | What your app stores and puts into the prompt again |
+| **Token** | A piece of text with a number |
+| **Embedding** | A list of numbers for the meaning of a text |
+| **Correct** | It's true |
+| **Grounded** | A source supports it |
+| **Prompt injection** | Planted text takes over the model |
+| **Jailbreak** | The user talks the model out of its rules |
+| **Workflow** | Your code decides the steps |
+| **Agent** | The model decides the steps |

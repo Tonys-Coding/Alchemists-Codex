@@ -1,5 +1,5 @@
 /** The parts of a page, in a sidebar beside it: a list to jump around with, which folds up into a strip of numbers. */
-import { escapeHtml } from './ai-sandboxes.mjs?v=10';
+import { escapeHtml } from './lab-log.mjs?v=1';
 import { pxIcon } from './pixel-icons.mjs';
 
 const FOLDED_KEY = 'codex-parts-folded';
