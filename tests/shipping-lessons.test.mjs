@@ -19,10 +19,13 @@ before(async () => {
 });
 after(() => fs.rm(dir, { recursive: true, force: true }));
 
-async function snippets(number) {
+/** The one code sample of a lesson that contains `part`. */
+async function sample(number, part) {
   const name = (await fs.readdir(lessons)).find((file) => file.startsWith(number));
-  const text = (await fs.readFile(new URL(name, lessons), 'utf8')).split('## Real-World Code Snippet')[1].split('\n## ')[0];
-  return [...text.matchAll(/```js\n([\s\S]*?)```/g)].map((match) => match[1]);
+  const text = await fs.readFile(new URL(name, lessons), 'utf8');
+  const found = [...text.matchAll(/^```js\n([\s\S]*?)^```/gm)].map((match) => match[1]).filter((code) => code.includes(part));
+  assert.equal(found.length, 1, `lesson ${number} has one sample with "${part}"`);
+  return found[0];
 }
 
 const save = (name, code) => fs.writeFile(path.join(dir, name), code);
@@ -30,57 +33,83 @@ const node = async (...args) => (await run(process.execPath, args, { cwd: dir, e
 /** Runs a file and returns how many tests passed. It throws when one fails. */
 const passes = async (file) => Number((await node('--test', '--test-reporter=tap', file)).match(/^# pass (\d+)$/m)[1]);
 
-test('lesson 1 prints the totals its comments promise', async () => {
-  const [code] = await snippets('01');
-  await save('one.js', code);
-  assert.equal(await node('one.js'), '5200\n5380\n4680\n');
-});
+/* Every sample that prints something, and what its comments say it prints. */
+const PRINTS = [
+  ['01', 'discounted', '5200\n5380\n4680'],
+  ['01', 'pairs', '1 45 780'],
+  ['03', 'makeOrder', 'INSERT ... VALUES (5760.00)'],
+  ['04', 'isActiveNow', 'true\nfalse'],
+  ['04', 'contract', '49 true\n50 true\n99999999 true\n100000000 true'],
+  ['05', 'falseAlarm', '1%\n63%'],
+  ['06', 'priceOf', 'costOf is not defined'],
+  ['07', 'totalOf', '8000'],
+  ['09', 'luck', '20 21\n100 10\n500 4\n2000 2'],
+  ['09', 'newCheckout', 'the old page\nthe new page'],
+  ['09', 'createHash', '505 2473\ntrue'],
+  ['10', 'noon', 'true'],
+  ['10', 'cases', 'true\ntrue\ntrue'],
+  ['11', 'log2', '5 10'],
+  ['12', 'through', '0.40\n0.16\n0.06'],
+];
+for (const [number, part, printed] of PRINTS) {
+  test(`lesson ${number} prints what its comments promise: ${part}`, async () => {
+    const file = `print-${number}-${part}.js`;
+    await save(file, await sample(number, part));
+    assert.equal((await node(file)).trim(), printed);
+  });
+}
 
-test('lesson 2: six tests pass, and one of them catches the $20 mistake', async () => {
-  const [rule, tests] = await snippets('02');
-  await save('discount.js', rule);
-  await save('discount.test.js', tests);
-  assert.equal(await passes('discount.test.js'), 6);
-
-  await save('discount.js', rule.replace('totalCents < rule.minimumCents', 'totalCents <= rule.minimumCents'));
-  await assert.rejects(passes('discount.test.js'), ({ stdout }) => /# pass 5/.test(stdout) && /not ok \d+ - works on an order of exactly \$20/.test(stdout));
+test('lesson 2: four tests pass, and one of them catches the $20 mistake', async () => {
+  const code = await sample('02', '// discount.test.js');
+  await save('discount.test.js', code);
+  assert.equal(await passes('discount.test.js'), 4);
+  assert.ok(code.includes('cents < 2000'));
+  await save('discount.test.js', code.replace('cents < 2000', 'cents <= 2000'));
+  await assert.rejects(passes('discount.test.js'), ({ stdout }) => /# pass 3/.test(stdout) && /not ok \d+ - \$20 is enough/.test(stdout) && /2000 !== 1800/.test(stdout));
 });
 
 test('lesson 3: the database refuses a second use', async (t) => {
-  const [store, tests] = await snippets('03');
   try {
     await import('node:sqlite');
   } catch {
     t.skip('this version of Node.js has no built-in SQLite');
     return;
   }
-  await save('code-uses.js', store);
-  await save('code-uses.test.js', tests);
+  await save('code-uses.test.js', await sample('03', '// code-uses.test.js'));
   assert.equal(await passes('code-uses.test.js'), 1);
 });
 
-test('lesson 4: the checkout works with a fake world', async () => {
-  const [checkout, tests] = await snippets('04');
-  await save('checkout.js', checkout);
-  await save('checkout.test.js', tests);
-  assert.equal(await passes('checkout.test.js'), 3);
+test('lesson 4: a refused payment sends no email, and the test would notice one', async () => {
+  const code = await sample('04', '// checkout.test.js');
+  await save('checkout.test.js', code);
+  assert.equal(await passes('checkout.test.js'), 1);
+  assert.ok(code.includes('if (ok) await send'));
+  await save('checkout.test.js', code.replace('if (ok) await send', 'await send'));
+  await assert.rejects(passes('checkout.test.js'));
 });
 
-test('lesson 5: waiting for the answer passes', async () => {
-  const [code] = await snippets('05');
-  await save('wait.test.js', code);
-  assert.equal(await passes('wait.test.js'), 1);
+test('lesson 5: waiting until the answer is there works for a slow answer', async () => {
+  const code = await sample('05', 'async function waitFor');
+  const page = `import assert from 'node:assert/strict';
+    const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+    const page = { total: '' };
+    setTimeout(() => { page.total = '$57.60'; }, 300);\n`;
+  await save('wait.js', `${page}${code}\nconsole.log('there');\nawait assert.rejects(waitFor(() => false, 60), /Waited too long/);`);
+  assert.equal(await node('wait.js'), 'there\n');
 });
 
-test('lesson 9: the rollout gives the shares the lesson shows', async () => {
-  const [rollout, example] = await snippets('09');
-  await save('rollout.js', rollout);
-  await save('example.js', example);
-  assert.equal(await node('example.js'), '505\n2473\n0\ntrue\n');
-});
-
-test('lesson 10: the corrected end date includes all of December 31', async () => {
-  const [code] = await snippets('10');
-  await save('active.test.js', code);
-  assert.equal(await passes('active.test.js'), 1);
+test('lesson 12: the check after a release tells a working page from a broken one', async () => {
+  const { createServer } = await import('node:http');
+  await save('smoke.js', await sample('12', '// smoke.js'));
+  let checkout = 'Discount code';
+  const server = createServer((request, response) => response.end(request.url === '/' ? 'Add to cart' : checkout)).listen(0, '127.0.0.1');
+  await new Promise((ready) => server.once('listening', ready));
+  const site = `http://127.0.0.1:${server.address().port}`;
+  try {
+    assert.equal(await node('smoke.js', site), 'ok     /\nok     /checkout\n');
+    checkout = 'Something went wrong'; // and the status is still 200
+    await assert.rejects(node('smoke.js', site), ({ code, stdout }) => code === 1 && stdout === 'ok     /\nBROKEN /checkout\n');
+  } finally {
+    server.close();
+  }
 });

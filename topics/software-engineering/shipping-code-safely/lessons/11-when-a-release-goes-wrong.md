@@ -1,143 +1,159 @@
 # 📍 Lesson 11 of 12 — When a Release Goes Wrong
 
-**Quick Recall (from Lessons 9 and 10):**
-1. *Why isn't "no errors" enough to call a release healthy?* → People might be unable to finish what they came for, without anything crashing.
-2. *What is the difference between deploying and releasing?* → Deploying puts code on the servers. Releasing lets people use it.
+Sooner or later, something gets through. Then two times matter: how long until you **notice**, and how long until it's **undone**. Both can be prepared.
 
-**Recap:** You've done everything well, and it's 6:05 on a Friday evening. Checkouts are failing. This will happen to you one day. What you do in the next ten minutes matters more than how it happened.
+## Find out before your customers tell you
 
-## Definition & Framing
+**Monitoring** means that the live system measures itself all the time. An **alert** calls someone when a measurement leaves its normal range.
 
-An **incident** is any time your users can't do what they came to do. The most important rule fits in one line: **stop the harm first, and find the cause afterwards.**
+A good alert is about what people experience: "Fewer than half of the payments are going through." A poor one is about a machine: "The processor is at 85%." That may be harmless, and nobody knows what to do about it.
 
-If a pipe bursts in your kitchen, you don't begin by studying the pipe. You turn off the water at the main tap. Then, with a dry floor and a clear head, you look for the crack. **A rollback is the main tap.** It's there so that you don't have to be clever under pressure.
+If an alert goes off and there's nothing to do, change it or remove it. After ten false alarms, nobody runs for the eleventh.
 
-## Deep Explanation
+Mark every release in the same charts. If errors start rising two minutes after one, you have your first suspect.
 
-### Know before your users tell you
+## Stop the harm first
 
-You can't stop harm that you don't know about. **Monitoring** collects numbers from the live store all the time, and an **alert** wakes somebody up when one of them looks wrong. Start with the few that matter most:
+It's tempting to look for the cause right away. But while you search, people keep running into the problem. So first make it stop, and then find out why it happened:
 
-- The share of requests that **fail**
-- How long the **slow** pages take
-- **Orders per minute.** If it suddenly drops to zero, something is broken, even if nothing reports an error.
-
-An alert should mean "a person must act now". If it goes off every night and nobody does anything, it has become a flaky test.
-
-Mark every release on the same graph. "Errors started at 6:02, and we released at 6:00" solves most mysteries in one look.
-
-### Four ways out
-
-| Way out | How long | Use it when |
+| What you can do | Takes | Works if |
 |---|---|---|
-| **Switch it off** | Seconds | The new part is behind a feature flag |
-| **Roll back** to the last good version | Minutes | The change can be undone cleanly |
-| **Fix forward** with a new release | Half an hour or more | Going back would do more damage |
-| **Restore a backup** | An hour or more, and you lose data | The data itself is destroyed |
+| **Turn off the flag** | Seconds | The new part has one |
+| **Roll back**: put the previous version back | Minutes | The old code can still work with the data |
+| **Fix forward**: repair it and release again | Half an hour or more | You already know the cause |
+| **Restore a backup** | Hours | Data was destroyed. Everything since the backup is lost |
 
-Start at the top and go down only if you have to. A small fix looks tempting: "It's one line, I can see it!" But it needs a test, a review, and a release, and you're writing it under stress. Meanwhile, every minute costs orders. Roll back first. The bug will still be there tomorrow, and you'll fix it better after some sleep.
+Start at the top. You choose the next one only if the one above isn't possible.
 
-```diagram-flow
-Notice it -> Tell people -> Stop the harm -> Find the cause -> Fix it calmly -> Learn from it
-caption: Finding the cause comes fourth, not first.
-```
+The second row has a condition that's easily forgotten, and the next two sections are about it.
 
-"Tell people" is on the list for a good reason. One short message, such as "Checkout is failing, we're rolling back, next update in 15 minutes", stops ten people from asking and two people from fixing the same thing in opposite ways.
+## Going back doesn't take the database back
 
-### The rollback that makes it worse
+Rolling back replaces the **code**. The database stays as it is, with everything that has been changed and saved in it.
 
-Rolling back swaps the **code** for the old version. It doesn't swap the **database**. That's where people get hurt.
+Suppose a release renames a column from `total` to `total_cents`. The new code is fine, but something else is wrong, and you go back. The old code asks for `total`, and there's no such column anymore. Now nothing works at all. The way back is gone at the very moment you need it.
 
-Suppose your release renamed the column `total` to `total_cents`, and new code went out with it. The new code has a bug, so you roll back. Now the old code is running, and it asks for `total`, which is gone. Before, 30% of checkouts failed. Now all of them do.
+It's no better on the way there. During a rolling release, old and new servers run side by side for a while, and one of the two always looks for a column that doesn't exist.
 
-Knight Capital, from Lesson 9, met something similar. While orders were flying out, its staff removed the new code from the seven servers that had it. But the new code was the good part. The old code on those servers woke up as well, and the losses grew.
+## Change it in small steps
 
-So before you roll back, ask one question: **"Can the old code still live with everything that this release changed?"**
+The solution is to have both for a while. First you **expand** the table, then you move over, and only at the end you **contract** it:
 
-### Changing a column without burning the bridge
+| Step | Table | Code saves | Code reads |
+|---|---|---|---|
+| 1. Add the new column | both | old | old |
+| 2. Save to both | both | both | old |
+| 3. Copy the older rows | both | both | old |
+| 4. Read the new one | both | both | new |
+| 5. Save only the new one | both | new | new |
+| 6. Remove the old column | new | new | new |
 
-The answer is to never remove something in the same release that stops using it. Go in steps, and make sure that the version before and the version after both work. This is called **expand and contract**:
+The order matters. If you copy the old rows **before** the code saves to both, then every order that comes in between is missing from the new column.
 
-![Renaming a column in four safe steps: add the new one, write both, read the new one, and only then remove the old one](assets/safe-column-change.svg)
+Up to step 4, the old column has every order, so you can go back to any earlier version. With step 5, that ends: new orders are no longer in the old column. So wait before you take it, for some days or weeks, until you're sure.
 
-> **How to read this diagram:** Time runs from left to right, and each step is one release. The upper boxes are the old database column, and the lower ones are the new column. The old one stays, complete and up to date, through the first three releases, so you can go back one step at any moment. Only the last release closes the door, and it waits until you're sure that you won't need to go back.
-
-It's four small releases instead of one. It feels slow. But each one is safe, and on the evening when something goes wrong, it's the difference between ten minutes and a lost weekend.
-
-### Finding the bad change
-
-The store is stable again. Which change did it? If the release was small, you already know. If not, Git can search for you. **`git bisect`** picks a version halfway between a good one and a bad one, tests it, and throws half away. Then it does it again.
-
-It is the same trick as finding a name in a phone book. In a history of 30 changes, it needs about five tests, not 30. In a thousand, about ten.
-
-### Learn from it, without blame
-
-Afterwards, write one page: what happened, when, who was affected, and what will make it less likely. This is called a **postmortem**. Good teams keep it **blameless**. It's not because nobody made a mistake. It's because "Ben should be more careful" fixes nothing. If one tired person can break the store with one command, the problem is that they **could**.
-
-A famous example is from January 2017. An engineer at GitLab, working late on a database problem, deleted data from the wrong server. That was a human slip. What turned it into a disaster was the next discovery: the backups that they counted on **weren't there**. The backup job had been failing, and nobody had noticed. About six hours of data was lost. GitLab published the whole story, including its own mistakes, and many teams went and tested their backups that week.
-
-Have you ever restored one of yours?
-
-## Interactive Sandbox Lab
-
-```sandbox
-type: ship-incident
-title: Live Lab — Recover a Failing Release
-prompt: It is 6:05 pm, and 30% of checkouts are failing. Choose what to do, watch the error graph, and see how many orders each decision costs. One of the three releases has a trap in it.
-```
-
-## Real-World Code Snippet
-
-This is the safe way to rename a column, written for PostgreSQL. Each block is its own release, with hours or days in between:
+In SQL (this is PostgreSQL), the table's part looks like this:
 
 ```sql
--- Release 1. Add the new column. The old code doesn't notice it.
-ALTER TABLE orders ADD COLUMN total_cents INTEGER;
+-- Step 1
+ALTER TABLE orders
+  ADD COLUMN total_cents INTEGER;
 
--- Release 2. New code saves both columns, and still reads the old one.
-INSERT INTO orders (customer_id, total, total_cents) VALUES (1, 64.00, 6400);
+-- Step 3: in small batches if it's large
+UPDATE orders
+SET total_cents = ROUND(total * 100)
+WHERE total_cents IS NULL;
 
---   Then fill in the older rows. On a big table, do this in small batches.
-UPDATE orders SET total_cents = ROUND(total * 100) WHERE total_cents IS NULL;
+-- Before step 5: the old one may be empty
+ALTER TABLE orders
+  ALTER COLUMN total DROP NOT NULL;
 
--- Release 3. New code reads total_cents. It still saves both,
--- so you can go back to release 2 at any time.
-
--- Release 4, once you are sure. First let the old column be empty,
--- then stop saving it, and only then remove it.
-ALTER TABLE orders ALTER COLUMN total DROP NOT NULL;
+-- Step 6
 ALTER TABLE orders DROP COLUMN total;
 ```
 
-And these are the Git commands for the calm part afterwards:
+In the lab, you try the quick way first, and then find the order in which you can always go back.
 
-```bash
-# Undo one change by adding its opposite. The history stays honest.
-git revert 4de3503
-
-# Which change broke it? Say what is bad now and what was good before,
-# then let a test decide.
-git bisect start
-git bisect bad                 # the version I have now is broken
-git bisect good v1             # version v1 was fine
-git bisect run node --test discount.test.js
-git bisect reset               # go back to where I was
+```sandbox
+type: ship-incident
 ```
 
-In a practice project with 30 changes since `v1`, this found the bad one after five tests. It was called "Tidy up the minimum check". Nobody would have suspected that one, which is the best reason to let a test do the looking.
+## Find the change that did it
 
-## Gotchas / Common Misconceptions
+When the harm has stopped, you can look for the cause. If it worked last week and now it doesn't, one of the changes in between did it. With 1,000 changes, you don't have to try them all. Test the one in the middle. If it's good, the bad one comes later, and if it's bad, it's this one or an earlier one. Every test halves what's left:
 
-- **"I can see the bug, so I'll just fix it."** You might be right. Roll back first anyway. Being right takes 40 minutes, and rolling back takes ten.
-- **"We can always roll back."** Only if you have practiced it, and only if the database hasn't moved on. Try it on a quiet Tuesday.
-- **"We have backups."** You have files. They become backups on the day you restore one and check what is in it.
+```js
+const tests = (changes) =>
+  Math.ceil(Math.log2(changes));
 
-## Active Recall Check
+console.log(tests(30), tests(1000));
+// 5 10
+```
 
-1. Checkouts started failing right after a release. You can see the bug, and it's a one-line fix. What do you do first, and why?
-2. A release renames a database column. Why might rolling back make things worse, and how could the rename have been done safely?
+Git does the bookkeeping. If you give it a command that checks for the problem, it does the whole search alone:
 
-## Model Answer
+```bash
+git bisect start
+git bisect bad
+git bisect good v1.4
+git bisect run node --test price.test.js
+git bisect reset
 
-1. **Stop the harm first:** switch the feature off, or roll back to the last good version. Even a one-line fix needs a test and a release, and it's easy to make a second mistake under pressure. Every minute costs orders. Once the store works again, fix the bug calmly.
-2. A rollback brings back the **old code** but not the **old database**. The old code asks for a column that no longer exists, so everything fails. The safe way is **expand and contract**: add the new column, save both, switch reading to the new one, and remove the old one in a later release. Then every step can be undone.
+# then take that one change back
+git revert 4de3503
+```
+
+`git revert` adds a new commit that does the opposite. The history keeps what happened, and nobody's copy gets out of step.
+
+This works well when commits are small and each of them runs. If the search ends at a commit with 900 lines, you have to continue by hand.
+
+## Learn from it, without blame
+
+A few days later, write down what happened. This is a **postmortem**, and it's useful when it answers these questions:
+
+1. What did people notice, and for how long?
+2. How did we find out, and could it have been sooner?
+3. What stopped it?
+4. Why did it get through each of our checks?
+5. What do we change, who does it, and by when?
+
+"Someone made a mistake" isn't an answer to number 4, because someone always will. Ask what made the mistake easy and hard to see. If people are afraid of being blamed, they stop telling you, and you learn nothing. That's why this is called **blameless**.
+
+The first thing to change is nearly always a test that fails on exactly this problem.
+
+## A backup is only one if it can be restored
+
+Backups fail quietly. The file is empty, the password is lost, or one table was never included. You only notice when you need it. So practice: **restore a backup** into an empty system at regular intervals, and measure how long it takes. That's also the only honest answer to "How long would we be down?"
+
+```quiz
+title: The way back
+
+# pick
+Errors triple right after a release. The new part has a flag. What's first?
+- Search the log for the cause | That can take an hour, and people run into it all the while.
+* Turn off the flag | It takes seconds, and then you can search in peace.
+- Write a repair and release it | You don't know the cause yet, and the harm goes on.
+
+# order
+You want to move from an old column to a new one. Put the steps in order.
+1. Add the new column
+2. Save to both columns
+3. Copy the older rows
+4. Read from the new column
+5. Remove the old column
+= If you copy before saving to both, the orders in between are missing. If you read before copying, all the older ones are.
+
+# guess
+One of 500 changes broke something. How many tests does it take if each one halves what's left?
+scale: 1 to 500 log
+unit: tests
+answer: 9
+within: 1.4
+= 2⁹ = 512. Twice as many changes would need only one more test.
+
+# pick
+A team has backed up its database every night for two years. What's the most useful question?
+- How large are the files? | A large file can be unusable as well.
+* When did we last restore one? | Until someone has tried, nobody knows whether it works.
+- Could we do it every hour? | More of them only help if they can be restored.
+```

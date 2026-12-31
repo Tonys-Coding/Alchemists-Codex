@@ -11,9 +11,27 @@ const TOPICS = new URL('../topics/', import.meta.url);
 const PHONE = { width: 390, height: 844 };
 const SMALL_PHONE = { width: 375, height: 667 };
 const COURSE = '#/databases/how-databases-work';
-/** A course whose lessons still end with an open question, and whose labs open on a sheet. */
-const OPEN = { folder: 'software-engineering/shipping-code-safely', name: 'Shipping Code Safely', title: 'Commits, Branches & Pull Requests', next: 'Reviewing Code' };
-const OPEN_LESSON = `#/${OPEN.folder}/lesson/6`;
+/** The written courses end their lessons with a quiz. A course of the learner's own can end them with an open question, as this one does. */
+const OPEN = { folder: 'software-engineering/open-questions', name: 'Open Questions', lessons: ['Small Steps', 'Second Looks'] };
+const OPEN_LESSON = `#/${OPEN.folder}/lesson/1`;
+
+async function writeOpenCourse(topicsDir) {
+  const row = (title, i) => `| ${i + 1} | ${title} | Why it helps | 🟢 | ⬜ |`;
+  const files = {
+    'meta.json': JSON.stringify({ title: OPEN.name, category: 'software-engineering', familiarity: 'new' }),
+    'syllabus.md': `# ${OPEN.name}\n\n| # | Title | Covers | Level | Status |\n|---|---|---|---|---|\n${OPEN.lessons.map(row).join('\n')}\n`,
+  };
+  OPEN.lessons.forEach((title, i) => {
+    files[`lessons/0${i + 1}-part.md`] =
+      `📍 Lesson ${i + 1} of 2 — ${title}\n\n## What it is\n\nMost teams keep their changes small.\n\n` +
+      `${'A paragraph of lesson text.\n\n'.repeat(40)}## Active Recall Check\n\nWhy does part ${i + 1} help?\n\n## Model Answer\n\nBecause it is **small**.\n`;
+  });
+  for (const [name, content] of Object.entries(files)) {
+    const file = path.join(topicsDir, OPEN.folder, name);
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, content);
+  }
+}
 
 describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROME_PATH to run these)' }, () => {
   let chrome;
@@ -30,6 +48,7 @@ describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROM
   beforeEach(async () => {
     topicsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'concept-atelier-phone-'));
     await fs.cp(TOPICS, topicsDir, { recursive: true, filter: (source) => path.basename(source) !== 'notes.json' });
+    await writeOpenCourse(topicsDir);
     server = createAppServer({ topicsDir });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     baseUrl = `http://127.0.0.1:${server.address().port}/`;
@@ -94,13 +113,13 @@ describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROM
     await page.waitFor(() => document.querySelector('#ph-compare h3')?.textContent === 'Model answer');
 
     await page.tap('[data-act="finish"]');
-    await page.waitFor(() => document.querySelector('dialog.ph-sheet')?.textContent.includes('Pull Requests, sealed'));
+    await page.waitFor(() => document.querySelector('dialog.ph-sheet')?.textContent.includes('Small Steps, sealed'));
     const notes = await readNotes(OPEN.folder);
-    assert.equal(notes.lessons['6'].answer, 'My own words');
-    assert.equal(notes.reviews['6'].due, addDays(dayKey(), 1));
+    assert.equal(notes.lessons['1'].answer, 'My own words');
+    assert.equal(notes.reviews['1'].due, addDays(dayKey(), 1));
 
     await page.tap('dialog.ph-sheet a', 'Next:');
-    await waitForHeading(OPEN.next);
+    await waitForHeading(OPEN.lessons[1]);
     assert.equal(await page.evaluate(() => document.querySelectorAll('dialog[open]').length), 0);
   });
 
@@ -121,18 +140,6 @@ describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROM
     await open(OPEN_LESSON);
     await page.tap('[aria-label="Back"]');
     await waitForHeading(OPEN.name);
-  });
-
-  test('closing a lab returns to the same place in the lesson', async () => {
-    await open(OPEN_LESSON);
-    await page.tap('.ph-lab-card .ph-button');
-    await page.waitFor(() => Boolean(document.querySelector('dialog.ph-lab[open]')));
-    const top = await page.evaluate(() => window.scrollY);
-    assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Check the one big pull request, and see what is wrong with it.');
-    await page.tap('dialog.ph-lab [data-act="close-lab"]');
-    await page.waitFor(() => !document.querySelector('dialog.ph-lab[open]'));
-    assert.equal(await page.evaluate(() => window.scrollY), top);
-    assert.equal(await heading(), OPEN.title);
   });
 
   test('today’s reviews are answered one at a time', async () => {
@@ -224,11 +231,11 @@ describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROM
     await page.waitFor(() => document.activeElement.id === 'ph-answer');
     await type('First half, ');
     const lessons = path.join(topicsDir, OPEN.folder, 'lessons');
-    const file = path.join(lessons, (await fs.readdir(lessons)).find((name) => name.startsWith('06')));
+    const file = path.join(lessons, '01-part.md');
     await fs.writeFile(file, (await fs.readFile(file, 'utf8')).replace('Most teams keep', 'Put simply, most teams keep'));
     await page.waitFor(() => document.querySelector('#ph-prose').textContent.includes('Put simply, most teams keep'));
     await type('second half');
     await page.waitFor(() => document.querySelector('#ph-answer-status').textContent === 'Saved');
-    assert.equal((await readNotes(OPEN.folder)).lessons['6'].answer, 'First half, second half');
+    assert.equal((await readNotes(OPEN.folder)).lessons['1'].answer, 'First half, second half');
   });
 });

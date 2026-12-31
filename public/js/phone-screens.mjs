@@ -1,5 +1,5 @@
 /** The phone screens outside a lesson: the four tabs and the pages under them. Each function returns HTML. */
-import { escapeHtml } from './lab-log.mjs?v=1';
+import { escapeHtml } from './lab-log.mjs?v=2';
 import {
   QUIZ_BANKS,
   buildFlashcards,
@@ -9,13 +9,13 @@ import {
   formatRelativeDate,
   getLastVisited,
   resolveContinueTarget,
-} from './dashboard.mjs?v=18';
-import { courseFront } from './course-form.mjs?v=2';
-import { renderMarkdown } from './markdown.mjs?v=15';
-import { DONE_SEAL, EMBLEM, ICONS, WAX_SEAL, bar, beads, group, row, tile, titleHtml } from './phone-parts.mjs?v=4';
-import { renderRatings } from './recall-card.mjs?v=6';
+} from './dashboard.mjs?v=19';
+import { courseFront } from './course-form.mjs?v=3';
+import { renderMarkdown } from './markdown.mjs?v=16';
+import { DONE_SEAL, EMBLEM, ICONS, WAX_SEAL, bar, beads, group, row, tile, titleHtml } from './phone-parts.mjs?v=5';
+import { renderRatings } from './recall-card.mjs?v=7';
 import { buildReviewQueue, dayKey, describeDay, reviewDay } from './review.mjs?v=1';
-import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=15';
+import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=16';
 
 export const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export const courseHref = ({ category, slug }) => `#/${category}/${slug}`;

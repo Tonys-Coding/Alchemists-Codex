@@ -30,7 +30,7 @@ export function highlightCode(code, lang = '') {
   const source = String(code || '');
   const normalizedLang = String(lang || '').toLowerCase();
   // Plain text has no keywords. Words like "with" and "from" are just words in it.
-  if (normalizedLang === 'text') return escapeHtml(source);
+  if (['text', 'markdown'].includes(normalizedLang)) return escapeHtml(source);
   const tokenPattern =
     /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|#[^\n]*|--[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b)/g;
 

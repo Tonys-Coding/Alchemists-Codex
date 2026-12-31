@@ -1,114 +1,32 @@
 # 📍 Lesson 8 of 12 — Automatic Checks (CI)
 
-**Quick Recall (from Lessons 5–7):**
-1. *What does 100% code coverage prove?* → Every line ran. It doesn't prove that anybody checked the results.
-2. *Git merged two branches without a conflict. Is the result safe?* → Not for certain. Git compares text, not meaning.
+Tests only help if they run. People forget, and everyone's computer is a little different. So a server runs them, for every change, in the same way each time. This is **continuous integration**, or CI.
 
-**Recap:** You have tests and reviews. Both depend on people remembering. At six o'clock on a Friday, somebody will forget to run the tests. This lesson makes that impossible.
+## A clean computer for every run
 
-## Definition & Framing
+For each run, the service starts an empty computer, fetches your code, installs what it needs, and runs your commands. Afterward the computer is thrown away.
 
-**Continuous integration**, or CI, means that a machine checks every change automatically, as soon as you share it. The list of steps it runs is called a **pipeline**.
+That's slower than on your laptop, and it's also the point. If it works there, it doesn't depend on something that only you have: a file you never committed, a newer version of Node, or a setting from two years ago.
 
-Think of the barrier at a train station. It doesn't matter who you are, how rushed you are, or how honest you look. It checks every ticket, every time, in the same way. **CI is that barrier for your main branch.** It never gets tired, and it never makes an exception for the boss.
+## The words
 
-## Deep Explanation
-
-### What the machine actually does
-
-When you push a commit, a service such as GitHub Actions or GitLab CI starts a **clean, empty computer** in the cloud. It then does what you would do by hand:
-
-1. Download your code.
-2. Install the packages it needs.
-3. Run the checks.
-4. Put a green check or a red cross on your pull request.
-5. Throw the computer away.
-
-"Clean and empty" is important. Your laptop has years of settings and leftovers. If your code depends on one of them, it works for you and nobody else. The empty computer finds that out right away.
-
-### CI and CD
-
-You'll see these two together as **CI/CD**:
-
-- **Continuous integration:** every change is checked.
-- **Continuous delivery:** every change that passes is **ready** to release, and a person presses the button.
-- **Continuous deployment:** every change that passes is released **by itself**.
-
-![Three changes move through a pipeline: the first fails its unit tests, the second fails a later test, and the third passes everything and is released (Wikimedia Commons, CC BY-SA 4.0, by Grégoire Détrez, original by Jez Humble)](assets/wikimedia/continuous-delivery.svg)
-
-> **How to read this diagram:** Time runs from top to bottom, and each column is one stage. The first change fails at the unit tests, shown in red, and the answer goes straight back to the team. The second gets one stage further before it fails. The third passes everything and reaches the release. Notice how early the first one stopped. Nobody waited for the slow tests to learn that it was broken.
-
-### Put the checks in a sensible order
-
-A pipeline that takes 40 minutes will be ignored. Three ideas keep it quick:
-
-**Quick checks first.** A linter takes ten seconds. Browser tests take minutes. If you made a typo, you want to hear about it in seconds.
-
-**Run things side by side.** Unit tests and browser tests don't need each other. Give each one its own computer, and the wait is as long as the **slowest** one, not the sum of them all.
-
-**Keep what doesn't change.** Downloading the same packages every time is a waste. A **cache** keeps them between runs.
-
-Here are the numbers for our store. These are the same ones the lab uses:
-
-| Setup | A good change is live after |
-|---|---|
-| One check after another, no cache | 5 min 40 s |
-| With a cache | 5 min 5 s |
-| Side by side | 4 min 10 s |
-| Side by side, with a cache | 3 min 35 s |
-
-### A red cross has to mean stop
-
-This is the step that people miss. Running the checks is only half the job. **Something has to happen when they fail.** There are two gates to close:
-
-1. **Before the merge.** Tell GitHub or GitLab that these checks are *required*. Then the merge button stays locked until they are green. On GitHub you'll find this under **rulesets** or branch protection.
-2. **Before the release.** The release step has to **wait** for the checks. If it only waits for the build, a change with failing tests goes live, and the red cross appears a few minutes later, when it's too late.
-
-That second mistake is surprisingly common, because everything looks right. The tests run. The site updates. Only nobody ever connected the two.
-
-```diagram-compare
-BAD: The release waits for the build | Tests run beside it | They fail | The broken change is already live
-GOOD: The release waits for every check | Tests fail | The release never starts | Shoppers notice nothing
-caption: The same tests and the same failure. The only difference is one line in the pipeline.
+```diagram-flow
+Trigger: a push or a pull request -> Workflow: the whole recipe -> Job: runs on its own computer -> Step: one command
+caption: One trigger starts a workflow. It has jobs, and each job has steps
 ```
 
-### Keep the main branch green
+A **step** passes if its command ends with the code 0. Test runners and linters end with another number when they find something. That number is all the service needs to know, so any program can be a check.
 
-If `main` is broken, everyone who starts a new branch gets the broken version too. So a red `main` is the first thing to fix, before any new work. The quickest fix is usually to **undo** the change that broke it, and then sort it out calmly on a branch.
+## A recipe
 
-It works the other way, too. If `main` is red half the time because of flaky tests, nobody reacts to red any more. Lesson 5 is what makes this lesson work.
-
-### The same idea in different tools
-
-| Idea | GitHub Actions | GitLab CI |
-|---|---|---|
-| The file | A YAML file in `.github/workflows` | `.gitlab-ci.yml` |
-| A group of steps on one computer | `job` | `job` |
-| Wait for another job | `needs:` | `needs:`, or the order of `stages:` |
-| Keep downloads | `cache` | `cache:` |
-| Run for each pull request | `on: pull_request` | `rules:` with merge request pipelines |
-
-Others, such as Jenkins, CircleCI, and Buildkite, use different words for the same few ideas.
-
-## Interactive Sandbox Lab
-
-```sandbox
-type: ship-pipeline
-title: Live Lab — Build a Pipeline That Stops Bad Changes
-prompt: Send good and broken changes through your pipeline. First let a broken one go live, then stop it, and then make the whole thing quick enough that nobody wants to skip it.
-```
-
-## Real-World Code Snippet
-
-This is a complete pipeline for GitHub Actions. It assumes that your project has scripts called `lint`, `test`, and `test:browser`:
+This file is for GitHub Actions. It goes in `.github/workflows/checks.yml`:
 
 ```yaml
 name: Checks
-
 on:
-  pull_request:          # every pull request
+  pull_request:
   push:
-    branches: [main]     # and every change that lands on main
+    branches: [main]
 
 jobs:
   quick:
@@ -118,12 +36,12 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm     # keep downloaded packages between runs
-      - run: npm ci      # install exactly the versions in the lock file
+          cache: npm
+      - run: npm ci
       - run: npm run lint
       - run: npm test
 
-  browser:               # runs beside "quick", on its own computer
+  browser:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -135,30 +53,103 @@ jobs:
       - run: npm run test:browser
 
   release:
-    needs: [quick, browser]                 # wait for both, and stop if either fails
-    if: github.ref == 'refs/heads/main'     # never release from a pull request
+    needs: [quick, browser]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - run: ./scripts/release.sh
 ```
 
-The most valuable line is `needs: [quick, browser]`. Delete it, and all three jobs start together, and the release no longer cares whether the tests pass.
+- `on` is the trigger: every pull request, and every change on `main`.
+- `quick` and `browser` don't wait for each other. They run **at the same time**, on two computers.
+- `npm ci` installs exactly the versions in the lock file, so that every run uses the same ones.
+- `cache: npm` keeps downloaded packages for the next run.
+- `needs` makes `release` wait until both have **passed**.
+- `if` keeps a pull request from releasing anything.
 
-Then open the repository's settings on GitHub and make `quick` and `browser` required, so that nobody can merge around them.
+## Make it fast
 
-## Gotchas / Common Misconceptions
+If a check takes 20 minutes, people start something else and forget about it. So the time matters. Two things save most of it: running jobs side by side, and not downloading everything again for each run.
 
-- **"We have CI, so broken code can't go live."** Only if the release waits for it. Check it once on purpose: open a pull request with a failing test, and make sure you're stopped.
-- **A skipped job can count as a pass.** On GitHub, a job that is skipped by an `if:` reports success. So put a condition like that on the release, not on a check that you rely on.
-- **Secrets in the pipeline file.** Passwords belong in the service's own secret store. Anything in the file can be read by everybody who can read the code.
+Here are the same jobs in three arrangements. Installing takes 40 seconds, or 5 with a cache. Linting takes 10, unit tests 25, browser tests 150, the build 30, and the release another 30:
 
-## Active Recall Check
+| Arrangement | Until it's released |
+|---|---|
+| One after another, on one computer | 4:45 |
+| On three computers, side by side | 3:40 |
+| Side by side, with a cache | 3:05 |
 
-1. The tests run on every change, but a change with a failing test still went live. How is that possible, and what is the fix?
-2. Your pipeline takes 20 minutes, and people have started to work around it. Name three ways to make it quicker without removing a check.
+Adding more computers won't get you below that. The browser tests alone take 2:30, and everything waits for them. The longest chain of steps that have to wait for each other is the **critical path**. To get faster, you have to shorten that, for example by splitting the browser tests into two halves.
 
-## Model Answer
+Speed also means **finding out early**. Within one job, put the quickest check first. A typing mistake should stop the run after 10 seconds, and not after three minutes.
 
-1. The release **didn't wait for the tests**. It started beside them, or it waited only for the build. Make the release **depend on every check**, which is `needs:` on GitHub Actions. Also make the checks **required**, so that a red pull request can't be merged. Then prove it once, with a test that fails on purpose.
-2. Run the **quick checks first**, so simple mistakes are reported in seconds. Run the checks **side by side** on separate computers, so you wait only for the slowest. Keep downloaded packages in a **cache**. After that, look at the slowest tests and see whether a smaller kind of test could catch the same bugs.
+In the lab, you arrange the jobs yourself and send changes through.
+
+```sandbox
+type: ship-pipeline
+```
+
+## Two gates
+
+Checks that nobody has to obey are decoration. There are two places where they need to be able to say no:
+
+1. **Before merging.** In the settings of the repository, mark the checks as required for `main`. Then the merge button stays locked until they're green.
+2. **Before releasing.** `needs` lists the jobs that must pass first. A job that's missing from the list isn't waited for, and the release goes out while it's still running, or although it failed.
+
+Watch out for skipped jobs. On GitHub, a job that's skipped because of its `if` reports success. So a required check that never ran can look like one that passed.
+
+## When main is red
+
+If `main` is broken, everyone who starts from it is stuck, and any new failure hides behind the old one. So it comes before other work. The quickest repair is usually to take the last change back, and to look for the cause in peace.
+
+## CI, delivery, deployment
+
+| Name | What's automatic |
+|---|---|
+| **Continuous integration** | Every change is merged often and checked |
+| **Continuous delivery** | And is then ready to release. A person presses the button |
+| **Continuous deployment** | And is released without anyone pressing anything |
+
+Each builds on the one before. The last one only works if you trust your checks.
+
+## Other services
+
+The ideas are the same everywhere, and only the names differ:
+
+| GitHub Actions | GitLab CI/CD |
+|---|---|
+| Workflow | Pipeline |
+| Job | Job |
+| Step | A line in `script` |
+| `.github/workflows/*.yml` | `.gitlab-ci.yml` |
+
+```quiz
+title: Before it gets through
+
+# pick
+The tests pass on your laptop and fail in CI: "Cannot find module './tax.js'". What's the likely cause?
+- The CI computer is too slow | A missing file has nothing to do with speed.
+* You never committed the file | Your laptop has it. The clean computer only gets what's in Git.
+- CI uses a different test runner | It runs the same command as you do.
+
+# guess
+Three jobs run side by side and take 60, 90, and 200 seconds. Then the release takes 30. When is it done?
+scale: 0 to 400
+unit: seconds
+answer: 230
+within: 25
+= The release waits for the slowest of the three: 200 + 30. The other two make no difference.
+
+# pick
+`release` has `needs: [build]`. The tests run side by side with the build, and they fail. What happens?
+- The release stops, because the run is red | Only the jobs in `needs` can hold it back.
+- The tests run again before the release | Nothing in the file says so.
+* The release goes out if the build passed | It never waited for the tests.
+
+# pick
+You have a linter (10 seconds), unit tests (25), and browser tests (150) in a single job. In which order do they run best?
+* From the quickest to the slowest | Simple mistakes are reported within seconds.
+- From the slowest to the quickest | A typing mistake would only show up after three minutes.
+- It doesn't matter, since all must pass | For a green run, no. For a red one, it decides how long you wait.
+```

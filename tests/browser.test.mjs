@@ -476,72 +476,45 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
     });
   });
 
-  /**
-   * How a learner finishes each lab, in lesson order.
-   * "a=b" picks a choice, "~a" flips a checkbox, "a:b" types, slides, or picks from a menu, "#a" presses an
-   * option, and anything else presses a button. "+" stands for a space.
-   */
-  const WALKTHROUGHS = {
-    'software-engineering/shipping-code-safely': {
-      'ship-bug-path': 'send bug=rule ~tests ~review send ~staging ~gradual bug=slow send',
-      'ship-pick-inputs': 'run total:20 run total:25.55 code:+save10+ run code:HELLO run',
-      'ship-test-budget': '~unit-percent ~unit-minimum ~unit-expiry ~unit-percent ~unit-minimum ~unit-expiry ~web-buy ~web-rules ~web-rules ~unit-minimum ~unit-expiry ~db-once',
-      'ship-fakes': 'test release payments=strict test ~skipZero test clock=last test clock=after test',
-      'ship-flaky': 'once many test=lamp fix=retry many fix=app many test=shared fix=data many test=apply fix=wait many',
-      'ship-split-pr': 'check format:2 column:3 rules:4 check save:5 box:5 check',
-      'ship-review': 'line2:must send line4:must line5:must line7:must line9:must send line9:suggest send',
-      'ship-pipeline': 'send gate=all send change=good order=quick ~parallel ~cache send',
-      'ship-gradual': 'release=C watch watch stop release=A percent=5 watch watch watch stop release=B percent=25 watch percent=100 watch',
-      'ship-ai-review': '#0 #fix next #0 #accept next #0 #reject next #1 #fix next #2 #reject next #1 #accept',
-      'ship-incident': 'switch id=rename rollback forward ~safeSteps rollback',
-      'ship-safety-net':
-        '~tests ~ci ~rollback ~backups team=store ~tests ~ci ~review ~gradual ~alerts ~rollback ~backups team=bank ~tests ~ci ~review ~staging ~gradual ~alerts ~rollback ~backups ~approval',
-    },
-  };
-
-  for (const [course, labs] of Object.entries(WALKTHROUGHS)) {
-    const total = Object.keys(labs).length;
-    test(`all ${total} labs in ${course} can be finished, and finishing is what marks them verified`, async () => {
-      await fs.cp(new URL(`../topics/${course}`, import.meta.url), path.join(topicsDir, course), { recursive: true });
-      page = await chrome.openPage(`${baseUrl}#/${course}/lesson/1`);
-      for (const [index, [lab, walkthrough]] of Object.entries(labs).entries()) {
-        await page.evaluate((hash) => { location.hash = hash; }, `#/${course}/lesson/${index + 1}`);
-        await page.waitFor((type) => Boolean(document.querySelector(`[data-sandbox-type="${type}"] .sb-goals`)), lab);
-        const seen = await page.evaluate((steps) => {
-          const card = document.querySelector('[data-sandbox-type]');
-          const badge = card.querySelector('.sandbox-status-badge');
-          const log = [];
-          const find = (selector) => {
-            const el = card.querySelector(selector);
-            if (!el || el.disabled) throw new Error(`cannot use ${selector}`);
-            return el;
-          };
-          for (const step of steps) {
-            log.push(badge.classList.contains('is-done'));
-            const [, name, kind, text] = step.match(/^([^=:]*)([=:]?)(.*)$/);
-            const value = text.replaceAll('+', ' ');
-            if (kind === '=') find(`[data-set="${name}"][data-value="${value}"]`).click();
-            else if (kind === ':') {
-              const input = find(`[data-input="${name}"]`);
-              input.value = value;
-              input.dispatchEvent(new Event('input', { bubbles: true }));
-            } else if (step.startsWith('~')) find(`[data-toggle="${step.slice(1)}"]`).click();
-            else if (step.startsWith('#')) find(`[data-option="${step.slice(1)}"]`).click();
-            else find(`[data-do="${step}"]`).click();
-          }
-          return {
-            early: log.includes(true),
-            done: badge.classList.contains('is-done'),
-            goals: [...card.querySelectorAll('.sb-goals li')].map((li) => li.classList.contains('is-done')),
-            blankCells: [...card.querySelectorAll('td')].filter((td) => !td.textContent.trim()).length,
-          };
-        }, walkthrough.split(' '));
-        assert.deepEqual(seen, { early: false, done: true, goals: seen.goals.map(() => true), blankCells: 0 }, lab);
-      }
+  test('a lab can be finished with the keyboard alone, and that marks it verified', async () => {
+    const course = 'software-engineering/shipping-code-safely';
+    await fs.cp(new URL(`../topics/${course}`, import.meta.url), path.join(topicsDir, course), { recursive: true });
+    const labsVerified = async () => {
       await page.evaluate(() => { location.hash = '#/'; });
       await page.waitFor(() => Boolean(document.querySelector('.ring-kpi-list')));
-      const count = await page.evaluate(() => document.querySelector('.ring-kpi-list').textContent.match(/Labs Verified\s*(\S+)/)[1]);
-      assert.equal(count, `${total}/${LAB_COUNT}`);
-    });
-  }
+      return page.evaluate(() => document.querySelector('.ring-kpi-list').textContent.match(/Labs Verified\s*(\S+)/)[1]);
+    };
+    /** Press a key on the part of the open lab whose name begins with these words. */
+    const press = async (name, key, times = 1) => {
+      for (let i = 0; i < times; i += 1) {
+        await page.evaluate((words, which) => {
+          const el = [...document.querySelectorAll('dialog.room[open] .stage [aria-label]')].find((part) => part.getAttribute('aria-label').startsWith(words));
+          el.focus();
+          if (document.activeElement !== el) throw new Error(`${words} can’t have the focus`);
+          el.dispatchEvent(new KeyboardEvent('keydown', { key: which, bubbles: true, cancelable: true }));
+        }, name, key);
+      }
+    };
+    const goOn = async (count) => {
+      await page.waitFor((met) => document.querySelectorAll('dialog.room[open] .room-seals .is-met').length === met, count);
+      await page.evaluate(() => document.querySelector('dialog.room[open] .room-next').click());
+    };
+
+    page = await chrome.openPage(baseUrl);
+    assert.equal(await labsVerified(), `0/${LAB_COUNT}`);
+    await page.evaluate((hash) => { location.hash = hash; }, `#/${course}/lesson/1`);
+    await page.waitFor(() => document.querySelector('.door-go')?.textContent === 'Step inside');
+    await page.evaluate(() => document.querySelector('.door').click());
+    await page.waitFor(() => Boolean(document.querySelector('dialog.room[open] .stage')));
+    await press('Discount', 'ArrowRight', 4);
+    await goOn(1);
+    await press('The shipping rule', 'Enter');
+    await goOn(2);
+    for (const part of ['discount', 'shipping', 'total', 'card charge', 'receipt']) await press(part, 'Enter');
+    await page.waitFor(() => document.querySelectorAll('dialog.room[open] .room-seals .is-met').length === 3);
+    await page.evaluate(() => document.querySelector('dialog.room[open] .room-exit').click());
+    await page.waitFor(() => !document.querySelector('dialog[open]'));
+    assert.equal(await page.evaluate(() => document.querySelector('.door-go').textContent), 'Go in again');
+    assert.equal(await labsVerified(), `1/${LAB_COUNT}`);
+  });
 });

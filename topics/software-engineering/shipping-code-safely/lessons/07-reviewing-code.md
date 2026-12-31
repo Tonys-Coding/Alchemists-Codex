@@ -1,141 +1,148 @@
 # 📍 Lesson 7 of 12 — Reviewing Code
 
-**Recap:** A small pull request with a clear description is waiting. Now you're on the other side of it. Somebody has asked you to look, and "looks good to me" would take five seconds. What should you do instead?
+In a **code review**, someone other than the author reads a change before it's merged. Tests check what the author thought of. A reviewer can notice what the author **didn't** think of.
 
-## Definition & Framing
+Reviews also spread knowledge. After one, two people understand the code.
 
-A **code review** is a second person reading a change before it goes in. The aim is to find real problems, share knowledge, and keep the code easy to work with.
+## What to leave to machines
 
-It's like proofreading for a friend. The writer knows what they meant, so they read what they meant and not what is on the page. **You see what is actually there, because you don't know what was intended.** Being new to the code is an advantage. If something confuses you, it'll confuse the next person too.
+Don't spend attention on spaces, missing semicolons, or unused variables. A **formatter** and a **linter** find those in seconds and never get tired. A person is needed for questions like these:
 
-## Deep Explanation
+- Is this what was asked for?
+- What happens in the case that nobody mentions?
+- Is there a simpler way?
+- Will someone understand this in a year?
 
-### What only a person can find
+## Big questions first
 
-Tests check what somebody thought of. A formatter fixes spacing. A review finds what neither can:
+Read in this order, and stop when something important is wrong:
 
-- **The wrong thing, built well.** The code gives 10% off every item. The request was 10% off the order.
-- **The missing question.** "Can one customer use this twice?"
-- **A promise broken elsewhere.** "This would also change the price on old receipts."
-- **A simpler way.** "We already have a function for this."
+1. **The description.** What should this change do, and does it make sense?
+2. **The tests.** They say what the author believes the code does. What's missing?
+3. **The heart of the change.** Find the few lines where the decision is made.
+4. **The rest.** Names, structure, and leftovers.
 
-### Look at the big things first
+If the approach is wrong, comments about names only waste time, since those lines will be gone.
 
-Most people read from top to bottom and comment on whatever they see. They leave six notes about variable names and miss that anyone can choose their own price. Read in this order instead:
+## Where does this value come from?
 
-1. **Is it the right change?** Read the description first. Does the code do that, all of that, and nothing else?
-2. **Can it hurt someone?** Look for money, passwords, personal data, and anything that deletes.
-3. **What happens when things go wrong?** An empty cart, an unknown code, a refused payment, two clicks at once.
-4. **Do the tests prove it?** For each one, ask Lesson 2's question: "What mistake would make this fail?"
-5. **Will the next person understand it?** Names, structure, leftovers.
-
-If you find something serious in step 1, stop and say so. There is no point in polishing sentences in a chapter that has to be rewritten.
-
-```diagram-flow
-Is it the right change? -> Can it hurt someone? -> What if it fails? -> Do the tests prove it? -> Is it clear?
-caption: The most expensive problems first. Spacing isn't on the list, because a tool should handle it.
-```
-
-### Never trust what comes from the browser
-
-One mistake is so common and so costly that it needs its own section. Look at this line:
+This question finds more serious bugs than any other. Pick a value that matters and follow it backward, from where it's used to where it began:
 
 ```js
-const total = cart.total;
-```
-
-It looks harmless. But `cart` was sent by the shopper's **browser**, and anyone can change what their browser sends. A shopper can edit the total to one cent and check out. The store has to work out the price itself, from its own price list.
-
-The same goes for anything that arrives from outside: user IDs, quantities, "is admin" settings. In a review, follow each value back to where it came from. **If the answer is "the user's machine", it needs checking on yours.**
-
-### Say how much it matters
-
-Six comments that all look equally important are hard to act on. So label them. Many teams use a system like this:
-
-| Label | Meaning | Example |
-|---|---|---|
-| **Must fix** | It can't go in like this | "The price comes from the browser, so a shopper can change it." |
-| **Suggestion** | Better, but your call | "`const` would be clearer here, because it never changes." |
-| **Question** | I don't understand yet | "What happens if the code is empty?" |
-| **Praise** | I liked this | "Nice test for the $20 edge." |
-
-You'll also hear **nit**, short for nitpick, which means a tiny suggestion that nobody should lose sleep over.
-
-If you find yourself writing the same nit every week, stop. Let a formatter or a **linter** do it. A linter is a tool that reads code and flags likely mistakes. People should spend their attention on things that tools can't see.
-
-### Comment on the code, not the person
-
-```diagram-compare
-BAD: Hard to hear, hard to use | “Why would you do this?” | “This is wrong.” | “You always forget the errors.”
-GOOD: Easy to hear, easy to use | “An unknown code gives no rule here, so this line crashes.” | “Could we check for that first?” | “Here is an input that shows it: HELLO.”
-caption: Say what happens, when it happens, and what might fix it.
-```
-
-A useful comment has three parts: **what** goes wrong, **when** it happens, and an **idea** for fixing it. If you can give an input that shows the problem, there is nothing left to argue about.
-
-### When you are the one being reviewed
-
-A comment on your code isn't a comment on you. Everybody's code gets them, including the most experienced person on the team. Answer each one: fix it, explain why not, or agree to do it later and write that down. If a reviewer misunderstood your code, don't only explain it in the comments. The next reader will misunderstand it too, so make the code clearer.
-
-### Good enough is the goal
-
-Don't hold a change back until it is perfect. Google's guide for reviewers says to approve once a change clearly makes the code better overall, even when it isn't perfect. Waiting has a cost, too. A pull request that sits for four days collects conflicts, and its author has moved on and forgotten the details.
-
-So answer quickly, be strict about harm, and be relaxed about taste.
-
-## Interactive Sandbox Lab
-
-```sandbox
-type: ship-review
-title: Live Lab — Review a Real Pull Request
-prompt: This change saves a discount with each order. Mark the lines that must be fixed, leave a suggestion where something is only a matter of taste, and then send your review.
-```
-
-## Real-World Code Snippet
-
-Here is the pull request from the lab after its review. Every "must fix" is dealt with:
-
-```js
-export async function placeOrder(db, payments, customer, cart, code) {
-  // addUp looks up each price in the store's own list. It ignores what the browser says.
-  const total = addUp(cart.items);
-
-  // No code, or an unknown one, means no discount. It must not stop the sale.
-  const rule = code ? await db.findCode(code) : null;
-  const off = rule ? Math.round((total * rule.percentOff) / 100) : 0;
-  const paid = total - off;
-
-  await payments.charge(customer, paid);
-  await db.saveOrder(customer, cart.items, { total, off, paid });
-  return { ok: true, message: 'Thanks for your order' };
+async function placeOrder(request, shop) {
+  const { items, total } = request;
+  await shop.charge(total);
+  await shop.save(items, total);
 }
 ```
 
-Three things to notice. The logging line is gone, because it wrote card details where they don't belong. The order now records the full price, the discount, **and** what was paid, so refunds and reports will be right. And none of these fixes needed clever code. They needed someone to ask "what if?"
+What's charged is `total`. It comes from `request`. And the request comes from the customer's browser, where anyone can change it. This shop lets its customers set their own prices.
 
-And this is how one of those comments could look:
+Your server and your database are under your control. A browser never is, even if you wrote the page. The line between the two is a **trust boundary**. Whatever crosses it has to be checked, or better, not used at all:
 
-```markdown
-**Must fix:** `cart.total` comes from the browser, so a shopper can change it.
+```js
+const PRICES = { lamp: 4000, mug: 1200 };
 
-To see it, send a cart with `"total": 1`. The order goes through for one cent.
+function totalOf(items) {
+  let sum = 0;
+  for (const { id, count } of items) {
+    const isKnown = Object.hasOwn(PRICES, id);
+    const isCount = Number.isInteger(count)
+      && count > 0 && count < 100;
+    if (!isKnown || !isCount) {
+      throw new Error('Not a valid order');
+    }
+    sum += PRICES[id] * count;
+  }
+  return sum;
+}
 
-Could we go back to `addUp(cart.items)`, which uses our own prices?
-A test with a wrong total in the cart would keep this from coming back.
+const items = [{ id: 'lamp', count: 2 }];
+console.log(totalOf(items));
+// 8000, whatever the browser says
 ```
 
-## Gotchas / Common Misconceptions
+The browser may say **what** it wants. What that costs is the shop's business.
 
-- **"The tests pass, so I only need to skim it."** The tests were written by the person who wrote the code. They share the same blind spots.
-- **"I'm too junior to review this."** Ask questions. "What happens if this is empty?" has saved more stores than any clever remark.
-- **Approving because the author is experienced.** Experienced people make mistakes in bigger changes, more confidently.
+In the lab, you trace values back to their source and test what happens when someone changes them on the way.
 
-## Active Recall Check
+```sandbox
+type: ship-review
+```
 
-1. You open a pull request. In what order do you look at things, and why not simply start at the top?
-2. You notice `const total = cart.total`, where `cart` comes from the browser. Write the review comment you would leave.
+## Four more questions
 
-## Model Answer
+| Ask | Because |
+|---|---|
+| What if this fails halfway? | The card may be charged and the order not saved |
+| What if it happens twice? | People double-click, and networks repeat |
+| What if there are none, or a million? | Lists are tested with three entries |
+| Who's allowed to do this? | Hiding a button doesn't stop anyone from calling the server |
 
-1. First, **is it the right change**, then **can it hurt someone**, then **what happens when something fails**, then **whether the tests prove it**, and only then **clarity**. If you start at the top, you spend your attention on names and spacing, and you can run out of it before you reach the problem that costs money.
-2. **Must fix:** the total comes from the browser, so a shopper can **change it** and pay one cent. Work out the price from the store's own list instead. Add a test that sends a wrong total and checks that the real price is charged. A good comment says what goes wrong, when it happens, and how it could be fixed.
+## Comments that help
+
+A useful comment says what happens, when it happens, and what could be done:
+
+```markdown
+**Must fix:** `total` comes from the
+browser. If I send `"total": 1`, two
+lamps cost me one cent. Could we add
+up our own prices here, as `totalOf`
+does?
+```
+
+Compare that with "This is insecure." The author would have to guess what you mean.
+
+Start with how serious it is. Otherwise, every remark looks like a demand:
+
+| Label | Means |
+|---|---|
+| **Must fix** | Please don't merge before this is solved |
+| **Suggestion** | I'd do it differently. You decide |
+| **Question** | I don't understand this yet |
+| **Nit** | A trifle. Ignore it if you like |
+| **Praise** | This is good, and here's why |
+
+Write about the code, and not about the person: "This loop runs once for each order", not "You forgot about large lists".
+
+## When is it good enough?
+
+Approve when the change clearly makes the program better, and nothing serious is left. It doesn't have to be the way you'd have written it. Waiting for perfection has a price, too: the branch gets older, and conflicts build up.
+
+If you don't understand a part, say so. That's a finding. If a careful reader can't follow the code today, neither will the next person who has to repair it at night.
+
+## When your own code is reviewed
+
+- **Read it yourself first**, as a pull request and not in your editor. In a different form, you'll see it with fresh eyes.
+- **Answer every comment**, even if it's only "Done".
+- **If someone misreads your code, change the code.** An explanation in the comments helps one reader. A better name helps them all.
+
+```quiz
+title: Follow the value
+
+# line
+In which line does a value that the customer controls do real harm?
+| const { items, total, note } = request;
+| const order = { items, note };
+> await shop.charge(total);
+| await shop.save(order);
+= Reading `total` is harmless. Charging it lets the customer choose the price. A strange note is only text, as long as it's shown as text.
+
+# pick
+A shop's page doesn't show the Delete button to customers. Is that enough?
+- Yes, because nobody can press what isn't there | The request can be sent without the page.
+* No, the server has to check who's asking | What the page shows is a convenience, not a protection.
+- Yes, if the button is removed and not just hidden | The server's address stays the same.
+
+# pick
+You find a wrong approach and five unclear names. What do you write?
+- All six, in the order they appear | The one that matters gets lost, and the names may be gone tomorrow.
+- The names first, since they're quick to repair | That polishes code that has to be replaced.
+* The approach, and nothing about the names yet | Once it's settled, look at what's left.
+
+# pick
+Which comment helps most?
+* "With an empty cart, this divides by zero. Return 0 here?" | It says when, what, and how it could be solved.
+- "This doesn't look right to me. Please check it again." | Check what? The author has to start from nothing.
+- "Why did you do it like this?" | It sounds like blame, and doesn't say what the concern is.
+```

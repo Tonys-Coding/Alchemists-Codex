@@ -1,170 +1,166 @@
 # 📍 Lesson 4 of 12 — Standing In for the Outside World
 
-**Quick Recall (from Lessons 2 and 3):**
-1. *Which input tells `>` and `>=` apart when the minimum is $20?* → An order of exactly $20.
-2. *Which kind of test proves that the Apply button is connected?* → A browser test.
+Some code talks to things you don't control: a payment service, an email server, the clock. You can't charge a real card every time a test runs, and you can't wait until New Year's Eve to check an end date.
 
-**Recap:** The discount rule was easy to test because it only needed numbers. The checkout is harder. It charges a card, sends an email, and looks at today's date. You don't want a test to do any of that for real.
+So tests use a **stand-in**, also called a **test double**: something that looks the same to your code and does what the test needs. The danger is that it might be kinder than the real thing.
 
-## Definition & Framing
+## What makes the outside difficult
 
-A **fake** is a stand-in that your test uses instead of something real. It looks the same from the outside, but it is quick, free, and does what you tell it.
+| Your code uses | The problem in a test |
+|---|---|
+| A payment service | It moves money, needs the network, and can't be told to fail |
+| Email | Someone receives it |
+| The clock | It's always now |
+| Random numbers | A different result every time |
+| Another company's service | It's slow, sometimes down, and may limit how often you ask |
 
-Pilots train in simulators for the same reasons. An engine failure in a simulator costs nothing, and you can repeat it ten times before lunch. But a simulator is only useful while it behaves like the real plane. **If the simulator is more forgiving than the plane, it teaches you to crash.** Keep that in mind, because it is the most important idea in this lesson.
+All of these make a test slow, unreliable, or impossible to repeat.
 
-## Deep Explanation
+## Hand it in from outside
 
-### Why not use the real thing?
+If a function fetches its own clock, a test can't change it. If it's handed a clock, a test can bring any clock it likes:
 
-Imagine a test that runs the real checkout:
+```js
+// Fixed: always the real time
+const isActiveNow = () =>
+  Date.now() < Date.UTC(2027, 0, 1);
 
-- It would **charge a card** every time anybody runs the tests.
-- It would **send Ana an email** 40 times a day.
-- It would be **slow**, and it would fail whenever your internet does.
-- It could never check December 31, except **on** December 31.
-- You couldn't easily make a payment fail on purpose, and that is exactly the case you most need to test.
+// Open: the caller brings the time
+const isActive = (now) =>
+  now < Date.UTC(2027, 0, 1);
 
-### Make room for a stand-in
-
-Before you can swap something out, the code has to let you. Compare these two:
-
-```diagram-compare
-BAD: The checkout reaches out by itself | It calls the payment service directly | It asks the computer for today’s date | A test can’t change either one
-GOOD: The checkout is handed what it needs | It receives a payment service | It receives a clock | The live store passes the real ones, and a test passes fakes
-caption: The same checkout, before and after making it testable
+const last = '2026-12-31T23:59:59Z';
+const next = '2027-01-01T00:00:00Z';
+console.log(isActive(Date.parse(last)));
+// true
+console.log(isActive(Date.parse(next)));
+// false
 ```
 
-Handing a piece of code the things it depends on is called **dependency injection**. The name sounds grand. In practice it means adding a parameter.
+Giving code what it depends on, instead of letting it fetch that itself, is called **dependency injection**. It sounds grand. Mostly it means one more parameter.
 
-### Four kinds of stand-in
+The live app passes the real clock and the real payment service. The test passes stand-ins. The code in between is the same.
 
-People use these words loosely, so expect to hear "mock" for all of them:
+`Z` at the end of a time means UTC. Without a time zone, the same text is a different moment on another computer. Whose midnight ends an offer is a decision, so make it on purpose.
 
-| Name | What it does | In our store |
+## Five kinds of stand-ins
+
+| Name | What it does | Example |
 |---|---|---|
-| **Stub** | Gives a fixed answer | A clock that always says December 31 |
-| **Fake** | A simple version that really works | A payment service with a few rules |
-| **Spy** | Remembers how it was used | An email sender that keeps a list |
-| **Mock** | Fails the test if it isn't used as expected | "Exactly one email must be sent" |
+| **Dummy** | Fills a place and is never used | An empty logger |
+| **Stub** | Always gives the same answer | A clock that says December 31 |
+| **Fake** | Really works, in a simpler way | A payment service that only keeps a list |
+| **Spy** | Remembers how it was used | An email sender that collects its messages |
+| **Mock** | Knows in advance how it should be used, and fails otherwise | "Exactly one email to Ana" |
 
-### Stopping the clock
+In conversation, many people say "mock" for all five.
 
-Time is the sneakiest part of the outside world. `SAVE10` works through December 31. A test that uses the real date can only check whatever today happens to be. Worse, it will suddenly fail in January, although nobody changed anything.
+Stubs and fakes help you check a **result**. Spies and mocks check **calls**. Results are usually the better choice, because they stay the same when you reorganize the code. Calls are right when the call is the result, for example "no email goes out when the payment fails".
 
-So the test brings its own clock. Set it to one minute before midnight on December 31, and check that the code works. Set it to midnight, and check that it has ended. Now you have tested New Year's Eve in the middle of July.
-
-### When the fake is too kind
-
-Here is a real trap. The store adds a gift code that takes 100% off a mug. The test uses this payment fake:
-
-```js
-const payments = { charge: async () => ({ ok: true }) }; // always says yes
-```
-
-The test asks it to charge $0.00, and it says yes. Everything is green, and you ship it. The first shopper with a gift code gets an error, because **the real payment service refuses very small charges**. Stripe, for example, won't take a card payment under 50 cents in US dollars.
-
-The fake didn't just miss the bug. It **hid** it. A test with a fake proves that your code works *with the fake*.
-
-![Two setups side by side: a test that talks to a fake, and the live store that talks to the real service](assets/fake-or-real.svg)
-
-> **How to read this diagram:** The checkout in the middle is the same code in both rows. In the top row, a test connects it to a fake that says yes to everything. In the bottom row, the live store connects it to the real service, which has a minimum charge. The gap marked in red is where the bug lives: the two services answer the same question differently.
-
-### Keeping a fake honest
-
-You can't get rid of the gap, but you can keep it small:
-
-1. **Copy the rules that matter.** If the real service refuses amounts under 50 cents, so should your fake.
-2. **Try the real one now and then.** Most payment services have a **test mode** with pretend cards. Run a few tests against it once a day, or before each release, and leave the fast fakes for everyday work.
-3. **Share one checklist.** Write a small set of tests that says "a payment service must do this", and run it against both the fake and the real one. This is called a **contract test**. If the real one changes, you find out.
-4. **Fake only the edges.** Fake what you don't control: payments, email, time, and other companies' services. Use your own code for real. Faking your own database hides the kind of bug that Lesson 3 caught.
-
-## Interactive Sandbox Lab
-
-```sandbox
-type: ship-fakes
-title: Live Lab — Find the Bug That the Fake Is Hiding
-prompt: Test the checkout with a payment service that always says yes, then release it. After that, look for a way to find the bug before your shoppers do.
-```
-
-## Real-World Code Snippet
-
-This checkout is handed everything it needs from outside. The tests give it a fake world:
-
-```js
-// checkout.js
-const CODE_ENDS = new Date('2027-01-01T00:00:00Z'); // works through December 31
-
-export async function checkout(order, { payments, sendEmail, now }) {
-  const active = order.code === 'SAVE10' && now() < CODE_ENDS;
-  const totalCents = active ? Math.round(order.totalCents * 0.9) : order.totalCents;
-
-  const payment = await payments.charge(order.email, totalCents);
-  if (!payment.ok) return { ok: false, message: payment.message };
-
-  await sendEmail(order.email, `Thanks! You paid $${(totalCents / 100).toFixed(2)}.`);
-  return { ok: true, totalCents };
-}
-```
+## A small world for tests
 
 ```js
 // checkout.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkout } from './checkout.js';
 
-/** Stand-ins for the outside world. Each test gets fresh ones. */
-function fakeWorld({ today }) {
-  const emails = [];
+async function checkout(order, world) {
+  const { pay, send } = world;
+  const { ok } = await pay(order.cents);
+  if (ok) await send(order.email);
+  return ok;
+}
+
+function fakeWorld() {
+  const sent = [];
   return {
-    emails,
-    now: () => new Date(today),
-    sendEmail: async (to, text) => { emails.push({ to, text }); },
-    payments: {
-      // The same rule as the real service: it refuses anything under 50 cents.
-      charge: async (_who, cents) =>
-        cents >= 50 ? { ok: true } : { ok: false, message: 'Amount is too small.' },
-    },
+    sent,
+    send: async (to) => sent.push(to),
+    pay: async (cents) =>
+      ({ ok: cents >= 50 }),
   };
 }
 
-const order = { email: 'ana@example.com', totalCents: 6400, code: 'SAVE10' };
-
-test('the code works late on December 31', async () => {
-  const world = fakeWorld({ today: '2026-12-31T23:59:00Z' });
-  const result = await checkout(order, world);
-  assert.equal(result.totalCents, 5760);
-  assert.equal(world.emails[0].text, 'Thanks! You paid $57.60.');
-});
-
-test('the code has ended on January 1', async () => {
-  const world = fakeWorld({ today: '2027-01-01T00:00:00Z' });
-  assert.equal((await checkout(order, world)).totalCents, 6400);
-});
-
-test('no email is sent when the payment is refused', async () => {
-  const world = fakeWorld({ today: '2026-12-01T12:00:00Z' });
-  const result = await checkout({ ...order, totalCents: 40, code: null }, world);
-  assert.equal(result.ok, false);
-  assert.equal(world.emails.length, 0);
+test('not paid, no email', async () => {
+  const world = fakeWorld();
+  const order = { email: 'a@b.test', cents: 40 };
+  const paid = await checkout(order, world);
+  assert.equal(paid, false);
+  assert.deepEqual(world.sent, []);
 });
 ```
 
-Look at the last test. It checks what happens when a payment **fails**, and that nothing was sent afterwards. With the real service that would be awkward to arrange. With a fake it takes one line.
+This tests a payment that fails, which is hard to arrange with a real service and takes one line here. Every test calls `fakeWorld()` for itself, so that no test finds the leftovers of another.
 
-The dates end in `Z`, which means UTC, the world's shared clock. Without it, the same date means a different moment on a computer in another country. A store should also decide **whose** midnight counts.
+## When the fake is too kind
 
-## Gotchas / Common Misconceptions
+What if `pay` always answered yes? Then an order of $0.30 would pass every test. A real service refuses it. Stripe, for example, takes at least 50 cents for a card payment in US dollars, and at most $999,999.99.
 
-- **"All green with fakes, so it will work live."** It works with your idea of the outside world. Check that idea against the real thing regularly.
-- **Faking everything.** If the test fakes the database, the payments, and the rules, the only thing left to test is the fakes.
-- **Using live keys in tests.** Tests should never hold a password or key that can move real money. Use the service's test mode, and keep even those keys out of your code.
+The fake didn't just miss the problem. It **hid** it behind a green check. A test with a fake proves that your code works with that fake. Whether it works in the world depends on how alike the two are.
 
-## Active Recall Check
+In the lab, you stop the clock at midnight, and then you find out what the real service refuses and teach it to the fake.
 
-1. A test uses a payment fake that always says yes. The tests pass, and the first shopper with a 100%-off code gets an error. What happened, and how could you have caught it?
-2. `SAVE10` ends after December 31. How do you test the last day and the day after without waiting for them?
+```sandbox
+type: ship-fakes
+```
 
-## Model Answer
+## Keeping it honest
 
-1. The real payment service **refuses very small charges**, and the fake didn't have that rule, so it hid the bug. Give the fake the same rule, or run a few tests against the real service's **test mode** before each release. The checkout should also skip the payment when there is nothing to pay.
-2. Don't let the code ask the computer for the date. **Hand it a clock**, and in the test, make that clock say December 31 just before midnight and then January 1. The first should give the discount, and the second shouldn't.
+A **contract test** asks the fake and the real service the same questions and expects the same answers:
+
+```js
+const fake = (cents) =>
+  cents >= 50 && cents <= 99_999_999;
+
+const contract = [
+  [49, false],
+  [50, true],
+  [99_999_999, true],
+  [100_000_000, false],
+];
+
+for (const [cents, ok] of contract) {
+  console.log(cents, fake(cents) === ok);
+}
+// 49 true, 50 true, ...
+```
+
+You run the same list against the real service in its **test mode**, which accepts pretend cards and moves no money. Once a day or before each release is enough. If the service changes its rules, this is the test that turns red, and you find out before your customers do.
+
+Never put a key that can move real money into a test.
+
+## What not to replace
+
+Replace what you don't control. Use your own code for real. If the rules, the database, and the payment are all stand-ins, the only thing left to test is the stand-ins.
+
+The database is a common question. It's yours, and it enforces rules such as "each customer once". So use a real one, as in lesson 3.
+
+```quiz
+title: Real enough
+
+# pick
+Every test passes with a payment fake that always says yes. What do you know about real payments?
+* That the code works if the payment is accepted | Nothing about refusals, limits, or missing answers.
+- That real payments will work | The real service has rules that the fake never had.
+- Nothing at all | You do know that the successful path works.
+
+# pick
+An offer ends on March 31. How do you test April 1 in January?
+- Change the computer's date before the tests run | That affects everything else on the computer, too.
+- Skip it, and check by hand on April 1 | By then it's live.
+* Give the code a clock that says April 1 | The code asks the clock it was given, and the test decides what it says.
+
+# pick
+You want to check that a failed payment sends no email. Which stand-in for the email server do you need?
+- A stub that always answers "sent" | It can't tell you whether it was called.
+* A spy that keeps a list of its messages | Afterwards, the list should be empty.
+- The real server, with a test address | It works, but it's slow, and proving that nothing arrived is awkward.
+
+# order
+You're adding a new service. Put the steps in a sensible order.
+1. Try the real service in test mode and note what it refuses
+2. Write a fake with the same rules
+3. Use the fake in your everyday tests
+4. Run the contract test against the real service once a day
+= First learn how the real one behaves. A fake built on guesses only confirms the guesses.
+```

@@ -1,7 +1,7 @@
 /** The Modern AI course's own shape: a clockwork. Each lesson is a wheel on one long drive belt, and finished wheels turn. */
-import { escapeHtml } from './lab-log.mjs?v=1';
+import { escapeHtml } from './lab-log.mjs?v=2';
 import { gearPath } from './lab-scene.mjs?v=2';
-import { titleHtml } from './locks.mjs?v=4';
+import { titleHtml } from './locks.mjs?v=5';
 
 /** The drawing in the middle of each wheel, in a box of 48 by 48 around the middle. */
 const INK = {

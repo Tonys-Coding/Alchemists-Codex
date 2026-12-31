@@ -1,122 +1,132 @@
 # 📍 Lesson 1 of 12 — What Can Go Wrong When Code Changes
 
-## Definition & Framing
+**Shipping** a change means getting it from your computer to the people who use it. Shipping it safely doesn't mean that every change is right. It means that you find out early when one is wrong, that few people are affected, and that you can take it back.
 
-**Shipping** code means getting a change from your computer to the people who use it. Shipping it **safely** means that when the change is wrong, and sometimes it will be, you find out early and few people are hurt.
+The hard part is that a change can break something it never touched.
 
-Think of a kitchen in a restaurant. The cook tastes the sauce, a second person checks the plate, and the waiter looks at it once more before it reaches the table. None of them is perfect. Together, they stop nearly every bad plate. **Shipping safely works the same way: several simple checks, each one catching what the others miss.**
+## Parts depend on each other
 
-This course follows one small online store and one change to it. The store sells lamps, mugs, and desks, and today it wants a discount code called `SAVE10`. You will take that change from the first test to the live store, and then to the night it breaks.
+A program is made of parts that use each other's results. If part B needs a value from part A, B **depends** on A. Change A, and B may behave differently, although nobody edited it.
 
-## Deep Explanation
+The set of parts that a change can affect is its **blast radius**. You find it by following the dependencies forward: what uses this, what uses that, and so on. In a small shop, it could look like this:
 
-### A bug nobody typed
-
-Here is the plan for the code:
-
-- `SAVE10` takes 10% off an order of $20 or more.
-- It works through December 31.
-- Each customer can use it once.
-
-A developer adds it, tries it on a $64 order, and sees $57.60. Correct! They ship it. An hour later, Ana writes to complain.
-
-Ana's cart holds a lamp for $40 and a mug for $12, so $52. The store gives free shipping on orders of $50 or more. Without a code, Ana pays $52.00. With the code, the total drops to $46.80. That is under $50, so the store adds $7 for shipping. **With her discount, Ana pays $53.80, which is more than she would have paid without it.**
-
-Look at what happened. The discount code is right. The shipping code is right, and nobody touched it. The bug lives in the space **between** them. That is why "I only changed one small thing" is never proof that a change is safe.
-
-### Five ways a change goes wrong
-
-| What goes wrong | In our store |
+| You change | It can affect |
 |---|---|
-| **A plain mistake** | A misspelled name stops the checkout |
-| **A forgotten case** | An order of exactly $20 gets no discount |
-| **A misunderstanding** | Nobody said each customer gets the code once, so nobody built it |
-| **A different place** | It works on your laptop, but the live server is missing a setting |
-| **Real life** | It is quick with 50 orders and takes nine seconds with 2 million |
+| The receipt | Nothing else |
+| The shipping cost | The total, and with it the card charge and the receipt |
+| The price list | Search, the cart, the discount, shipping, the total, the charge, the receipt |
 
-These need different checks. A test is good at forgotten cases. It is useless against a misunderstanding, because the person who misunderstood the rule also wrote the test. That is why no single check is enough.
+So the size of a change in lines tells you little. One line in the price list reaches further than 200 lines in the receipt.
 
-![The first computer bug: a moth found in a relay and taped into the logbook in 1947 (Wikimedia Commons, public domain, courtesy of the Naval Surface Warfare Center)](assets/wikimedia/first-computer-bug.jpg)
+## Two correct parts, one wrong result
 
-> **How to read this picture:** This is a page from a real logbook. In September 1947, the team running the Harvard Mark II computer found a moth stuck in one of its switches. They taped it to the page and wrote "First actual case of bug being found". Engineers were already calling faults "bugs", which is why it was funny. Notice the times down the left side. They wrote down what they did and when they did it, which is still how you track down a problem.
+Here are two rules. A code takes 10% off. Orders of $50 or more ship for free, and all others cost $7. Each rule is implemented correctly:
 
-### The later you find it, the more it costs
+```js
+const discounted = (cents) =>
+  Math.round(cents * 0.9);
+const shipping = (cents) =>
+  cents >= 5000 ? 0 : 700;
 
-Imagine the same forgotten case, found at four different moments:
+const cart = 5200;
+const after = discounted(cart);
 
-1. **While you are typing.** You fix it in five minutes. Nobody else ever knows.
-2. **In review, an hour later.** A teammate spots it. You switch back to it and fix it.
-3. **On the test site, that afternoon.** Someone reports it, you work out which change caused it, and it all has to be checked again.
-4. **Live, next week.** Shoppers are charged the wrong amount. Now you fix the code, work out who was affected, refund them, and apologize.
-
-The bug is the same every time. What grows is everything around it. So the goal is simple: **move each discovery as early as you can.**
-
-### Small changes are safer
-
-Suppose something breaks right after a release. If the release held one change, you know where to look. If it held 40 changes from six people, you have 40 suspects, and undoing it takes away 39 good changes too.
-
-```diagram-compare
-BAD: One big release a month | 40 changes at once | 40 suspects when something breaks | Undoing it removes everyone’s work | Scary, so people put it off
-GOOD: Small releases, often | One or two changes at once | You know where to look | Undoing it is quick and safe | Routine, so people get good at it
-caption: The same work, shipped in two ways
+console.log(cart + shipping(cart));
+// 5200: without the code
+console.log(after + shipping(after));
+// 5380: with the code, it costs more!
+console.log(after + shipping(cart));
+// 4680: shipping looks at the full price
 ```
 
-That sounds backward at first. Releasing more often feels like more risk. In practice, each release is smaller, easier to understand, and easier to undo.
+The discount pushes the order below the limit for free shipping. The customer uses a discount and pays more. No line is wrong on its own. The problem is in how the parts meet, which is called an **interaction**.
 
-### The path from your laptop to live
+Notice that the last version isn't more correct in a technical sense. Someone has to decide which price counts. Many bugs turn out to be a decision that nobody made.
 
-Here is the route a change takes, and what this course will add at each step:
-
-![The path a change takes, from your laptop to every shopper, with a check at each step](assets/path-to-live.svg)
-
-> **How to read this diagram:** A change moves from top to bottom. Each box is a check, with the lessons that cover it. The bar beside it shows who is affected if a problem is found there. For the first four boxes, that is only your team. From then on it is real shoppers, first a few and then everyone.
-
-## Interactive Sandbox Lab
+In the lab, you turn up the discount yourself and watch the total.
 
 ```sandbox
 type: ship-bug-path
-title: Live Lab — Follow a Bug From Your Laptop to the Live Store
-prompt: Pick a bug and choose which checks are switched on. Then send the change and see who finds it first, your team or your shoppers.
 ```
 
-## Real-World Code Snippet
+## Five kinds of failure
 
-This is the bug from Ana's order. You can run it with Node.js, and nothing needs to be installed:
+When something that used to work stops working, it's called a **regression**. Failures have different causes, and each kind is best found in a different way:
+
+| What went wrong | Example | Best found by |
+|---|---|---|
+| **A slip** | A misspelled name | Running the code at all |
+| **A forgotten case** | An order of exactly $50 | A test at the limit |
+| **A misunderstanding** | "10% off" meant each item, not the order | Another person |
+| **A different environment** | A setting that only your laptop has | A test site that is set up like the real one |
+| **Real use** | Fine with 50 orders, slow with 2 million | A few real users first |
+
+A test can't find a misunderstanding, because the same person wrote the code and the test. A person rarely notices a missing setting. **No single check finds everything**, and that's why this course has more than one.
+
+## The later, the more expensive
+
+The bug itself doesn't grow. What grows is everything around it:
+
+| Found | What it takes |
+|---|---|
+| While you type | Fix it |
+| In review, an hour later | Explain it, come back to it, fix it |
+| On the test site, next day | Work out which change did it, fix it, check everything again |
+| By customers, next week | Stop the harm, find it, fix it, repair the data, refund, apologize |
+
+Much of this course is about moving discoveries up in this table. That's often called **shifting left**, because on a timeline, earlier is further left.
+
+## Why small changes are safer
+
+Suppose a release breaks something. With one change in it, you have one suspect. With 40, you have 40, and undoing the release takes away 39 good changes as well.
+
+It's worse than that, because changes also interact. Two changes form one pair. Ten form 45, and 40 form 780:
 
 ```js
-const FREE_SHIPPING_CENTS = 5000;
-
-const discounted = (cents) => Math.round(cents * 0.9);
-const shippingFor = (cents) => (cents >= FREE_SHIPPING_CENTS ? 0 : 700);
-
-const cart = 4000 + 1200; // a lamp and a mug, in cents
-
-const withoutCode = cart + shippingFor(cart);
-const withCode = discounted(cart) + shippingFor(discounted(cart));
-
-console.log(withoutCode); // 5200   $52.00
-console.log(withCode);    // 5380   $53.80, more than without the code!
-
-// The fix is a decision, not only a line of code: free shipping should
-// depend on the price BEFORE the discount.
-const fixed = discounted(cart) + shippingFor(cart);
-console.log(fixed);       // 4680   $46.80
+const pairs = (n) => (n * (n - 1)) / 2;
+console.log(pairs(2), pairs(10), pairs(40));
+// 1 45 780
 ```
 
-The fix changes one word. Finding out that it was needed is the hard part, and that is what the rest of this course is about. As before, money is stored in whole cents, because decimal fractions can pick up tiny rounding errors.
+Nobody can think through 780 pairs. Releasing one or two changes at a time, and releasing often, keeps each step small enough to understand and to undo.
 
-## Gotchas / Common Misconceptions
+## The path to your users
 
-- **"It works on my machine."** That proves it works with your data, your settings, and one user. The live store has different data, different settings, and everybody at once.
-- **"Good developers don't ship bugs."** Everyone does. Careful teams find them early and undo them quickly.
-- **"More checks are always better."** Every check costs time. If they make people wait too long, people start to skip them. The last lesson is about choosing the right ones.
+```diagram-flow
+Your computer: lessons 2 to 5 -> Review: lessons 6 and 7 -> Automatic checks: lesson 8 -> A few users: lesson 9 -> Everyone: lessons 11 and 12
+caption: Each step finds what the ones before it can't see
+```
 
-## Active Recall Check
+Lesson 10 looks at the same path for code that an AI has written.
 
-1. A shopper pays more with a discount code than without it, although the discount code and the shipping code are both correct. How can that happen, and what does it tell you about small changes?
-2. Why is it usually safer to release one small change at a time than to save up 40 and release them together?
+```quiz
+title: What a change can reach
 
-## Model Answer
+# pick
+You change how the shipping cost is calculated. Shipping gets its input from the discount, and the total uses shipping. What can this affect?
+- The discount and the total | The discount comes before shipping. It doesn't use its result.
+- Only the lines you edited | Whatever uses the result can change too.
+* The total, and everything that uses the total | Follow the dependencies forward, step by step.
 
-1. The two pieces **affect each other**. The discount brought the total under the free-shipping limit, so the store added a shipping fee that was bigger than the saving. Each part was right alone, and the bug was in how they worked together. So "I only changed one small thing" doesn't prove that nothing else is affected.
-2. When a small release breaks, there are **one or two suspects**, and you can undo it without removing anyone else's work. With 40 changes you have to search through all of them, and undoing the release takes away 39 good ones.
+# guess
+A release contains 20 changes. How many pairs of changes could affect each other?
+scale: 1 to 1000 log
+unit: pairs
+answer: 190
+within: 1.7
+= 20 × 19 ÷ 2 = 190. With two changes, there's a single pair. This grows much faster than the number of changes.
+
+# pick
+The code does exactly what its author intended, and all tests pass. But the customer had asked for something else. Which check has the best chance of finding this?
+- More tests by the same author | They would repeat the misunderstanding.
+* A review by someone who knows the request | A second person can compare the result with what was asked for.
+- A test site that is set up like the real one | It finds missing settings, not a wrong idea.
+
+# order
+Sort these by how much work the bug causes, least first.
+1. You notice it while typing
+2. A reviewer notices it an hour later
+3. A tester finds it on the test site the next day
+4. Customers report wrong charges a week later
+= The bug is the same. What's added each time is searching, repeating checks, and in the end repairing what it did to people.
+```

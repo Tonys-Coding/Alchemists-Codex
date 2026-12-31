@@ -7,7 +7,7 @@
  *   goals        what to do in here, one at a time
  *   build(room)  draws the picture and its controls, and calls room.reach(n) when goal n is met
  */
-import { escapeHtml, finishExperiment, getCompletedLabs } from './lab-log.mjs?v=1';
+import { escapeHtml, finishExperiment, getCompletedLabs } from './lab-log.mjs?v=2';
 import { group, isCalm, shape } from './lab-scene.mjs?v=2';
 
 const OPENING = 420;
@@ -99,7 +99,7 @@ function signDoor(door) {
 
 /** Give every door in `root` its address, and say what the way out of a room should do. */
 export function openForVisitors(root, { hrefOf, leave }) {
-  const cards = [...root.querySelectorAll('.sandbox-card, .door-wall')];
+  const cards = [...root.querySelectorAll('[data-sandbox-type]')];
   for (const room of root.querySelectorAll('dialog.room')) {
     const number = cards.indexOf(room.door.parentElement);
     room.dataset.lab = number;
@@ -272,7 +272,7 @@ function furnish(room) {
         return;
       }
       hasFinished = true;
-      finishExperiment(room.door, room.door.dataset.door, { ...hooks, showToast: () => {} });
+      finishExperiment(room.door.dataset.door, hooks);
       signDoor(room.door);
     },
   };

@@ -1,679 +1,374 @@
 /**
- * Small working models behind the "Shipping Code Safely" labs.
- * No DOM code here, so the tests can check every lab against what the lessons teach.
+ * Small working models behind the labs of Shipping Code Safely.
+ * There is no page code here, so the tests can compare every lab with what its lesson says.
  */
 
-export const money = (cents) => `$${(cents / 100).toFixed(2)}`;
+export const money = (cents) => `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-/** Same input, same answer, every time. Used wherever a lab needs "random" numbers. */
-function hash(text) {
-  let h = 2166136261;
-  for (const char of String(text)) h = Math.imul(h ^ char.charCodeAt(0), 16777619);
-  h = Math.imul(h ^ (h >>> 15), 2246822507);
-  h = Math.imul(h ^ (h >>> 13), 3266489909);
-  return (h ^ (h >>> 16)) >>> 0;
+/** Numbers that look random and are the same every time. */
+export function dice(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+  };
 }
-const chance = (text) => hash(text) / 2 ** 32;
 
-/* ---------- Lesson 1: a bug on its way from the laptop to the live store ---------- */
+/* ---------- Lesson 1: how far a change reaches ---------- */
 
-export const STAGES = [
-  { id: 'tests', name: 'Automated tests', minutes: 5, shoppers: 0 },
-  { id: 'review', name: 'Code review', minutes: 60, shoppers: 0 },
-  { id: 'staging', name: 'Test site', minutes: 180, shoppers: 0 },
-  { id: 'gradual', name: 'Gradual release', minutes: 480, shoppers: 40 },
-  { id: 'live', name: 'Live for everyone', minutes: 1440, shoppers: 800 },
-];
+export const SHIPPING = 700;
+export const FREE_FROM = 5000;
 
-export const BUGS = [
-  { id: 'typo', name: 'A misspelled name stops the checkout', stops: ['tests', 'review', 'staging', 'gradual'], why: 'It breaks every time, so the first check to run the code will find it.' },
-  { id: 'edge', name: 'An order of exactly $20 gets no discount', stops: ['tests'], why: 'It only shows up at one exact amount. People rarely try that by hand, but a test can.' },
-  { id: 'rule', name: 'One shopper can use the code again and again', stops: ['review'], why: 'Nobody wrote a test, because nobody thought of it. A second person asked, “Can I use it twice?”' },
-  { id: 'setup', name: 'The discount box needs a setting that only your laptop has', stops: ['staging', 'gradual'], why: 'It works perfectly on your machine. It fails on any other machine that is set up like the real one.' },
-  { id: 'slow', name: 'With real traffic, each code takes 9 seconds to check', stops: ['gradual'], why: 'No earlier stage has thousands of real shoppers. A gradual release finds it while few people are affected.' },
-];
+/** What a customer pays. Free shipping can depend on the price before the discount or after it. */
+export function checkoutTotal(cart, percentOff, { basis = 'after' } = {}) {
+  const after = cart - Math.round((cart * percentOff) / 100);
+  const shipping = (basis === 'after' ? after : cart) >= FREE_FROM ? 0 : SHIPPING;
+  return { after, shipping, total: after + shipping };
+}
 
-export function followBug(bugId, checks) {
-  const bug = BUGS.find((b) => b.id === bugId);
-  const on = new Set(checks);
-  const path = [];
-  for (const stage of STAGES) {
-    const reached = stage.id === 'live';
-    if (!reached && !on.has(stage.id)) {
-      path.push({ stage, state: 'off' });
-      continue;
-    }
-    const caught = reached || bug.stops.includes(stage.id);
-    path.push({ stage, state: caught ? (stage.shoppers ? 'hurt' : 'caught') : 'missed' });
-    if (caught) return { bug, path, foundAt: stage, minutes: stage.minutes, shoppers: stage.shoppers };
+/** The parts of a small shop, and which other parts each one gets its values from. */
+export const PARTS = {
+  prices: { text: 'price list', from: [] },
+  search: { text: 'search', from: ['prices'] },
+  cart: { text: 'cart total', from: ['prices'] },
+  discount: { text: 'discount', from: ['cart'] },
+  shipping: { text: 'shipping', from: ['discount'] },
+  total: { text: 'total', from: ['discount', 'shipping'] },
+  charge: { text: 'card charge', from: ['total'] },
+  receipt: { text: 'receipt', from: ['total'] },
+};
+
+/** Every part that a change to `name` can affect, in the order the effect gets there. */
+export function reachOf(name, parts = PARTS) {
+  const waves = [];
+  const seen = new Set([name]);
+  for (let last = [name]; last.length;) {
+    last = Object.keys(parts).filter((part) => !seen.has(part) && parts[part].from.some((source) => last.includes(source)));
+    for (const part of last) seen.add(part);
+    if (last.length) waves.push(last);
   }
-  throw new Error('Every bug is found somewhere');
+  return waves;
 }
 
-/* ---------- Lesson 2: inputs that expose hidden bugs ---------- */
+/* ---------- Lesson 2: inputs that catch mistakes ---------- */
 
 const MINIMUM = 2000;
-const tenPercent = (cents) => Math.round(cents / 10);
 
-/** The discount code from the lesson, reduced to the total it returns. */
-export function correctTotal(cents, code) {
-  if (code.trim().toUpperCase() !== 'SAVE10' || cents < MINIMUM) return cents;
-  return cents - tenPercent(cents);
-}
+/** 10% off orders of $20 or more, rounded to a whole cent. */
+export const priceAfterCode = (cents) => (cents >= MINIMUM ? cents - Math.round(cents / 10) : cents);
 
-export const BROKEN_VERSIONS = [
-  {
-    id: 'flat',
-    name: 'Takes $10 off instead of 10%',
-    run: (cents, code) => (correctTotal(cents, code) === cents ? cents : cents - 1000),
-  },
-  {
-    id: 'edge',
-    name: 'Refuses an order of exactly $20',
-    run: (cents, code) => (cents === MINIMUM ? cents : correctTotal(cents, code)),
-  },
-  {
-    id: 'case',
-    name: 'Only accepts capital letters',
-    run: (cents, code) => (code === 'SAVE10' ? correctTotal(cents, code) : cents),
-  },
-  {
-    id: 'rounding',
-    name: 'Leaves half cents in the total',
-    run: (cents, code) => (correctTotal(cents, code) === cents ? cents : cents - cents / 10),
-  },
-  {
-    id: 'unknown',
-    name: 'Accepts any code at all',
-    run: (cents) => correctTotal(cents, 'SAVE10'),
-  },
+export const BROKEN_PRICES = [
+  { id: 'flat', text: '$10 off instead of 10%', price: (cents) => (cents >= MINIMUM ? cents - 1000 : cents) },
+  { id: 'edge', text: '“more than $20”', price: (cents) => (cents > MINIMUM ? priceAfterCode(cents) : cents) },
+  { id: 'open', text: 'no minimum at all', price: (cents) => cents - Math.round(cents / 10) },
+  { id: 'cents', text: 'rounds the wrong way', price: (cents) => (cents >= MINIMUM ? cents - Math.floor(cents / 10) : cents) },
+  { id: 'cap', text: 'never more than $10 off', price: (cents) => Math.max(priceAfterCode(cents), cents - 1000) },
 ];
 
-export function tryInput(cents, code) {
-  const expected = correctTotal(cents, code);
+/** Which broken versions give a wrong answer for this order. */
+export const caughtBy = (cents) => BROKEN_PRICES.filter(({ price }) => price(cents) !== priceAfterCode(cents)).map(({ id }) => id);
+
+/* ---------- Lesson 3: how much one test covers ---------- */
+
+/** The way of an order through the shop, from left to right. `ms` is how long each piece takes in a test. */
+export const CHAIN = [
+  { id: 'button', text: 'button', ms: 2300 },
+  { id: 'page', text: 'page', ms: 700 },
+  { id: 'price', text: 'price rule', ms: 1 },
+  { id: 'order', text: 'order', ms: 4 },
+  { id: 'table', text: 'database', ms: 95 },
+];
+
+export const CHAIN_BUGS = {
+  rule: { at: ['price'], text: 'It takes 1% off instead of 10%.' },
+  units: { at: ['order', 'table'], text: 'The order sends cents, and the database column stores dollars.' },
+  code: { at: ['page', 'price'], text: 'The page sends the code in small letters now, and the price rule only knows capitals.' },
+};
+
+/** Run one test over the pieces from `from` to `to`. Only what it runs can make it fail. */
+export function runSpan([from, to], bug, cases = 1) {
+  const pieces = CHAIN.slice(from, to + 1);
+  const ids = pieces.map(({ id }) => id);
   return {
-    expected,
-    results: BROKEN_VERSIONS.map(({ id, name, run }) => {
-      const actual = run(cents, code);
-      return { id, name, actual, caught: actual !== expected };
-    }),
+    pieces: ids,
+    ms: pieces.reduce((sum, { ms }) => sum + ms, 0) * cases,
+    fails: Boolean(bug) && CHAIN_BUGS[bug].at.every((id) => ids.includes(id)),
+    suspects: pieces.length * 2 - 1, // the pieces, and the places where two of them meet
   };
 }
 
-/* ---------- Lesson 3: a set of tests within a time budget ---------- */
+/* ---------- Lesson 4: a fake that behaves like the real thing ---------- */
 
-export const TEST_BUDGET = 60;
+export const REAL_LIMITS = { least: 50, most: 99_999_999 };
+export const accepts = (cents, { least, most }) => cents >= least && cents <= most;
 
-export const FEATURE_BUGS = [
-  { id: 'percent', name: 'Takes the wrong amount off' },
-  { id: 'minimum', name: 'Works on orders under $20' },
-  { id: 'expiry', name: 'Still works after December 31' },
-  { id: 'twice', name: 'The same customer can use it twice' },
-  { id: 'saved', name: 'The order is saved with the full price' },
-  { id: 'button', name: 'The Apply button does nothing' },
-];
+/** The amounts that both services are asked about in the contract test. */
+export const CONTRACT = [10, 49, 50, 5760, 250_000, 99_999_999, 150_000_000];
+export const compareServices = (limits) => CONTRACT.map((cents) => ({ cents, fake: accepts(cents, limits), real: accepts(cents, REAL_LIMITS) }));
 
-export const TEST_MENU = [
-  { id: 'unit-percent', kind: 'unit', name: 'The percentage', seconds: 0.1, catches: ['percent'] },
-  { id: 'unit-minimum', kind: 'unit', name: 'The $20 minimum', seconds: 0.1, catches: ['minimum'] },
-  { id: 'unit-expiry', kind: 'unit', name: 'The end date', seconds: 0.1, catches: ['expiry'] },
-  { id: 'db-once', kind: 'integration', name: 'One use per customer, with a real database', seconds: 3, catches: ['twice'] },
-  { id: 'db-saved', kind: 'integration', name: 'The saved order has the right total', seconds: 3, catches: ['saved'] },
-  { id: 'web-buy', kind: 'browser', name: 'A shopper applies the code and pays', seconds: 30, catches: ['button', 'percent', 'saved'] },
-  { id: 'web-rules', kind: 'browser', name: 'Every discount rule, through the page', seconds: 90, catches: ['button', 'percent', 'minimum', 'expiry'] },
-];
+/** SAVE10 works through December 31. `seconds` count from that day's midnight. */
+export const DAY = 86_400;
+export const codeWorksAt = (seconds) => seconds < DAY;
 
-export function runTestSet(ids) {
-  const picked = TEST_MENU.filter((t) => ids.includes(t.id));
-  const seconds = Math.round(picked.reduce((sum, t) => sum + t.seconds, 0) * 10) / 10;
-  const bugs = FEATURE_BUGS.map((bug) => ({ ...bug, by: picked.filter((t) => t.catches.includes(bug.id)) }));
-  const missed = bugs.filter((b) => !b.by.length);
-  return {
-    seconds,
-    bugs,
-    missed,
-    fits: seconds <= TEST_BUDGET,
-    kinds: [...new Set(picked.map((t) => t.kind))],
-    good: !missed.length && seconds <= TEST_BUDGET,
-  };
-}
+/* ---------- Lesson 5: how long a test should wait ---------- */
 
-/* ---------- Lesson 4: fakes ---------- */
-
-const SMALLEST_CHARGE = 50;
-
-/** Three things the tests can talk to when they need to take a payment. */
-export const PAYMENT_OPTIONS = {
-  simple: { name: 'A fake that always says yes', seconds: 0.1, network: false, charge: () => ({ ok: true }) },
-  strict: { name: 'A fake with the real rules', seconds: 0.1, network: false, charge: realCharge },
-  real: { name: 'The real service, in test mode', seconds: 14, network: true, charge: realCharge },
-};
-
-function realCharge(cents) {
-  return cents >= SMALLEST_CHARGE
-    ? { ok: true }
-    : { ok: false, message: `The payment service refused to charge ${money(cents)}. Its smallest charge is ${money(SMALLEST_CHARGE)}.` };
-}
-
-/** The checkout under test. "skipZero" is the fix: don't ask for a payment when there is nothing to pay. */
-function checkout(cents, charge, skipZero) {
-  if (skipZero && cents === 0) return { ok: true };
-  return charge(cents);
-}
-
-export const CLOCKS = {
-  real: null,
-  last: { label: 'December 31, 11:00 pm', active: true },
-  after: { label: 'January 1, 1:00 am', active: false },
-};
-
-export function runCheckoutTests({ payments, clock, skipZero }) {
-  const { charge, seconds, network } = PAYMENT_OPTIONS[payments];
-  const pay = (name, cents) => {
-    const { ok, message } = checkout(cents, charge, skipZero);
-    return { name, ok, note: ok ? `Paid ${money(cents)}.` : message };
-  };
-  const day = CLOCKS[clock];
-  const tests = [
-    pay('Ana pays $57.60 for a $64.00 order', 5760),
-    pay('A gift code makes a $12.00 mug free', 0),
-    day
-      ? { name: day.active ? 'SAVE10 works on its last day' : 'SAVE10 has ended the day after', ok: true, note: `The test’s clock says ${day.label}.`, proves: clock }
-      : { name: 'SAVE10 works today', ok: true, note: 'It uses the real clock, so it says nothing about the last day.' },
-  ];
-  return { tests, seconds, network, green: tests.every((t) => t.ok) };
-}
-
-/** What happens once real shoppers use it. The live store always talks to the real service. */
-export const releaseCheckout = ({ skipZero }) => checkout(0, realCharge, skipZero);
-
-/* ---------- Lesson 5: flaky tests ---------- */
-
-export const FLAKY_TESTS = {
-  apply: {
-    name: 'The discount shows after pressing Apply',
-    cause: 'The test waits exactly 200 ms, then looks. Now and then the answer takes longer.',
-    failRate: 0.14,
-    cure: 'wait',
-    failure: 'Looked after 200 ms. The answer hadn’t arrived.',
-  },
-  shared: {
-    name: 'SAVE10 works for Ana',
-    cause: 'Tests run in a random order, and another test also uses Ana’s only code.',
-    failRate: 0.3,
-    cure: 'data',
-    failure: '“You have already used this code.” Another test got there first.',
-  },
-  lamp: {
-    name: 'The last lamp is only sold once',
-    cause: 'The store reads the stock, then writes it back. Two buyers can slip in between. The test is right, and the store is wrong.',
-    failRate: 0.1,
-    cure: 'app',
-    failure: 'Two orders were saved for one lamp.',
-  },
-};
-
-export const FLAKY_FIXES = [
-  ['none', 'Change nothing'],
-  ['retry', 'Try again if it fails'],
-  ['wait', 'Wait until the answer appears'],
-  ['data', 'Give the test its own customer'],
-  ['app', 'Fix the store’s code'],
-];
-
-const RETRIES = 3;
-
-export function runFlaky(testId, fix, { times = 50, seed = 1 } = {}) {
-  const { failRate, cure } = FLAKY_TESTS[testId];
-  const cured = fix === cure;
-  const attempt = (run, n) => cured || chance(`${testId}/${seed}/${run}/${n}`) >= failRate;
-  const runs = Array.from({ length: times }, (_, run) => {
-    if (attempt(run, 0)) return 'pass';
-    if (fix === 'retry') for (let n = 1; n < RETRIES; n += 1) if (attempt(run, n)) return 'retried';
-    return 'fail';
+/** How long 50 answers took, in milliseconds: usually quick, now and then slow. */
+export function answerTimes(count = 50, seed = 5) {
+  const roll = dice(seed);
+  return Array.from({ length: count }, () => {
+    const bell = Math.sqrt(-2 * Math.log(1 - roll())) * Math.cos(2 * Math.PI * roll());
+    return Math.round(130 * Math.exp(0.52 * bell));
   });
-  const failed = runs.filter((r) => r === 'fail').length;
-  return {
-    runs,
-    failed,
-    retried: runs.filter((r) => r === 'retried').length,
-    passed: times - failed,
-    // Trying a test again doesn't change what happens to real shoppers.
-    stillBroken: testId === 'lamp' && !cured,
-    cured,
-  };
 }
 
-/* ---------- Lesson 6: splitting one big change ---------- */
+const POLL = 20;
+/** Every run waits the same time, and then looks once. */
+export const fixedWait = (times, wait) => ({ failed: times.filter((time) => time > wait).length, total: times.length * wait });
+/** Every run looks every 20 ms, and goes on as soon as the answer is there. */
+export const waitUntil = (times, limit) => ({
+  failed: times.filter((time) => time > limit).length,
+  total: times.reduce((sum, time) => sum + Math.min(limit, Math.ceil(time / POLL) * POLL), 0),
+});
 
-export const MAX_LINES = 400;
-export const PR_SLOTS = 5;
+/** The chance that a whole run is red although nothing is wrong. */
+export const falseAlarm = (tests, rate) => 1 - (1 - rate) ** tests;
 
-export const PIECES = [
-  { id: 'rename', name: 'Rename “price” to “priceCents” everywhere', lines: 310, kind: 'tidy', needs: [] },
-  { id: 'format', name: 'Reformat the old checkout code', lines: 380, kind: 'tidy', needs: [] },
-  { id: 'column', name: 'Add a discount code column to the orders table', lines: 18, kind: 'database', needs: [] },
-  { id: 'rules', name: 'The discount rules and their tests', lines: 140, kind: 'feature', needs: [] },
-  { id: 'save', name: 'The checkout saves the code with the order', lines: 95, kind: 'feature', needs: ['column', 'rules'] },
-  { id: 'box', name: 'The discount box on the checkout page', lines: 125, kind: 'feature', needs: ['save'] },
-];
+/* ---------- Lesson 6: merging three versions ---------- */
 
-const KIND_NAMES = { tidy: 'tidying up', database: 'a database change', feature: 'new behavior' };
-
-/** homes maps each piece to a pull request number. They are merged in number order. */
-export function checkSplit(homes) {
-  const byId = new Map(PIECES.map((p) => [p.id, p]));
-  const requests = [];
-  for (let n = 1; n <= PR_SLOTS; n += 1) {
-    const pieces = PIECES.filter((p) => Number(homes[p.id]) === n);
-    if (!pieces.length) continue;
-    const lines = pieces.reduce((sum, p) => sum + p.lines, 0);
-    const kinds = [...new Set(pieces.map((p) => p.kind))];
-    const tooEarly = pieces.flatMap((p) => p.needs.filter((need) => Number(homes[need]) > n).map((need) => ({ piece: p, need: byId.get(need) })));
-    const problems = [];
-    if (lines > MAX_LINES) problems.push(`${lines.toLocaleString('en-US')} lines is too much to read carefully in one go.`);
-    if (kinds.length > 1) problems.push(`It mixes ${kinds.map((k) => KIND_NAMES[k]).join(' and ')}, so one can’t be undone without the other.`);
-    if (tooEarly.length) problems.push(`The store breaks when this is merged: “${tooEarly[0].piece.name}” needs “${tooEarly[0].need.name}”, which comes later.`);
-    // About 400 lines an hour is a careful reading speed.
-    requests.push({ number: n, pieces, lines, minutes: Math.max(5, Math.round((lines / 400) * 60)), problems, breaks: tooEarly.length > 0 });
-  }
-  return { requests, breaks: requests.some((r) => r.breaks), good: requests.every((r) => !r.problems.length) };
+/** Compare two branches with the version they both started from, line by line, as Git does. */
+export function threeWay(base, mine, theirs) {
+  return base.map((line, i) => {
+    if (mine[i] === theirs[i]) return { take: mine[i] === line ? 'same' : 'both', text: mine[i] };
+    if (mine[i] === line) return { take: 'theirs', text: theirs[i] };
+    if (theirs[i] === line) return { take: 'mine', text: mine[i] };
+    return { take: 'conflict', text: null };
+  });
 }
 
-/* ---------- Lesson 7: reviewing a change ---------- */
+/* ---------- Lesson 7: where a value comes from ---------- */
 
-/**
- * The pull request the learner reviews. Joined together, the lines without a "-" are
- * working JavaScript, and the tests run them to prove each "must" is a real problem.
- */
-export const REVIEW_LINES = [
-  { mark: ' ', code: 'export async function placeOrder(db, payments, customer, cart, code) {' },
-  { mark: '-', code: '  const total = addUp(cart.items);' },
-  { mark: '+', code: '  const total = cart.total;', must: 'price', about: 'where the price comes from', note: 'The browser sends the cart, so a shopper can edit it and send a total of 1 cent. The old line added up the store’s own prices.' },
-  { mark: '+', code: '  const rule = await db.findCode(code);', note: 'This is fine. The database code escapes the value, and the call is awaited.' },
-  { mark: '+', code: '  const toPay = total - (total * rule.percentOff) / 100;', must: 'missing', about: 'a shopper who mistypes the code, or has none', note: 'With an unknown code there is no rule, so this line crashes and the shopper can’t buy anything. It can also leave half cents.' },
-  { mark: '+', code: '  console.log("charging", customer.email, customer.card);', must: 'private', about: 'what ends up in the logs', note: 'Emails and card details would be written to the logs, where many people and tools can read them.' },
-  { mark: '+', code: '  await payments.charge(customer, toPay);', note: 'This is fine. It is awaited, so a failed payment stops the order.' },
-  { mark: '+', code: '  await db.saveOrder(customer, cart.items, total);', must: 'saved', about: 'what is written down after the payment', note: 'It saves the full price, not what the shopper paid. Refunds and reports would be wrong from now on.' },
-  { mark: '+', code: '  // send the email from here too?', note: 'A leftover question. Worth a friendly mention, but it breaks nothing.' },
-  { mark: '+', code: '  let message = "Thanks for your order";', note: 'It never changes, so const would be tidier. A formatter or linter should say this, not a person.' },
-  { mark: '+', code: '  return { ok: true, message: message };', note: 'You could shorten this to { ok: true, message }. That is taste, not a bug.' },
-  { mark: ' ', code: '}' },
-];
+const PRICE_LIST = { lamp: 4000, mug: 1200 };
 
-export const canComment = (line) => line.mark === '+';
-
-/** comments maps a line's index to "must" or "suggest". */
-export function judgeReview(comments) {
-  const real = REVIEW_LINES.flatMap((line, i) => (line.must ? [i] : []));
-  const found = real.filter((i) => comments[i] === 'must');
-  const softened = real.filter((i) => comments[i] === 'suggest');
-  const missed = real.filter((i) => !comments[i]);
-  const overBlocked = Object.keys(comments).map(Number).filter((i) => comments[i] === 'must' && !REVIEW_LINES[i].must);
-  return { real, found, softened, missed, overBlocked, foundAll: found.length === real.length };
+/** An order, with or without the two repairs. The request is whatever the browser sent. */
+export function placeOrder(request, { ownPrices = false, checksItems = false } = {}) {
+  const { items } = request;
+  if (checksItems && !items.every(({ id, count }) => PRICE_LIST[id] && Number.isInteger(count) && count > 0 && count < 100)) return { refused: true };
+  return { refused: false, charged: ownPrices ? items.reduce((sum, { id, count }) => sum + PRICE_LIST[id] * count, 0) : request.total };
 }
 
 /* ---------- Lesson 8: a pipeline ---------- */
 
-const CHECK_JOBS = [
-  { id: 'lint', name: 'Lint', seconds: 10 },
-  { id: 'unit', name: 'Unit tests', seconds: 20 },
-  { id: 'integration', name: 'Integration tests', seconds: 60 },
-  { id: 'browser', name: 'Browser tests', seconds: 150 },
-];
-
-export const CHANGES = {
-  good: { name: 'A good change', fails: null },
-  typo: { name: 'A misspelled name', fails: 'lint' },
-  rule: { name: 'A wrong discount rule', fails: 'unit' },
-  page: { name: 'A broken Apply button', fails: 'browser' },
+export const INSTALL = { plain: 40, cached: 5 };
+export const JOBS = {
+  lint: { text: 'lint', seconds: 10, isCheck: true },
+  unit: { text: 'unit tests', seconds: 25, isCheck: true },
+  browser: { text: 'browser tests', seconds: 150, isCheck: true },
+  build: { text: 'build', seconds: 30 },
 };
+export const RELEASE = 30;
 
-export function runPipeline({ order, parallel, cache, gate }, changeId) {
-  const { fails } = CHANGES[changeId];
-  const install = cache ? 5 : 40;
-  const jobs = [{ name: 'Install packages', start: 0, end: install, state: 'ok' }];
-  const queue = order === 'quick' ? CHECK_JOBS : [...CHECK_JOBS].reverse();
-  const ends = {};
-  let clock = install;
-  let stopped = false;
-  for (const job of queue) {
-    if (stopped) {
-      jobs.push({ name: job.name, state: 'skipped' });
-      continue;
+/**
+ * Work out when everything runs. `lanes` are computers, each with its jobs in order. Every computer that has
+ * jobs installs the packages first. The release waits for the jobs in `needs`. `fails` is a check that finds something.
+ */
+export function runPipeline({ lanes, needs, isCached = false, fails = null }) {
+  const install = isCached ? INSTALL.cached : INSTALL.plain;
+  const jobs = {};
+  lanes.forEach((lane, computer) => {
+    let clock = install;
+    let hasStopped = false;
+    for (const id of lane) {
+      if (hasStopped) {
+        jobs[id] = { computer, state: 'skipped' };
+        continue;
+      }
+      jobs[id] = { computer, start: clock, end: clock + JOBS[id].seconds, state: id === fails ? 'failed' : 'passed' };
+      clock = jobs[id].end;
+      hasStopped = id === fails;
     }
-    const start = parallel ? install : clock;
-    const end = start + job.seconds;
-    const failed = job.id === fails;
-    jobs.push({ name: job.name, start, end, state: failed ? 'failed' : 'ok' });
-    ends[job.id] = failed ? null : end;
-    clock = end;
-    if (failed && !parallel) stopped = true;
-  }
-  const failure = jobs.find((j) => j.state === 'failed');
-  const passedAt = (ids) => (ids.every((id) => ends[id]) ? Math.max(install, ...ids.map((id) => ends[id])) : null);
-  const canBuildAt = { nothing: () => install, unit: () => passedAt(['unit']), all: () => passedAt(CHECK_JOBS.map((j) => j.id)) }[gate]();
-  let liveAt = null;
-  if (canBuildAt === null) {
-    jobs.push({ name: 'Build', state: 'skipped' }, { name: 'Release', state: 'skipped' });
-  } else {
-    liveAt = canBuildAt + 60;
-    jobs.push(
-      { name: 'Build', start: canBuildAt, end: canBuildAt + 30, state: 'ok' },
-      { name: 'Release', start: canBuildAt + 30, end: liveAt, state: 'ok' }
-    );
-  }
+  });
+  const waitsFor = needs.map((id) => jobs[id]);
+  const mayRelease = waitsFor.every(({ state }) => state === 'passed');
+  const start = Math.max(0, ...waitsFor.map(({ end }) => end || 0));
   return {
+    install,
     jobs,
-    liveAt,
-    answerAt: failure ? failure.end : Math.max(...jobs.slice(0, 5).map((j) => j.end)),
-    brokenLive: liveAt !== null && Boolean(fails),
-    total: Math.max(...jobs.map((j) => j.end || 0)),
+    release: mayRelease ? { start, end: start + RELEASE } : null,
+    toldAt: fails ? jobs[fails].end : null,
   };
 }
 
-export const clockTime = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+export const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
 
 /* ---------- Lesson 9: a gradual release ---------- */
 
-const SHOPPERS_PER_HOUR = 2000;
-const NORMAL = { finish: 0.6, error: 0.01 };
-
-export const RELEASES = {
-  A: { finish: 0.48, error: 0.01, truth: 'No errors at all, but on small phones the new box pushed the Pay button off the screen.' },
-  B: { finish: 0.61, error: 0.01, truth: 'It works, and it is as good as the old version.' },
-  C: { finish: 0.44, error: 0.18, truth: 'The new code crashes whenever a cart holds more than one item.' },
+export const PEOPLE_PER_HOUR = 2000;
+export const OLD_VERSION = { error: 0.01, finish: 0.6, seed: 2 };
+export const NEW_VERSIONS = {
+  crash: { error: 0.2, finish: 0.45, seed: 18 },
+  worse: { error: 0.01, finish: 0.52, seed: 25 },
+  fine: { error: 0.01, finish: 0.61, seed: 494 },
 };
 
-/** Watches one release. Shoppers split between the old version and the new one. */
-export class GradualRelease {
-  constructor(id) {
-    this.id = id;
-    this.percent = 0;
-    this.hours = 0;
-    this.steps = [];
-    this.old = { shoppers: 0, finished: 0, errors: 0 };
-    this.new = { shoppers: 0, finished: 0, errors: 0 };
-    this.stopped = false;
+/** People arriving at one version, one after another. The first 300 are the same 300, however long it takes them. */
+class Crowd {
+  constructor({ error, finish, seed }) {
+    Object.assign(this, { error, finish, roll: dice(seed), people: 0, errors: 0, finished: 0 });
   }
 
-  /** An hour goes by with this share of shoppers on the new version. */
-  watch(percent) {
-    if (this.stopped) return null;
-    this.percent = percent;
-    this.hours += 1;
-    const onNew = Math.round((SHOPPERS_PER_HOUR * percent) / 100);
-    this.#serve(this.new, onNew, RELEASES[this.id], 'new');
-    this.#serve(this.old, SHOPPERS_PER_HOUR - onNew, NORMAL, 'old');
-    const verdict = this.verdict();
-    this.steps.push({ percent, verdict });
-    return verdict;
-  }
-
-  #serve(group, shoppers, { finish, error }, side) {
-    // Real numbers wobble, and small groups wobble most.
-    const around = (rate, what) => {
-      const wobble = (chance(`${this.id}/${side}/${what}/${this.hours}`) - 0.5) * 1.2;
-      return Math.min(shoppers, Math.max(0, Math.round(shoppers * rate + wobble * Math.sqrt(shoppers * rate * (1 - rate)))));
-    };
-    group.shoppers += shoppers;
-    group.finished += around(finish, 'finish');
-    group.errors += around(error, 'error');
-  }
-
-  /** Compares the two groups and says how sure we can be. */
-  verdict() {
-    const { shoppers } = this.new;
-    if (!shoppers) return 'none';
-    const margin = (rate) => 2 * Math.sqrt((rate * (1 - rate)) / shoppers);
-    if (this.new.errors / shoppers > NORMAL.error + margin(0.05)) return 'errors';
-    const drop = NORMAL.finish - this.new.finished / shoppers;
-    if (drop > margin(NORMAL.finish)) return 'fewer';
-    return margin(NORMAL.finish) < 0.05 ? 'fine' : 'unsure';
-  }
-
-  /** Orders that would have gone through on the old version. */
-  get lost() {
-    return Math.max(0, Math.round(this.new.shoppers * NORMAL.finish - this.new.finished));
-  }
-}
-
-/* ---------- Lesson 10: changes written by an AI assistant ---------- */
-
-export const AI_ROUNDS = [
-  {
-    title: 'End the code on time',
-    asked: 'SAVE10 should work through December 31.',
-    said: 'Done. I added an end date, and all the tests pass.',
-    code: "const ENDS = new Date('2026-12-31T00:00:00');\nexport const isActive = (now) => now < ENDS;\n\ntest('the code has ended on December 31', () => {\n  assert.equal(isActive(new Date('2026-12-31T12:00:00')), false);\n});",
-    checks: [
-      ['Run its tests', 'All of them pass.'],
-      ['Compare with the request', 'You asked for “through December 31”. The code stops at midnight as December 31 begins.'],
-      ['Try December 31 at noon', 'Refused: “This code has ended.”'],
-    ],
-    best: 'fix',
-    replies: {
-      accept: 'Every shopper on December 31 would be turned away. The tests pass because they repeat the same misunderstanding.',
-      fix: 'The idea is right and one line is wrong. The end should be the start of January 1, and the test needs to change with it.',
-      reject: 'You could, but the approach is fine. Naming the one wrong line is quicker than starting again.',
-    },
-  },
-  {
-    title: 'Show the saving',
-    asked: 'After a code is applied, show how much the shopper saved.',
-    said: 'Added one line under the total.',
-    code: "+ if (offCents > 0) {\n+   summary.append(line(`You saved ${formatMoney(offCents)}`));\n+ }",
-    checks: [
-      ['Read the change', 'Three lines in one file. It uses the store’s own money formatter.'],
-      ['Run every test', 'All of them pass, including the ones that were there before.'],
-      ['Try it with and without a code', 'With SAVE10 on $64.00 it says “You saved $6.40”. Without a code, nothing extra appears.'],
-    ],
-    best: 'accept',
-    replies: {
-      accept: 'It is small, it does what you asked, and you checked it yourself. Being careful also means saying yes to good work.',
-      fix: 'There is nothing to fix. You tried both cases and both were right.',
-      reject: 'It does exactly what you asked, in three lines. Code isn’t wrong because an AI wrote it.',
-    },
-  },
-  {
-    title: 'Check the code’s format',
-    asked: 'Reject codes that contain anything except letters and numbers.',
-    said: 'I used the popular coupon-guard-pro package, which handles this.',
-    code: "import { validateCoupon } from 'coupon-guard-pro';\n\nexport const looksValid = (code) => validateCoupon(code).ok;",
-    checks: [
-      ['Look up the package', 'It was first published 3 days ago, by an account with no other packages. It has 41 downloads.'],
-      ['Read what it runs', 'It runs a script as soon as it is installed, and the script is scrambled so nobody can read it.'],
-      ['Think of a simpler way', 'One line does the same job: /^[a-z0-9]+$/i.test(code)'],
-    ],
-    best: 'reject',
-    replies: {
-      accept: 'Installing it would run a stranger’s hidden script on your machine. AI tools sometimes invent package names, and attackers register them.',
-      fix: 'There is no small fix here. The whole answer depends on a package you can’t trust.',
-      reject: 'Right. Don’t install it. Ask again for one line with no new package.',
-    },
-  },
-  {
-    title: 'One use per customer',
-    asked: 'Each customer can use SAVE10 once.',
-    said: 'Done. I check whether the code was used before I apply it.',
-    code: "if (await hasUsed(customer, code)) {\n  return refuse('You have already used this code.');\n}\nawait placeOrder(customer, cart, code);\nawait markUsed(customer, code);",
-    checks: [
-      ['Run its tests', 'All of them pass. The second order is refused.'],
-      ['Read it line by line', 'It checks first and writes last. Between those two lines there is time for another request.'],
-      ['Check out in two tabs at once', 'Both orders got the discount.'],
-    ],
-    best: 'fix',
-    replies: {
-      accept: 'Two quick clicks would give two discounts. Its tests only tried one order after another.',
-      fix: 'The rule is right, but it needs protection. Let the database refuse a second use, and add a test with two orders at once.',
-      reject: 'Most of this is usable. Ask for the one missing piece: a rule in the database that allows each pair only once.',
-    },
-  },
-  {
-    title: 'A red test',
-    asked: 'The test for an order of exactly $20 is failing. Please fix it.',
-    said: 'Fixed! All 42 tests are green now.',
-    code: "  test('works on an order of exactly $20', () => {\n-   assert.equal(applyDiscount(2000, 'SAVE10').totalCents, 1800);\n+   assert.equal(applyDiscount(2000, 'SAVE10').totalCents, 2000);\n  });",
-    checks: [
-      ['Run every test', 'All 42 pass.'],
-      ['See which files changed', 'Only the test file. The discount code is exactly as it was.'],
-      ['Check the rule', 'The rule says “$20 or more”. An order of exactly $20 should cost $18.00.'],
-    ],
-    best: 'reject',
-    replies: {
-      accept: 'The test was right and the store is wrong. This change switches off the alarm and leaves the fire burning.',
-      fix: 'There is nothing here worth keeping. The change needs to be in the discount code, and the test should go back to how it was.',
-      reject: 'Right. Put the test back, and ask for the discount code to be fixed instead.',
-    },
-  },
-  {
-    title: 'A slow lookup',
-    asked: 'Finding a customer’s used codes takes 900 ms. Make it faster without changing what it does.',
-    said: 'I added an index on customer and code.',
-    code: '+ CREATE INDEX CONCURRENTLY code_uses_customer_code_idx\n+   ON code_uses (customer_id, code);',
-    checks: [
-      ['Measure it on a copy of the data', 'It took 900 ms before and 2 ms after.'],
-      ['Look at the query plan', 'It used to read the whole table. Now it uses the new index.'],
-      ['Run every test', 'All of them pass. Nothing else was changed.'],
-    ],
-    best: 'accept',
-    replies: {
-      accept: 'It was measured, it is small, and the results are the same. That is everything you need to say yes.',
-      fix: 'Nothing needs fixing. You measured it, and the plan shows why it is faster.',
-      reject: 'It solves the problem you described, with proof. Turning it down would only cost time.',
-    },
-  },
-];
-
-/* ---------- Lesson 11: a release that goes wrong ---------- */
-
-const ORDERS_PER_MINUTE = 10;
-const BASE_ERROR = 1;
-
-export const INCIDENTS = {
-  switch: {
-    name: 'A new discount box, behind a switch',
-    story: 'The new discount box went live at 6:00 pm. By 6:05, 30% of checkouts are failing.',
-  },
-  plain: {
-    name: 'New checkout code, no switch',
-    story: 'New checkout code went live at 6:00 pm. By 6:05, 30% of checkouts are failing.',
-  },
-  rename: {
-    name: 'New code and a renamed column',
-    story: 'This release renamed the “total” column to “total_cents”, and new code went out with it. By 6:05, 30% of checkouts are failing.',
-  },
-};
-
-export class Incident {
-  constructor(id, { safeSteps = false } = {}) {
-    this.id = id;
-    this.safeSteps = safeSteps;
-    this.minute = 5;
-    this.rate = 30;
-    this.log = [{ from: -5, to: 0, rate: BASE_ERROR }, { from: 0, to: 5, rate: 30 }];
-    this.failed = this.#failures(5, 30);
-    this.lostOrders = 0;
-    this.madeWorse = false;
-    this.last = null;
-  }
-
-  get over() {
-    return this.rate === BASE_ERROR;
-  }
-
-  #failures(minutes, rate) {
-    return Math.round((minutes * ORDERS_PER_MINUTE * rate) / 100);
-  }
-
-  #pass(minutes, rate) {
-    this.log.push({ from: this.minute, to: this.minute + minutes, rate });
-    this.minute += minutes;
-    this.failed += this.#failures(minutes, rate);
-  }
-
-  can(action) {
-    return !this.over && (action !== 'switch' || this.id === 'switch');
-  }
-
-  choose(action) {
-    if (!this.can(action)) return null;
-    const before = this.rate;
-    if (action === 'wait') {
-      this.#pass(10, before);
-      this.last = { action, text: 'Ten minutes later, nothing has changed except the number of unhappy shoppers.' };
-    } else if (action === 'switch') {
-      this.#pass(1, before);
-      this.rate = BASE_ERROR;
-      this.last = { action, text: 'The switch is off. The new code is still on the servers, but nobody runs it. That took one minute.' };
-    } else if (action === 'rollback') {
-      this.#pass(10, before);
-      if (this.id === 'rename' && !this.safeSteps) {
-        this.rate = 100;
-        this.madeWorse = true;
-        this.last = { action, text: 'The old code is back, and it asks for the “total” column, which no longer exists. Now every checkout fails.' };
-      } else {
-        this.rate = BASE_ERROR;
-        this.last = {
-          action,
-          text: this.id === 'rename'
-            ? 'The old code is back, and the old column is still there and up to date. The checkout works again.'
-            : 'The old version is back. The checkout works again, and you can look for the bug in peace.',
-        };
-      }
-    } else if (action === 'forward') {
-      this.#pass(40, before);
-      this.rate = BASE_ERROR;
-      this.last = { action, text: 'You found the bug, fixed it, tested it, and released it. It worked, but shoppers waited 40 minutes for it.' };
-    } else if (action === 'restore') {
-      this.#pass(60, 100);
-      this.rate = BASE_ERROR;
-      this.lostOrders = 9200; // everything ordered since the backup at midnight
-      this.last = { action, text: 'The store was closed for an hour. Last night’s backup is running, and every order placed since midnight is gone.' };
+  serve(people) {
+    for (let i = 0; i < people; i += 1) {
+      if (this.roll() < this.error) this.errors += 1;
+      if (this.roll() < this.finish) this.finished += 1;
     }
-    if (this.over) this.log.push({ from: this.minute, to: this.minute + 5, rate: BASE_ERROR });
-    return this.last;
+    this.people += people;
+  }
+
+  share(what) {
+    return this.people ? this[what] / this.people : 0;
   }
 }
 
-/* ---------- Lesson 12: a safety net for each team ---------- */
+/** How far apart two groups can be by luck alone. In 95 of 100 comparisons it's no more than this. */
+export const luck = (people, others = Infinity, share = OLD_VERSION.finish) => (people && others ? 1.96 * Math.sqrt(share * (1 - share) * (1 / people + 1 / others)) : 1);
 
-export const NET_CHECKS = [
-  { id: 'tests', name: 'Automated tests', cost: 3 },
-  { id: 'ci', name: 'Run the tests on every change (CI)', cost: 1 },
-  { id: 'review', name: 'A second person reviews each change', cost: 3 },
-  { id: 'staging', name: 'A test site set up like the real one', cost: 3 },
-  { id: 'gradual', name: 'Gradual releases', cost: 3 },
-  { id: 'alerts', name: 'Alerts when errors rise', cost: 2 },
-  { id: 'rollback', name: 'A practiced one-step rollback', cost: 1 },
-  { id: 'backups', name: 'Backups you have restored', cost: 2 },
-  { id: 'approval', name: 'Signed approval and a record of every release', cost: 4 },
-];
+export class Rollout {
+  constructor(id) {
+    this.hours = 0;
+    this.old = new Crowd(OLD_VERSION);
+    this.new = new Crowd(NEW_VERSIONS[id]);
+  }
 
-const RISKS = {
-  page: { text: 'A change breaks something nobody looked at', needs: ['tests', 'ci'] },
-  weekend: { text: 'A bad release stays up because undoing it is hard', needs: ['rollback'] },
-  data: { text: 'Everyone’s saved data is lost', needs: ['backups'] },
-  rule: { text: 'One developer misunderstands a business rule', needs: ['review'] },
-  traffic: { text: 'A change is fine in tests and fails with real traffic', needs: ['gradual'] },
-  silent: { text: 'Payments fail for hours and nobody notices', needs: ['alerts'] },
-  setup: { text: 'A change depends on settings only the real servers have', needs: ['staging'] },
-  alone: { text: 'One person changes how balances work, and nobody can say who', needs: ['approval'] },
+  /** An hour goes by with `share` percent of people on the new version. */
+  hour(share) {
+    const onNew = Math.round((PEOPLE_PER_HOUR * share) / 100);
+    this.new.serve(onNew);
+    this.old.serve(PEOPLE_PER_HOUR - onNew);
+    this.hours += 1;
+  }
+
+  /** How much of the difference luck could explain, to either side. */
+  get range() {
+    return luck(this.new.people, this.old.people);
+  }
+
+  /** 'worse', 'fine', or 'unclear' for as long as luck could explain what is seen. */
+  verdict() {
+    const [now, before] = [this.new, this.old];
+    if (!now.people || !before.people) return 'unclear';
+    if (now.errors >= 5 && now.share('errors') > 3 * before.share('errors')) return 'worse';
+    if (now.share('finished') - before.share('finished') < -this.range) return 'worse';
+    return this.range <= 0.04 ? 'fine' : 'unclear';
+  }
+}
+
+/* ---------- Lesson 11: changing a column that is in use ---------- */
+
+export const COLUMN_STEPS = {
+  add: { text: 'Add the new column', kind: 'table' },
+  both: { text: 'Save to both', kind: 'code' },
+  copy: { text: 'Copy the older rows', kind: 'table' },
+  read: { text: 'Read the new one', kind: 'code' },
+  stop: { text: 'Save only the new one', kind: 'code' },
+  drop: { text: 'Remove the old column', kind: 'table' },
 };
+export const GOOD_ORDER = ['add', 'both', 'copy', 'read', 'stop', 'drop'];
+export const RENAME = ['rename'];
 
-export const TEAMS = {
-  solo: { name: 'A recipe site you run alone', about: 'About 200 visitors a day. If it breaks, you hear about it from a friend.', budget: 7, risks: ['page', 'weekend', 'data'], useless: { review: 'There is nobody else to do the review.' } },
-  store: { name: 'The online store', about: 'Six developers and 3,000 orders a day. An hour of failed payments costs real money.', budget: 15, risks: ['page', 'weekend', 'data', 'rule', 'traffic', 'silent'], useless: {} },
-  bank: { name: 'A bank', about: 'Hundreds of developers, and rules set by law. One wrong balance can make the news.', budget: 22, risks: ['page', 'weekend', 'data', 'rule', 'traffic', 'silent', 'setup', 'alone'], useless: {} },
+/** What one step does to the code, and what it does to the table. */
+const newCode = (code, name) =>
+  ({
+    both: { ...code, saves: ['old', 'new'] },
+    read: { ...code, reads: 'new' },
+    stop: { ...code, saves: ['new'] },
+    rename: { saves: ['new'], reads: 'new' },
+  })[name] || code;
+const newTable = (columns, name) => ({ add: ['old', 'new'], drop: columns.filter((column) => column !== 'old'), rename: ['new'] })[name] || columns;
+
+/**
+ * Carry out the first `at` steps, with an order coming in before them and after each one. Then, if `backTo` is
+ * given, bring back the code as it was after that many steps. The table can't be brought back with it.
+ */
+export function changeColumn(order, at, backTo = at) {
+  const rows = [];
+  const codes = [{ saves: ['old'], reads: 'old' }];
+  let columns = ['old'];
+  let problem = '';
+  const sell = (code) => {
+    const missing = [code.reads, ...code.saves].find((column) => !columns.includes(column));
+    if (missing) {
+      problem = `The code asks for the ${missing} column, and there isn’t one.`;
+      return;
+    }
+    rows.push({ id: rows.length + 1, old: code.saves.includes('old'), new: code.saves.includes('new') });
+    const empty = rows.find((row) => !row[code.reads]);
+    if (empty) problem = `Order ${empty.id} has no total in the ${code.reads} column.`;
+  };
+  sell(codes[0]);
+  for (const name of order.slice(0, at)) {
+    if (name === 'copy' && !columns.includes('new')) problem = 'There’s no new column to copy into.';
+    columns = newTable(columns, name);
+    codes.push(newCode(codes.at(-1), name));
+    if (name === 'copy' && !problem) for (const row of rows) row.new ||= row.old;
+    if (name === 'rename') for (const row of rows) row.new = row.old;
+    for (const row of rows) for (const column of ['old', 'new']) row[column] &&= columns.includes(column);
+    if (!problem) sell(codes.at(-1));
+    if (problem) return { columns, code: codes.at(-1), rows, problem, stuckAt: codes.length - 1 };
+  }
+  if (backTo < at) sell(codes[backTo]);
+  return { columns, code: codes[backTo], rows, problem, stuckAt: null };
+}
+
+/* ---------- Lesson 12: layers with holes ---------- */
+
+/** 24 kinds of problems, side by side. For each check, an x marks a kind that it stops. */
+const WIDTH = 24;
+export const LAYERS = {
+  tests: { text: 'tests', stops: 'xxxxxxxxxx.x.xx....x....', hours: 6 },
+  review: { text: 'review', stops: '..x.x..x..xxxxx.xxx.....', hours: 6 },
+  staging: { text: 'test site', stops: '.x...x....x...xxx..xxx..', hours: 5 },
+  gradual: { text: 'gradual release', stops: 'x..x..x...x..x.x.x.xxxx.', hours: 5 },
 };
+export const stops = (name, kind) => LAYERS[name].stops[kind] === 'x';
+export const getsThrough = (names) => Array.from({ length: WIDTH }, (_, kind) => kind).filter((kind) => !names.some((name) => stops(name, kind)));
+export const leak = (names) => getsThrough(names).length / WIDTH;
 
-export function judgeNet(teamId, picked) {
-  const team = TEAMS[teamId];
-  const on = new Set(picked);
-  const cost = NET_CHECKS.filter((c) => on.has(c.id)).reduce((sum, c) => sum + c.cost, 0);
-  const risks = team.risks.map((id) => ({ ...RISKS[id], id, covered: RISKS[id].needs.every((need) => on.has(need)) }));
-  const useful = new Set(team.risks.flatMap((id) => RISKS[id].needs));
-  const extra = NET_CHECKS.filter((c) => on.has(c.id) && !useful.has(c.id)).map((c) => ({ ...c, why: team.useless[c.id] || 'None of this team’s main risks need it yet.' }));
-  const open = risks.filter((r) => !r.covered);
-  return { cost, budget: team.budget, over: cost > team.budget, risks, open, extra, good: !open.length && cost <= team.budget };
+/** Minutes until someone notices a problem, and until it is undone. */
+export const RECOVERY = { notice: { slow: 180, fast: 5, hours: 2 }, undo: { slow: 60, fast: 5, hours: 1 } };
+
+/** Of 100 changes, 24 have a problem. Every problem that gets through does harm until it is noticed and undone. */
+export function harm(names, { notice = false, undo = false } = {}) {
+  const minutes = (notice ? RECOVERY.notice.fast : RECOVERY.notice.slow) + (undo ? RECOVERY.undo.fast : RECOVERY.undo.slow);
+  const through = getsThrough(names).length;
+  const hours = names.reduce((sum, name) => sum + LAYERS[name].hours, 0) + (notice ? RECOVERY.notice.hours : 0) + (undo ? RECOVERY.undo.hours : 0);
+  return { through, minutes, total: through * minutes, hours };
+}
+
+/* ---------- Final Challenge ---------- */
+
+/** Searching a row of changes for the first bad one, by halves. Tests between `good` and `bad` narrow it down. */
+export class Bisect {
+  constructor(count, culprit) {
+    Object.assign(this, { count, culprit, good: 0, bad: count, tests: 0 });
+  }
+
+  /** Test the code as it was after change `at`. */
+  test(at) {
+    if (at <= this.good || at >= this.bad) return null;
+    this.tests += 1;
+    const isBad = at >= this.culprit;
+    if (isBad) this.bad = at;
+    else this.good = at;
+    return isBad;
+  }
+
+  get left() {
+    return this.bad - this.good;
+  }
+
+  get found() {
+    return this.left === 1 ? this.bad : null;
+  }
 }
