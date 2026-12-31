@@ -218,6 +218,22 @@ describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROM
     await page.waitFor(() => document.querySelector('#ph-answer')?.value === 'Typed just before turning');
   });
 
+  test('a lab outside the lessons stays as it is when something else is saved', async () => {
+    await open('#/security/encryption/file/capstone%2Ffinal-challenge.md');
+    await page.waitFor(() => document.querySelector('.door-go')?.textContent === 'Step inside');
+    await page.tap('.door-go');
+    await page.waitFor(() => Boolean(document.querySelector('dialog.room[open] .stage')));
+    const loads = () => performance.getEntriesByType('resource').filter(({ name }) => name.includes('final-challenge')).length;
+    const before = await page.evaluate(loads);
+    await page.evaluate(() => (document.querySelector('dialog.room[open]').dataset.mark = 'the same room'));
+    const syllabus = path.join(topicsDir, 'security/encryption/syllabus.md');
+    await fs.appendFile(syllabus, '\n');
+    // The app looks at the page again, and finds that nothing on it has changed.
+    await page.waitFor((count) => performance.getEntriesByType('resource').filter(({ name }) => name.includes('final-challenge')).length > count, before);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.equal(await page.evaluate(() => document.querySelector('dialog.room[open]')?.dataset.mark), 'the same room');
+  });
+
   test('an answer being typed survives a change to the lesson’s file', async () => {
     await open(`${COURSE}/lesson/6`);
     const type = (text) =>
