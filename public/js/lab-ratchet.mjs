@@ -1,13 +1,13 @@
-/** Encryption, lesson 9: a wheel that only turns forward, and a thief who arrives in the middle. */
-import { openedBy } from './cipher-core.mjs?v=1';
-import { asButton, asSlider, backRoom, between, glide, group, hoodedFigure, label, makeStage, onDrag, randomBytes, sha256, shape, toHex, waxStamp } from './lab-scene.mjs?v=1';
+/** Encryption, lesson 9: a chain key that is replaced after every message, and an attacker who steals it halfway. */
+import { openedBy } from './cipher-core.mjs?v=2';
+import { asButton, asSlider, backRoom, between, glide, group, hoodedFigure, keyShape, label, makeStage, onDrag, randomBytes, sha256, shape, toHex, waxStamp } from './lab-scene.mjs?v=1';
 
 const HUB = { x: 104, y: 112 };
 const TEETH = 12;
 const CLICK = 360 / TEETH;
-const NOTES = ['hello', 'at noon', 'bring', 'the map', 'to the', 'bridge', 'tell', 'nobody', 'burn', 'these', 'notes', 'bye'];
-const THIEF = [244, 84];
-const POT = [316, 172];
+const NOTES = ['hi', 'dinner', 'at six', 'ok', 'call', 'later', 'the', 'code', 'is', '4417', 'thanks', 'bye'];
+const ATTACKER = [244, 84];
+const NEW_KEYS = [316, 166];
 
 const join = (...parts) => new Uint8Array(parts.flatMap((part) => [...part]));
 const spot = (i) => [40 + (i % 6) * 56, i < 6 ? 242 : 292];
@@ -19,27 +19,27 @@ function wheelPath(isSmooth) {
 }
 
 function build(room) {
-  const stage = makeStage({ height: 322, name: 'A toothed wheel that holds the key, a shelf of sealed notes, a thief, and a pot of fresh paint' });
+  const stage = makeStage({ height: 322, name: 'A toothed wheel that holds the chain key, a row of encrypted messages, an attacker, and a pair of new keys' });
   const teeth = shape('path', { class: 'ratchet-teeth' });
   const seal = group({});
   const face = group({}, teeth, shape('circle', { r: 48, class: 'ratchet-face' }), ...[0, 120, 240].map((turn) => shape('path', { d: 'M0 -46v14', class: 'ratchet-spoke', transform: `rotate(${turn})` })), shape('circle', { cy: -38, r: 7, class: 'crank-knob' }));
   const wheel = group({ transform: `translate(${HUB.x} ${HUB.y})` }, shape('circle', { r: 78, fill: 'transparent' }), face, shape('circle', { r: 30, class: 'ratchet-hub' }), seal);
   const pawl = shape('path', { d: 'M0 0l-30 9l-3 -8l30 -12z', class: 'ratchet-pawl' });
   const keyText = label('', HUB.x, 200, { class: 's-label' });
-  const thief = hoodedFigure();
-  const thiefSlip = label('', 244, 144, { class: 's-small' });
-  const pot = group({}, shape('path', { d: 'M-17 -20h34l-3 28h-28z', class: 'fresh-paint' }), shape('path', { d: 'M-20 -26h40v7h-40z', class: 'tool-brass' }), shape('path', { d: 'M-16 -26a16 14 0 0 1 32 0', class: 'pot-handle' }), shape('rect', { x: -30, y: -44, width: 60, height: 70, fill: 'transparent' }));
+  const attacker = hoodedFigure();
+  const attackerHas = label('', 244, 144, { class: 's-small' });
+  const newKeys = group({}, group({ transform: 'translate(0 -11) rotate(-8) scale(0.95)' }, keyShape('is-brass')), group({ transform: 'translate(0 7) rotate(188) scale(0.95)' }, keyShape('is-wax')), shape('rect', { x: -34, y: -34, width: 68, height: 62, fill: 'transparent' }));
   const notesLayer = group({});
   stage.append(
     backRoom({ height: 322, counter: 214, light: [150, 100, 200] }),
     wheel,
     group({ transform: `translate(${HUB.x + 72} ${HUB.y - 72})` }, pawl, shape('circle', { r: 5, class: 'tool-brass' })),
     keyText,
-    thiefSlip,
-    label('Fresh paint', POT[0], POT[1] + 26, { class: 's-small' }),
+    attackerHas,
+    label('New DH keys', NEW_KEYS[0], NEW_KEYS[1] + 34, { class: 's-tiny' }),
     notesLayer,
-    pot,
-    thief
+    newKeys,
+    attacker
   );
   room.stage.append(stage);
 
@@ -64,7 +64,7 @@ function build(room) {
 
   function showKey() {
     seal.replaceChildren(waxStamp(chain, { size: 50 }));
-    keyText.textContent = `key ${toHex(chain).slice(0, 8)}…`;
+    keyText.textContent = `${isRatchet ? 'chain key' : 'key'} ${toHex(chain).slice(0, 6)}…`;
   }
 
   function showNotes() {
@@ -83,11 +83,11 @@ function build(room) {
     announce(notes.length);
   }
 
-  /** One click: seal a note with a key made from this one, then replace this one for good. */
+  /** One click: make a message key from the chain key, then replace the chain key for good. */
   async function click() {
     if (isBusy) return;
     if (notes.length >= NOTES.length) {
-      room.say('The shelf is full. Start a new conversation.');
+      room.say('That’s as many messages as fit here. Start a new conversation.');
       return;
     }
     isBusy = true;
@@ -104,42 +104,42 @@ function build(room) {
   function afterNote() {
     const last = notes.length - 1;
     if (stolenAt === null) {
-      if (!isRatchet) room.say(notes.length < 3 ? 'Same key, same seal. Send a few more.' : 'Every seal on the shelf is the same. Now drag the thief onto the wheel.');
-      else room.say(notes.length < 3 ? 'Click. The note got a key of its own, and the wheel’s key was replaced by its hash. Keep going.' : 'Every note has its own seal. When you’re ready, drag the thief onto the wheel, or tap the thief.');
+      if (!isRatchet) room.say(notes.length < 3 ? 'The same key again, so the same seal. Send a few more.' : 'Every message used the same key. Now drag the attacker onto the wheel.');
+      else room.say(notes.length < 3 ? 'The chain key made a message key, and was then replaced by its own hash. Send another.' : 'Every message has its own key. Now let the attacker steal the chain key: drag the attacker onto the wheel, or tap them.');
       return;
     }
     if (isOut(last)) {
-      room.say(isRatchet ? 'That one opened. The thief turns a copy of the wheel along with you, so every new note is open too. Fresh paint would spoil that copy.' : 'And that one. There is no way to get rid of the thief here.', 'is-bad');
+      room.say(isRatchet ? 'That one opened. With the chain key, the attacker can calculate every key that comes after it. New Diffie–Hellman keys would stop that.' : 'That one opened too. With a single key, this never ends.', 'is-bad');
       return;
     }
     if (isRatchet && room.isMet(0) && openCount()) {
       room.reach(1);
-      room.say(`Shut again. The thief’s copy went wrong the moment something new was mixed in, so only ${openCount() === 1 ? 'one note' : `${openCount()} notes`} got out. Signal does this each time the talk changes direction.`, 'is-good');
-    } else room.say('Sealed, and the thief can’t follow.', 'is-good');
+      room.say(`Locked again. A new shared secret went into the chain key, and the attacker doesn’t have it, so only ${openCount() === 1 ? 'one message' : `${openCount()} messages`} leaked. This is post-compromise security.`, 'is-good');
+    } else room.say('Encrypted, and the attacker can’t calculate its key.', 'is-good');
   }
 
   function steal() {
     if (notes.length < 3) {
-      room.say('The thief is waiting for something worth reading. Send at least three notes first: turn the wheel clockwise.');
+      room.say('Send at least three messages first, so there’s something to steal. Turn the wheel clockwise.');
       return;
     }
     stolenAt = notes.length;
     mixes = [];
     room.sound('crack');
-    thiefSlip.textContent = `has ${toHex(chain).slice(0, 8)}`;
+    attackerHas.textContent = `has ${toHex(chain).slice(0, 6)}…`;
     showNotes();
     if (!isRatchet) {
       if (room.isMet(1)) room.reach(2);
-      room.say(`One key, and all ${notes.length} notes are open, back to the first. Everyone who saved the locked ones has been waiting for exactly this.`, 'is-bad');
+      room.say(`One key opened all ${notes.length} messages, back to the first. Anyone who saved the ciphertext can read it now. That’s what a ratchet prevents.`, 'is-bad');
       return;
     }
     room.reach(0);
-    room.say(`The thief has the wheel’s key, and the ${notes.length} notes before it stay shut. Their keys were thrown away, and a hash can’t be turned back to find them.`, 'is-good');
+    room.say(`The attacker has the chain key, and the ${notes.length} earlier messages stay closed. Their keys were deleted, and a hash can’t be turned back to find them. This is forward secrecy.`, 'is-good');
   }
 
-  async function pour() {
+  async function renew() {
     if (!isRatchet) {
-      room.say('There’s no place to pour it. One key was agreed on the first day, and that was that.');
+      room.say('This app has no place for new keys. It uses the first one forever.');
       return;
     }
     mixes.push(notes.length);
@@ -147,13 +147,13 @@ function build(room) {
     room.sound('seal');
     showKey();
     showNotes();
-    if (stolenAt === null) room.say('New paint in the wheel. It would shut a thief out, if there were one.');
-    else room.say('Both sides mixed in something new that never crossed the wire. The thief’s copy of the wheel no longer matches. Send a note and see.');
+    if (stolenAt === null) room.say('Both sides made new Diffie–Hellman keys, and the shared secret went into the chain key. It would lock an attacker out, if there were one.');
+    else room.say('Both sides made new Diffie–Hellman keys, and mixed the shared secret into the chain key. The attacker’s copy is out of date. Send a message and see.');
   }
 
   /* ---------- Turning ---------- */
 
-  const announce = asSlider(wheel, { name: 'Wheel. Turn it to send a note', min: 0, max: NOTES.length, read: (value) => `${value} notes sent`, change: (value) => value > notes.length && turnOneClick() });
+  const announce = asSlider(wheel, { name: 'Chain key. Turn it to send a message', min: 0, max: NOTES.length, read: (value) => `${value} messages sent`, change: (value) => value > notes.length && turnOneClick() });
   async function turnOneClick() {
     const from = angle;
     const to = (clicks + 1) * CLICK;
@@ -175,7 +175,7 @@ function build(room) {
         if (!hasTried) {
           hasTried = true;
           room.sound('crack');
-          room.say('It won’t turn back. Each key is the hash of the one before, and a hash only goes one way.');
+          room.say('It doesn’t turn back. Each chain key is the hash of the one before, and a hash can’t be reversed.');
         }
         return;
       }
@@ -210,8 +210,8 @@ function build(room) {
       },
     });
   }
-  carry(thief, THIEF, 'Thief. Let them steal the key', steal);
-  carry(pot, POT, 'Fresh paint. Mix it into the wheel', pour);
+  carry(attacker, ATTACKER, 'Attacker. Let them steal the chain key', steal);
+  carry(newKeys, NEW_KEYS, 'New Diffie–Hellman keys. Mix them in', renew);
 
   function startOver() {
     chain = randomBytes(32);
@@ -221,17 +221,17 @@ function build(room) {
     clicks = 0;
     hasTried = false;
     teeth.setAttribute('d', wheelPath(!isRatchet));
-    thiefSlip.textContent = 'has nothing';
+    attackerHas.textContent = 'has no key';
     turnTo(0);
     showKey();
     showNotes();
-    room.say(isRatchet ? 'This wheel holds the key. Turn it clockwise with your finger. Every click sends one sealed note.' : 'The teeth are gone, and the key never changes. Send three notes or more, then let the thief in.');
+    room.say(isRatchet ? 'The wheel holds the chain key. Turn it clockwise. Each click sends one message with a key of its own, and then replaces the chain key.' : 'Now one key that never changes, as in an app without a ratchet. Send three messages or more, then let the attacker steal the key.');
   }
 
   room.bench.buttons([['Start a new conversation', startOver]]);
   room.onTask = (index) => {
     if (index === 1) {
-      room.say('The thief is still in there with a copy of the wheel. Send another note and see what happens to it.');
+      room.say('The attacker still has a copy of the chain key. Send another message and see what happens to it.');
       return;
     }
     isRatchet = index !== 2;
@@ -249,10 +249,9 @@ const emblem = () =>
   );
 
 export const ratchetLab = {
-  title: 'The wheel that won’t turn back',
-  sign: 'Two friends and a thief',
-  invite: 'Send notes with a key that destroys itself. Then hand it to a thief and see what they can read.',
+  title: 'The ratchet',
+  invite: 'Send messages with keys that change every time. Steal a key in the middle, and see what it opens.',
   emblem,
-  goals: ['Send three notes or more, then let the thief steal the key', 'Lose a note to the thief, then shut them out again', 'Try the same thing with a key that never changes'],
+  goals: ['Send three messages, then let the attacker steal the chain key', 'Let one more message leak, then lock the attacker out', 'Compare it with one key that never changes'],
   build,
 };

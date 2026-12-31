@@ -334,23 +334,6 @@ function renderTimeline(raw) {
   return `<ol class="timeline">${moments.join('')}</ol>`;
 }
 
-/** A letter to read closely. `ask` and `verdict` give it a question whose answer stays folded until it is tapped. */
-function renderLetter(raw) {
-  const fields = {};
-  const body = raw.replace(/^(from|to|ask|verdict):[ \t]*(.+)\n?/gm, (_, name, value) => {
-    fields[name] = value;
-    return '';
-  });
-  const paragraphs = body.trim().split(/\n{2,}/).map((text) => `<p>${text.split('\n').map(renderInline).join('<br>')}</p>`);
-  const names = ['from', 'to'].filter((name) => fields[name]).map((name) => `<span>${name === 'to' ? 'To' : 'From'} ${renderInline(fields[name])}</span>`);
-  return `
-    <figure class="missive">
-      ${names.length ? `<figcaption>${names.join('')}</figcaption>` : ''}
-      <blockquote>${paragraphs.join('')}</blockquote>
-      ${fields.verdict ? `<details><summary>${renderInline(fields.ask || 'What do you think?')}</summary><p>${renderInline(fields.verdict)}</p></details>` : ''}
-    </figure>`;
-}
-
 function renderCodeBlock(lang, code, assetBaseUrl = '') {
   const cleanLang = String(lang || 'text').trim().toLowerCase();
   if (cleanLang === 'sandbox') {
@@ -364,9 +347,6 @@ function renderCodeBlock(lang, code, assetBaseUrl = '') {
   }
   if (cleanLang === 'timeline') {
     return renderTimeline(code);
-  }
-  if (cleanLang === 'letter') {
-    return renderLetter(code);
   }
   if (cleanLang === 'visual-toggle') {
     return renderVisualToggle(code, assetBaseUrl);

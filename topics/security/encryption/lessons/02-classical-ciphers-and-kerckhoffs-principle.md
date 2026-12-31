@@ -1,88 +1,141 @@
 # 📍 Lesson 2 of 10 — Classical Ciphers & Kerckhoffs's Principle
 
-This lesson is a case file. For two thousand years people built locks out of letters, and every one of them was called unbreakable. Here are four, in the order they fell.
+A **cipher** is a method for turning plaintext into ciphertext and back. Classical ciphers work on letters, by hand. Nobody should use them today, but they're small enough to see right through, and they show four ideas that every modern cipher is judged by: how many keys there are, whether patterns survive, what happens when a key repeats, and what exactly has to stay secret.
 
-```timeline
-About 50 BC | The wheel | Caesar shifts every letter by three.
-About 850 | The table | Al-Kindi, in Baghdad, writes down how to break any letter-for-letter cipher.
-1863 | The keyword | Friedrich Kasiski publishes a way into the "undecipherable" cipher.
-1940s | The perfect pad | Codebreakers read messages locked with a cipher that can't be broken.
+There are two basic moves:
+
+- **Substitution** replaces each letter with another one. `CAT` becomes `FDW`.
+- **Transposition** keeps the letters and changes their order. `CAT` becomes `TCA`.
+
+Modern ciphers such as AES still use both, many times over.
+
+## Caesar: too few keys
+
+The **Caesar cipher** moves every letter the same number of places along the alphabet. That number is the key. With key 3, A becomes D and Z wraps around to C.
+
+```text
+Plaintext     H   E   L   L   O
+Count A as 0  7   4  11  11  14
+Add key 3    10   7  14  14  17
+Ciphertext    K   H   O   O   R
 ```
 
-## Case one: the wheel
+To decrypt, subtract the key instead.
 
-Caesar moved each letter three places along, so A became D. Moving letters is the **method**. The number three is the **key**.
+The set of all possible keys is called the **keyspace**. Here it has 25 useful keys, because moving by 26 changes nothing. Trying them all is a **brute-force attack**, and against 25 keys it takes a minute with a pencil.
 
-A thief who knows the method only has to find the number, and there are just 25 of them. Trying every key like that is called **brute force**. Here is the wheel. You're the thief.
+So the first requirement for any cipher is a keyspace too large to search.
+
+## Substitution: patterns survive
+
+Now replace letters by a shuffled alphabet instead of a fixed shift: A becomes Q, B becomes M, and so on. The key is the whole table. There are 26 × 25 × 24 × … × 1 possible tables, which is about 400 trillion trillion. At a billion a second, trying them all would take almost 13 billion years.
+
+It can still be broken in an afternoon, because each letter is always replaced by the same symbol. In English, about 13% of letters are E, 9% are T, and 8% are A. The most common symbol in the ciphertext is therefore probably E, whatever it looks like now. Counting symbols and matching them to the language is called **frequency analysis**.
+
+The second requirement: the ciphertext must not keep any pattern of the plaintext. A huge keyspace is no help if there's a way around guessing.
+
+## Vigenère: keys that repeat
+
+The **Vigenère cipher** hides letter frequencies by using several Caesar shifts in turn. A keyword sets the shifts: K moves by 10, E by 4, Y by 24, and then it starts again.
+
+```text
+Plaintext   A  T  T  A  C  K
+Key         K  E  Y  K  E  Y
+Ciphertext  K  X  R  K  G  I
+```
+
+The two T's became X and R, so counting all the letters together tells you nothing.
+
+The weakness is the repeat. If the keyword has 3 letters, then letters 1, 4, 7, 10… all had the same shift. Take only those and you have a plain Caesar cipher, which frequency analysis breaks. Do that three times, and the whole key is found. A longer keyword only means more rounds of the same easy work.
+
+In the lab, you encrypt with a Caesar wheel, then break three messages: by brute force, by letter frequency, and one key letter at a time.
 
 ```sandbox
 type: crypto-classical-breaker
 ```
 
-## Case two: the table
+## The one-time pad: perfect, and impractical
 
-You broke the second note without reading it, and that is what sank the next lock too.
+Make the key random and as long as the message, so that it never repeats, and you have a **one-time pad**. It can't be broken, not even with unlimited computing power. Every possible message of that length is equally likely, so there is nothing to work out.
 
-Don't shift the alphabet, then. Shuffle it. Let A become Q, B become M, and so on, by a secret table. Now there are about 400 trillion trillion possible tables, and nobody will ever try them all.
+That holds only under three conditions:
 
-Nobody has to. E is still the most common letter in English, whatever it is called today. Count the letters, match the tall ones to E, T, and A, and the table falls out piece by piece. This is **frequency analysis**. A good student can do it with a pencil over lunch.
+1. The key is truly random.
+2. It is at least as long as the message.
+3. It is used for one message, and never again.
 
-> A huge number of keys only helps if there is nothing to go on besides guessing.
+On a computer, the pad is combined with the message by **XOR**. XOR compares two bits and gives 1 if they differ. Doing it twice with the same value gets you back where you started, so the same step encrypts and decrypts.
 
-## Case three: the keyword
+That is also why the third condition matters. Encrypt two messages with one pad, XOR the two ciphertexts, and the pad cancels out:
 
-So the locksmiths used several shifts in turn, spelled out by a word. With the keyword KEY, the first letter moves by K, the second by E, the third by Y, then K again. One E now turns into three different letters, and the skyline goes flat.
+```js
+const xor = (a, b) =>
+  a.map((byte, i) => byte ^ b[i]);
 
-It held for about three hundred years. Then Kasiski noticed that the keyword *repeats*. Find its length, and you no longer face one clever cipher. You face three simple wheels, one for every letter of the word. That was your third note.
+const c1 = xor(message1, pad);
+const c2 = xor(message2, pad);
 
-## Case four: the perfect pad
-
-What if the key never repeats, because it is random and as long as the message itself?
-
-That is the **one-time pad**, and in 1949 Claude Shannon published the proof that it can't be broken. Every possible message of that length is equally likely, so there is nothing to find.
-
-```bet
-In the 1940s, American and British codebreakers read Soviet messages that were locked with one-time pads. How?
-- They tried every pad | A random pad for a hundred letters has more settings than there are atoms in the universe.
-- They found a flaw in the proof | The proof still stands today.
-* Some pads had been used twice | The printers were in a hurry and made copies. Lay one message over the other, and the pad cancels itself out. What's left is two messages tangled together, and people can untangle those.
+xor(c1, c2);
+// the same as
+xor(message1, message2);
 ```
 
-The perfect lock has a terrible price: a key as long as everything you'll ever say, delivered safely in advance, and never used again. Later locks try to come close to it with a short key.
+What's left contains no key at all, only two messages mixed together. Guess a word in one, and the matching letters of the other appear. The same mistake is still made with modern ciphers, and lesson 4 shows it.
 
-## What the case file teaches
+A key as long as everything you'll ever send isn't practical. Modern ciphers use a short key instead and make a long, random-looking stream from it.
 
-Auguste Kerckhoffs wrote it down in 1883, and every lock since then is built on it:
+## Kerckhoffs's principle: only the key is secret
 
-> Assume the thief has your lock and its drawings. It must stay shut anyway, as long as they don't have the key.
+> A cipher must stay secure even if everything about it, except the key, is public.
 
-People who hide the method instead call it a "proprietary algorithm". It ships inside an app, somebody takes the app apart, and then there's nothing left to change. A leaked key can be replaced this afternoon. A leaked method means building a new lock for everyone.
+This is **Kerckhoffs's principle**. Relying on a secret method instead is called **security through obscurity**, and it fails for practical reasons:
+
+- **The method gets out.** It ships inside an app or a device, and people take those apart.
+- **It can't be swapped quickly.** A leaked key is replaced in a minute. A leaked method means new software for everyone.
+- **Nobody has tested it.** AES has been attacked in public by experts for more than 20 years. A homemade cipher has been checked by the person who made it.
+
+Here is what each cipher in this lesson adds to that:
+
+| Cipher | What breaks it | The rule for modern ciphers |
+|---|---|---|
+| Caesar | Trying all 25 keys | Have too many keys to try |
+| Substitution | Counting letters | Leave no patterns |
+| Vigenère | The repeating key | Never repeat the key stream |
+| One-time pad | Using it twice | Use each key stream once |
 
 ```quiz
-title: Close the case
+title: What makes a cipher weak
 
 # pick
-A cipher swaps every letter by a secret table. There are 400 trillion trillion possible tables. Where does a good thief start?
-- With the first table, and a fast computer | At a billion tables a second it takes longer than ten billion years.
-* By counting how often each letter appears | The table changes what E is called. It can't change how common it is.
-- With the person who made the table | That can work, but this thief won't even need to leave the house.
+A substitution cipher has about 400 trillion trillion possible keys. Why is it still easy to break?
+- Computers can now try that many keys | At a billion a second it takes almost 13 billion years.
+* Each letter always becomes the same symbol | The most common symbol is still E. Nobody has to try keys at all.
+- The table is too long to keep secret | It's only 26 letters, and the attack works without ever seeing it.
+
+# order
+You have a long Vigenère ciphertext and no key. Put the attack in order.
+1. Work out how long the keyword is
+2. Split the letters into groups that share a key letter
+3. Count the letters in each group
+4. Shift each group until its counts look like English
+= Once you know where the key repeats, each group is an ordinary Caesar cipher.
 
 # pick
-A game studio says: "Our save files use a scrambler we invented. Nobody knows how it works, so it's safer than AES." What is the best answer?
-- "Fine, as long as the scrambler is far more complicated than AES." | Complicated isn't the same as tested. Experts have attacked AES in public since the 1990s. Nobody has attacked this.
-- "Fine, as long as you never publish it." | It is published already. It ships inside the game.
-* "And what will you do on the day somebody takes the game apart?" | They'd have to build a new scrambler and update every copy. With a public cipher they'd only change a key.
+Two messages were encrypted with the same one-time pad. An attacker XORs the two ciphertexts. What do they get?
+- The pad | Not directly. The pad is exactly what disappears.
+* Both plaintexts mixed together, without the pad | The pad is in both, so it cancels out. That leaves something people can untangle.
+- Random noise, because the pad is unbreakable | That holds only while each pad is used once.
 
 # pick
-You catch two notes that were locked with the same one-time pad. You lay one over the other. What do you have?
-- Nothing. The pad is proven to be unbreakable | Only when each pad is used once. The proof says nothing about the second time.
-* Two messages in a tangle, and no pad | The pad is in both, so it cancels out. Wherever the two messages agree, you see it at once.
-- The pad itself | Not yet. But guess one message, and the pad falls out.
+A vendor says: "We don't publish our encryption algorithm, so it's safer than AES." What is the strongest objection?
+* If the algorithm leaks, every copy has to be replaced | And it does leak, because it ships inside the product. With a public algorithm, you'd only change a key.
+- Secret algorithms are always slower than AES | Speed isn't the issue, and it may not even be true.
+- Encryption algorithms must be published by law | No such law exists. It's a design rule.
 
 # pick
 back: 1
-A thief takes the studio's game apart and finds the scrambler, but no key anywhere. What did the studio really build?
-- Encryption with a very short key | There isn't a key at all.
-* An encoding | No key, and anyone who knows the method can undo it. That is Base64 with extra steps.
-- A hash | The game has to read its own save files, so the scrambling can be undone.
+A game scrambles its save files with a secret method, but uses no key. Going by lesson 1, what is that?
+- Encryption, with the method as the key | A key is something you can change without changing the method. Here you can't.
+* Encoding | There's no key, and anyone who learns the method can reverse it.
+- Hashing | The game reads its save files back, so the step can be reversed.
 ```

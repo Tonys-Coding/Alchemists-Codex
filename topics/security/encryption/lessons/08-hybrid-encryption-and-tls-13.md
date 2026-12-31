@@ -1,94 +1,138 @@
 # 📍 Lesson 8 of 10 — Hybrid Encryption & How HTTPS (TLS 1.3) Works
 
-You type an address, press Enter, and a tenth of a second later there's a padlock. In that tenth of a second, everything from the last five lessons happens once.
+Asymmetric cryptography can set up a secret between strangers, but it's slow. Symmetric encryption is fast, but it needs a shared key first. **Hybrid encryption** uses each for what it does well: the slow one creates a key, and the fast one encrypts the data with it.
 
-First build it yourself. Eve is listening, and you know what she can do.
+**TLS** is the best-known example. It's the protocol that protects HTTPS, and it puts together everything from the last five lessons. The current version is TLS 1.3.
+
+| Question | Answered by | Lesson |
+|---|---|---|
+| How do both sides get a key? | Diffie–Hellman (X25519) | 6 |
+| Is this really `example.com`? | Certificate and signature | 7 |
+| How is the data kept secret and unchanged? | AES-GCM or ChaCha20-Poly1305 | 4 |
+| How do we know nobody edited the setup? | An HMAC over every message so far | 5 |
+
+## The handshake, message by message
+
+Before any page is sent, the browser and the server exchange a few messages. This is the **handshake**.
+
+```timeline
+1 | ClientHello, from the browser | The ciphers it supports, the name of the site it wants, and a fresh Diffie–Hellman public key, called a **key share**.
+2 | ServerHello, from the server | The chosen cipher and the server's own fresh key share. Both sides can now calculate the shared secret. Everything after this message is encrypted.
+3 | Certificate, from the server | The certificate chain for the site's name.
+4 | CertificateVerify, from the server | A signature over the whole handshake so far, made with the private key that belongs to the certificate.
+5 | Finished, from both sides | An HMAC over every handshake message. If anyone changed even one byte along the way, it won't match, and the connection ends.
+6 | The first request, from the browser | `GET /`, encrypted with AES-GCM.
+```
+
+The browser can send its request after a single round trip, there and back. TLS 1.2 needed two.
+
+Messages 3 and 4 look similar, and people often think one of them would do. They answer different questions. The certificate is public, so anyone can copy and show it. The signature proves that the server holds the matching private key *right now*, for *this* connection. A copied certificate is worthless without it.
+
+In the lab, you send the messages yourself and watch what someone on the network can read at each step. Then you leave parts out and see which attack each one was stopping.
 
 ```sandbox
 type: crypto-tls-handshake
 ```
 
-Now watch it happen for real. You're on the train, logging in at `inn.example`. The server is 20 milliseconds away, so there and back takes 40.
+## From one shared secret to several keys
 
-```timeline
-0 ms | You knock | Your phone asks the server to open a line. This part is ordinary internet, with nothing secret about it.
-40 ms | You say hello | Your phone sends a fresh half-key, made for this visit only, and the name `inn.example`.
-60 ms | The inn answers | It makes a half-key of its own. Now it can work out the shared secret, so everything it sends after that is locked.
-60 ms | It shows who it is | First its certificate. Then its signature over everything said so far, both half-keys included.
-80 ms | You check | The guild's seal, the name, the date, and the signature. If anything is off, it ends here.
-81 ms | You log in | Your password leaves the phone, locked with AES-GCM.
+The Diffie–Hellman result isn't used as an AES key directly. It goes through **HKDF** first, a function built on HMAC that turns one secret into as many separate keys as you need.
+
+TLS makes different keys for the handshake and for the data, and different ones for each direction. If a key is used for one purpose only, a problem in one place can't spread to another. The handshake messages are mixed in as well, so the keys fit this one connection and no other.
+
+## Fresh keys for every connection
+
+Both key shares are created for one connection and deleted afterwards. Such keys are called **ephemeral**.
+
+Older versions of TLS also allowed another way: the browser made up a key and encrypted it with the server's permanent RSA key. That looks simpler, but it has a serious flaw. Someone could record the traffic today, steal the server's private key years later, and decrypt everything they had saved.
+
+With ephemeral keys, the server's permanent key is used only to *sign*. Stealing it later doesn't open old recordings. This is called **forward secrecy**, and TLS 1.3 made it a requirement. Lesson 9 takes the idea further.
+
+## What HTTPS doesn't hide
+
+| To the network, this is | What |
+|---|---|
+| **Hidden** | The page address after the domain, page contents, passwords, cookies |
+| **Visible** | Your IP address and the server's, how much data is sent, and when |
+| **Usually visible** | The name of the site, because it's in the ClientHello |
+
+A newer extension called Encrypted Client Hello hides the name too, where both sides support it.
+
+The larger limit is that TLS protects data **in transit** only. It ends at the server. From there on, the server has the plaintext, and what happens to it depends on how the server stores it. If two servers behind it talk to each other without TLS, that part isn't protected at all.
+
+## The same pattern in your own code
+
+Use TLS whenever you can. When you need to encrypt something for one particular receiver outside a connection, the recipe is the same: key exchange, then HKDF, then AES-GCM.
+
+```js
+import {
+  createCipheriv,
+  diffieHellman, generateKeyPairSync,
+  hkdfSync, randomBytes,
+} from 'node:crypto';
+
+function sealFor(theirKey, text) {
+  // 1. A new key pair, used once
+  const mine =
+    generateKeyPairSync('x25519');
+  const shared = diffieHellman({
+    privateKey: mine.privateKey,
+    publicKey: theirKey,
+  });
+  // 2. From the secret to an AES key
+  const key = Buffer.from(
+    hkdfSync('sha256', shared,
+      '', 'my-app', 32));
+  // 3. Encrypt the data
+  const nonce = randomBytes(12);
+  const c = createCipheriv(
+    'aes-256-gcm', key, nonce);
+  const data = Buffer.concat([
+    c.update(text), c.final(),
+  ]);
+  return {
+    data, nonce, tag: c.getAuthTag(),
+    publicKey: mine.publicKey,
+  };
+}
 ```
 
-## 40 milliseconds: two half-keys cross
-
-This is the paint from lesson 6. Both sides make a new half-key for each visit and throw it away afterwards, so there's nothing left to steal next year.
-
-What comes out isn't used as a key straight away. It first goes through a hash-like machine called **HKDF**, which turns one secret into several clean keys. You get one for each direction.
-
-## 60 milliseconds: the inn proves itself
-
-A certificate alone is only a copy of a public note. Eve can show you a real one. So the inn signs *this very conversation*, with the key that belongs to the certificate.
-
-```bet
-Eve passes everything along, but swaps in her own half-key as it goes by. What does your phone notice?
-- That the half-key looks odd | A half-key is just random bytes. Hers looks like any other.
-* That the signature doesn't fit what it heard | The inn signed the conversation as the inn heard it. Your phone heard a different half-key, so the seal cracks.
-- That the certificate is false | Eve passed on the real one. It's perfectly fine.
-```
-
-## 81 milliseconds: the password goes out
-
-From here on it's all AES-GCM. Eve sees bytes, and if she changes one of them, the tag fails and the line drops.
-
-That is **TLS 1.3**. The older versions needed one more trip there and back, and let you choose from ciphers that should have been retired. This one threw them all out.
-
-## The end of the wire
-
-Here's how this lock falls. It doesn't break. It *ends*.
-
-At the inn the password is unlocked and lies there in the open, because the inn has to read it. A thief in the kitchen doesn't need to touch the wire at all. TLS protects the road and says nothing about the house.
-
-On the road, a little still shows:
-
-- **The name of the site.** Your phone says it out loud in its hello, because one server may answer for a hundred names. A newer extension hides it, though not everywhere yet.
-- **When, and how much.** A film is a different size from a password.
-
-What doesn't show is the page you're on, what you type, and what you get back.
+The receiver does the same calculation with their private key and the `publicKey` from the package. In a real project, use a library that has done this for you, such as libsodium.
 
 ```quiz
-title: A tenth of a second
+title: Inside an HTTPS connection
 
 # order
-Your browser opens a secure line. What happens first, and what last?
-1. Your browser sends a fresh half-key
-2. The server sends its own half-key
-3. The server shows its certificate
-4. The server signs the conversation
-5. Your password is sent
-= The half-keys come first because everything after them can then travel locked, even the certificate. The password waits until the server has proven itself.
+Put the TLS 1.3 handshake in order.
+1. The browser sends its key share
+2. The server sends its key share
+3. The server sends its certificate and a signature
+4. Both sides confirm with Finished
+5. The browser sends the encrypted request
+= The two key shares come first, so that everything after them can be encrypted, even the certificate.
 
 # pick
-Somebody in a coffee shop shows your browser an exact copy of GitHub's real certificate. What stops them?
-- The guild's seal on the certificate | The seal is real, and so is the certificate. It's a copy.
-- Certificates can't be copied | Everyone who visits GitHub gets one.
-* They can't sign this conversation | For that they'd need GitHub's private key. A certificate says whose key it is, and only a signature shows that they have it.
+An attacker copies the certificate of `example.com` and shows it to visitors. Why does the connection fail?
+- The certificate is encrypted, so it can't be copied | Anyone can download it. Showing it is what it's for.
+- The browser notices that the certificate is a copy | A copy is identical to the original.
+* The attacker can't sign the handshake with the matching private key | CertificateVerify needs the private key, and the certificate only contains the public one.
 
 # pick
-You read `https://health.example/questions/insomnia` on hotel Wi-Fi. What can the hotel see?
-- The whole address, down to the question | Everything after the name of the site is inside the lock.
-* The site's name, and how much you load | The name slips out in the hello. That can be telling enough.
-- Nothing at all | People often think so. The name of the site usually still shows.
+Someone records your HTTPS traffic for a year and then steals the server's private key. The server used TLS 1.3. What can they read?
+* None of the recorded traffic | The keys came from key shares that were deleted long ago. The stolen key can only sign.
+- All of it | That was possible in older versions, where the permanent key was used to encrypt.
+- Only the requests, not the answers | Both directions are protected in the same way.
 
 # pick
-Eve has recorded your visits for a year. Today she steals the server's private key. What can she read now?
-- The whole year | She could have, with the older way of doing this. That's why it was dropped.
-* None of what she recorded | That key only signs. The half-keys that made the secret were thrown away after every visit.
-- Only the visits since the certificate was renewed | A new certificate changes who vouches, not how the secret was made.
+Your site uses HTTPS everywhere. A backup of its database is stolen. What does TLS do about it?
+- The data in the backup is still encrypted by TLS | TLS encryption was removed when the data reached the server.
+* Nothing, because TLS only covers the connection | Data at rest needs its own encryption, with keys kept somewhere else.
+- It lets you see who took the backup | TLS doesn't keep such records.
 
 # pick
-back: 4
-The line is locked, and Eve changes a single byte on its way past. Which part notices?
-- The certificate from the start of the visit | It did its work before the first byte of your data went out.
-* The tag on every locked piece | AES-GCM puts it there. It depends on every locked byte. If one is different, the piece is thrown away and the line drops.
-- HKDF | It made the keys, and then it was done.
+back: 5
+What stops someone from quietly editing the ClientHello, for example to force a weaker cipher?
+- The ClientHello is encrypted | It's sent before there's a key, so it can't be.
+- The browser sends it twice and compares | It's sent once.
+* The Finished message contains an HMAC over the whole handshake | If the two sides saw different messages, their HMACs don't match and the connection ends.
 ```

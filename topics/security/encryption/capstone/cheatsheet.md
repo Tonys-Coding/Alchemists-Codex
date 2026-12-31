@@ -1,54 +1,63 @@
 # Cheat Sheet
 
-Everything from the ten lessons, in the order you'll need it: first what you notice, then what to do about it.
+The ten lessons in one place: what the terms mean, what to use, and what to look out for.
 
-## What gives a bad lock away
+## The main idea of each lesson
 
-| You see | It tells you |
-|---|---|
-| Text that ends in `==` | Probably Base64. No key, so anyone can read it. |
-| Two rows with the same locked bytes | Locked tile by tile, or with a repeated number. |
-| A shop that can email you your password | It isn't hashed. |
-| The same hash for two guests | No salt. |
-| SHA-256 on passwords | Too fast. 22 billion guesses a second. |
-| `===` on a secret | How long it takes gives the secret away. |
-| `Math.random()` near a key | The next key can be worked out. |
-| `rejectUnauthorized: false` | You could be talking to anyone. |
-| A key in the code | It's on every laptop that ever had the code. |
+1. **Encoding, hashing, encryption.** Only encryption has a key, so only encryption keeps a secret.
+2. **Classical ciphers.** A cipher needs many keys, no visible patterns, and no key used twice. Only the key is secret, never the method.
+3. **AES.** It encrypts 16 bytes at a time with a shared key. It's safe if the key is random.
+4. **Modes.** Use AES-GCM with a new nonce for every message. The tag detects changes.
+5. **Hashing.** Passwords need a salt and a slow hash. Messages need an HMAC.
+6. **Public keys.** Encrypt with the receiver's public key. Diffie–Hellman gives two sides a shared secret in public.
+7. **Signatures.** Sign with your private key, verify with the public one. A certificate says whose key it is.
+8. **TLS 1.3.** Fresh key shares, a certificate, a signature, then AES-GCM. It protects data on the way, not on the server.
+9. **End-to-end encryption.** Only the devices have the keys, and ratchets keep changing them.
+10. **Key management.** A KMS keeps the main key. Each record gets its own data key, stored wrapped.
 
-## Which lock for which job
+## What to use
 
 | You want to | Use |
 |---|---|
-| Hide something and read it later | AES-GCM, with a new number every time |
-| Check a password | Argon2id, with a salt for each guest |
-| Notice whether a file has changed | SHA-256 |
-| Show that a message comes from someone you share a secret with | HMAC |
-| Show the whole world who made something | A signature, such as Ed25519 |
-| Agree on a key with a stranger | X25519, and a certificate to know who it is |
-| Keep the keys themselves | A KMS, with a data key for each record |
+| Encrypt data and read it later | AES-256-GCM |
+| Store passwords | Argon2id, with a salt per user |
+| Check whether a file has changed | SHA-256 |
+| Check a message from someone who shares a key with you | HMAC-SHA256 |
+| Prove to everyone who made something | Ed25519 signature |
+| Agree on a key with a stranger | X25519, plus a certificate |
+| Keep keys | A KMS, with one data key per record |
 
-## Ten locks, one line each
+## Terms that are easy to mix up
 
-1. **The Painted Box.** Unreadable isn't the same as locked. Ask where the key is.
-2. **The Brass Wheel.** The thief knows the method. Only the key is secret.
-3. **The Iron Grid.** AES holds. Nobody guesses its keys.
-4. **The Mosaic.** A new number for every message, and a seal on every result.
-5. **The One-way Stamp.** Hashes get guessed, so salt them and make them slow.
-6. **The Paint Pots.** Strangers can agree on a key in public.
-7. **The Wax Seal.** Check two things: does it fit, and whose is it?
-8. **The Front Door.** TLS protects the road. It ends at the house.
-9. **The Ratchet.** A key that's gone can't be stolen.
-10. **The Vault.** Plan for the day a key leaks. It will come.
+| Term | Meaning |
+|---|---|
+| **Nonce** or **IV** | A value used once per message. Public. |
+| **Salt** | A random value per password. Public. |
+| **Tag** | Proof that a ciphertext is unchanged. Made by GCM. |
+| **HMAC** | Proof that a message is unchanged. Made with a shared key. |
+| **Signature** | The same proof, but anyone can check it. |
+| **Confidentiality** | Nobody else can read it. |
+| **Integrity** | Nobody changed it. |
+| **Authenticity** | It comes from who it says. |
+| **Forward secrecy** | A key stolen today doesn't open yesterday's messages. |
 
-## Sizes worth remembering
+## Sizes
 
-- **16 bytes**: a tile of AES, and also the tag of AES-GCM
-- **12 bytes**: the number (nonce) for AES-GCM
-- **32 bytes**: a SHA-256 hash, and also an AES-256 key
-- **190 bytes**: about the most an ordinary RSA padlock can lock
+- **16 bytes:** an AES block, and the tag of AES-GCM
+- **12 bytes:** the nonce for AES-GCM
+- **32 bytes:** a SHA-256 hash, an AES-256 key, an X25519 key
+- **190 bytes:** the most that RSA-2048 with OAEP can encrypt
+- **4 billion:** the most messages per key with random GCM nonces
 
-## Where to go from here
+## Warning signs in code
 
-- **Signing in with Google, tokens, and OAuth** put lessons 1, 7, and 8 to work.
-- **Quantum computers** will one day be able to unmix the paint and split RSA's number. AES stands. Browsers already mix in a second key exchange, ML-KEM, that is built to withstand them.
+| You see | The problem |
+|---|---|
+| Text that ends in `==`, called "encrypted" | It's probably Base64. There is no key. |
+| `aes-256-ecb` | Repeated blocks stay visible |
+| A nonce that is fixed or made from an ID | The keystream repeats |
+| `sha256(password)` | Too fast, and no salt |
+| `===` on an HMAC or token | The response time leaks how much was right |
+| `Math.random()` for a token or key | It can be predicted |
+| `rejectUnauthorized: false` | Any server is accepted |
+| A key in the source code | Everyone with the code has it |

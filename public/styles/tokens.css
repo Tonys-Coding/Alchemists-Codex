@@ -103,6 +103,11 @@ body {
   color: var(--ink-page);
 }
 
+/* The code font would draw == and === as one long sign. In code, every character counts. */
+:where(code, pre) {
+  font-variant-ligatures: none;
+}
+
 :where(a:any-link, button, input, select, textarea, summary):focus-visible {
   outline: 3px solid var(--border-brass);
   outline-offset: 2px;

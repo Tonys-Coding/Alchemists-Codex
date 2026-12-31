@@ -126,17 +126,28 @@ export function countBits(a, b) {
   return bits;
 }
 
-/* ---------- Pictures, one 16-byte tile at a time ---------- */
+/* ---------- Block modes ---------- */
 
-/** Every tile is locked with the same key and nothing else, so equal tiles stay equal. */
-export function lockTiles(bytes, roundKeys) {
+/** ECB: every block is encrypted by itself, so equal blocks stay equal. */
+export function encryptEcb(bytes, roundKeys) {
   const out = new Uint8Array(bytes.length);
   for (let i = 0; i < bytes.length; i += 16) out.set(aesBlock(bytes.slice(i, i + 16), roundKeys), i);
   return out;
 }
 
+/** CBC: every block is XORed with the encrypted block before it, and the first one with the IV. */
+export function encryptCbc(bytes, roundKeys, iv) {
+  const out = new Uint8Array(bytes.length);
+  let last = iv;
+  for (let i = 0; i < bytes.length; i += 16) {
+    last = aesBlock(bytes.slice(i, i + 16).map((byte, j) => byte ^ last[j]), roundKeys);
+    out.set(last, i);
+  }
+  return out;
+}
+
 /** Counter mode, the part of AES-GCM that hides the data. Running it twice gives the data back. */
-export function lockCounted(bytes, roundKeys, nonce) {
+export function encryptCtr(bytes, roundKeys, nonce) {
   const out = new Uint8Array(bytes.length);
   const counter = new Uint8Array(16);
   counter.set(nonce.slice(0, 12));
@@ -146,25 +157,6 @@ export function lockCounted(bytes, roundKeys, nonce) {
     for (let j = 0; j < 16 && i + j < bytes.length; j += 1) out[i + j] = bytes[i + j] ^ pad[j];
   }
   return out;
-}
-
-/** Turn a weak-lock tile back. Only the lab's own "open it again" needs this direction. */
-export function openTile(block, roundKeys) {
-  const undoSwap = new Uint8Array(256);
-  SBOX.forEach((to, from) => {
-    undoSwap[to] = from;
-  });
-  let state = Uint8Array.from(block);
-  for (let round = 10; round >= 1; round -= 1) {
-    state = addKey(state, roundKeys[round]);
-    // Mixing four times over gives back what you started with, so three more undo it.
-    if (round < 10) state = mixColumns(mixColumns(mixColumns(state)));
-    const slid = state;
-    state = new Uint8Array(16);
-    for (let i = 0; i < 16; i += 1) state[(i + 4 * (i % 4)) % 16] = slid[i];
-    state = state.map((byte) => undoSwap[byte]);
-  }
-  return addKey(state, roundKeys[0]);
 }
 
 /* ---------- Guessing passwords ---------- */
@@ -240,27 +232,27 @@ export function mixPaint(parts) {
 
 export const paintGap = (a, b) => Math.hypot(...a.map((value, i) => value - b[i]));
 
-/* ---------- Building the front door ---------- */
+/* ---------- The parts of a TLS handshake ---------- */
 
 /**
- * What happens when a connection is made with these pieces in place.
- * share: both sides send half of a fresh key. letter: the certificate. seal: a signature over everything said so far.
- * oldkey: the browser locks the key with the server's long-lived key instead of agreeing on a fresh one.
+ * Which attack gets through when a connection is made with these parts.
+ * shares: both sides send a key share made for this connection. rsa: the browser encrypts a key with the server's permanent key instead.
+ * certificate: says whose public key it is. signature: made over this connection's messages, with the private key.
  */
-export function judgeHandshake(pieces) {
-  const has = (piece) => pieces.includes(piece);
-  if (!has('share') && !has('oldkey')) return { kind: 'read', broken: true };
-  // Anyone can copy a certificate. A seal over this visit's fresh keys shows who holds the key it names.
-  if (!has('letter') || (has('share') && !has('seal'))) return { kind: 'impostor', broken: true };
-  if (!has('share')) return { kind: 'later', broken: true };
-  return { kind: 'safe', broken: false, spare: has('oldkey') };
+export function judgeHandshake(parts) {
+  const has = (part) => parts.includes(part);
+  if (!has('shares') && !has('rsa')) return { kind: 'read', broken: true };
+  // Anyone can copy a certificate. A signature over this connection's key shares proves who holds the private key.
+  if (!has('certificate') || (has('shares') && !has('signature'))) return { kind: 'impostor', broken: true };
+  if (!has('shares')) return { kind: 'later', broken: true };
+  return { kind: 'safe', broken: false };
 }
 
 /* ---------- The ratchet ---------- */
 
 /**
- * Which messages open for a thief who takes the key at `stolenAt`.
- * `mixes` are the places where both sides mixed in something fresh. `isRatchet` false means one key for everything.
+ * Which messages open for an attacker who takes the chain key at `stolenAt`.
+ * `mixes` are the places where both sides mixed in a new Diffie–Hellman secret. `isRatchet` false means one key for everything.
  */
 export function openedBy({ sent, stolenAt, mixes = [], isRatchet = true }) {
   const all = Array.from({ length: sent }, (_, i) => i);
@@ -269,144 +261,121 @@ export function openedBy({ sent, stolenAt, mixes = [], isRatchet = true }) {
   return all.filter((i) => i >= stolenAt && i < healedAt);
 }
 
-/* ---------- A week at the vault ---------- */
+/* ---------- Envelope encryption ---------- */
 
-export const CHESTS = 9;
-export const HOURS_A_DAY = 4;
+export const RECORDS = 9;
 
-export const WEEK = [
-  { day: 'Monday', id: 'plans', news: 'A copy of the shop’s own plans is going round town. It shows everything kept at the counter.' },
-  { day: 'Tuesday', id: 'dropped', news: 'A helper dropped the key to chest 4 in the street.' },
-  { day: 'Wednesday', id: 'leaver', news: 'Rosa has left to work for a rival. Rosa is still on the vault’s list.' },
-  { day: 'Thursday', id: 'ledger', news: 'Monday’s ledger was stolen. It holds every chest key as it was on Monday, wrapped with the master key.' },
-  { day: 'Friday', id: 'two', news: 'The keys to chests 2 and 7 are both missing.' },
-  { day: 'Saturday', id: 'master', news: 'Someone was seen with a copy of the master key.' },
-];
+/** Nine records. Each has the number of the data key that encrypts it, and the version of the KEK that wraps that key. */
+export const newDatabase = ({ isShared = false } = {}) => Array.from({ length: RECORDS }, (_, i) => ({ number: i + 1, dek: isShared ? 1 : i + 1, kek: 1 }));
 
-export function newVault({ masterIn = 'counter', keys = 'one' } = {}) {
-  return {
-    masterIn,
-    keys,
-    day: 0,
-    hours: HOURS_A_DAY,
-    master: 1,
-    chests: Array.from({ length: CHESTS }, (_, i) => ({ number: i + 1, key: keys === 'one' ? 1 : i + 1, sinceMonday: true, isEmpty: false })),
-    nextKey: CHESTS + 1,
-    rosaOnList: true,
-    thieves: { keys: [], masters: [], hasLedger: false, hasRosa: false },
-  };
+/** The numbers of the records that one leaked data key opens. */
+export const openedByKey = (records, dek) => records.filter((record) => record.dek === dek).map((record) => record.number);
+
+/** A new KEK wraps the data keys again. The data keys stay the same, and so does everything they encrypt. */
+export function rotateKek(records, version) {
+  for (const record of records) record.kek = version;
 }
 
-/** The morning's news puts something in the thieves' hands. */
-export function startDay(vault) {
-  const { thieves } = vault;
-  const { id } = WEEK[vault.day];
-  const keyOf = (number) => vault.chests[number - 1].key;
-  if (id === 'plans' && vault.masterIn === 'counter') thieves.masters.push(vault.master);
-  if (id === 'dropped') thieves.keys.push(keyOf(4));
-  if (id === 'leaver') thieves.hasRosa = true;
-  if (id === 'ledger') thieves.hasLedger = true;
-  if (id === 'two') thieves.keys.push(keyOf(2), keyOf(7));
-  if (id === 'master') thieves.masters.push(vault.master);
-  vault.hours = HOURS_A_DAY;
+/** Encrypt one record again with a data key that has never been used. */
+export function replaceKey(records, number, version) {
+  const unused = Math.max(RECORDS, ...records.map((record) => record.dek)) + 1;
+  Object.assign(records[number - 1], { dek: unused, kek: version });
 }
 
-/** Whether the thieves could open this chest tonight, and how. */
-export function wayIn(vault, chest) {
-  const { thieves } = vault;
-  if (chest.isEmpty) return null;
-  if (thieves.keys.includes(chest.key)) return 'its key';
-  if (thieves.masters.includes(vault.master)) return 'the master key';
-  if (thieves.hasRosa && vault.rosaOnList) return 'Rosa';
-  // The old master still opens the old ledger, and a chest that kept its Monday key is in there.
-  if (thieves.hasLedger && thieves.masters.includes(1) && chest.sinceMonday) return 'Monday’s ledger';
-  return null;
-}
+/* ---------- Ten attacks on one app ---------- */
 
-export const VAULT_COSTS = { reseal: 1, resealAll: 3, master: 2, list: 1 };
-
-export function reseal(vault, number) {
-  const chest = vault.chests[number - 1];
-  // With one key for everything, everything has to be locked again at once.
-  const [cost, chests] = vault.keys === 'one' ? [VAULT_COSTS.resealAll, vault.chests] : [VAULT_COSTS.reseal, [chest]];
-  if (vault.hours < cost || chest.isEmpty) return false;
-  vault.hours -= cost;
-  for (const item of chests) Object.assign(item, { key: vault.nextKey, sinceMonday: false });
-  vault.nextKey += 1;
-  return true;
-}
-
-export function turnMaster(vault) {
-  if (vault.hours < VAULT_COSTS.master) return false;
-  vault.hours -= VAULT_COSTS.master;
-  vault.master += 1;
-  // A master key left at the counter is on the plans that are already going round.
-  if (vault.masterIn === 'counter' && vault.thieves.masters.length) vault.thieves.masters.push(vault.master);
-  return true;
-}
-
-export function removeRosa(vault) {
-  if (vault.hours < VAULT_COSTS.list || !vault.rosaOnList) return false;
-  vault.hours -= VAULT_COSTS.list;
-  vault.rosaOnList = false;
-  return true;
-}
-
-/** Night falls: every chest with a way in is emptied. Returns the ones lost tonight. */
-export function nightfall(vault) {
-  const lost = vault.chests.map((chest) => ({ chest, by: wayIn(vault, chest) })).filter((item) => item.by);
-  for (const { chest } of lost) chest.isEmpty = true;
-  vault.day += 1;
-  return lost.map(({ chest, by }) => ({ number: chest.number, by }));
-}
-
-/* ---------- Ten thieves ---------- */
-
-/** What the learner chooses for each part of the tavern, from weakest to strongest. */
-export const DEFENCES = {
-  files: {
-    name: 'Cellar files',
-    options: { base64: 'Base64', wheel: 'Letter wheel', ecb: 'AES in tiles', gcm: 'AES-GCM' },
-  },
-  passwords: {
-    name: 'Passwords',
-    options: { plain: 'As written', sha: 'SHA-256', slow: 'Salted and slow' },
-  },
-  line: {
-    name: 'The front door',
-    options: { open: 'Plain HTTP', shares: 'Fresh keys only', tls: 'TLS 1.3' },
-  },
-  messages: {
-    name: 'Private notes',
-    options: { one: 'One key for all', ratchet: 'A ratchet' },
-  },
-  updates: {
-    name: 'New recipes',
-    options: { sum: 'Hash beside it', seal: 'A signature' },
-  },
-  keys: {
-    name: 'Where keys live',
-    options: { code: 'In the code', vault: 'In a vault' },
-  },
+/** What can be set for each part of the app, from weakest to strongest. */
+export const SETTINGS = {
+  files: { name: 'Stored files', options: { base64: 'Base64', caesar: 'Caesar cipher', ecb: 'AES-ECB', gcm: 'AES-GCM' } },
+  passwords: { name: 'Passwords', options: { plain: 'Plaintext', sha: 'SHA-256', slow: 'Salt + bcrypt' } },
+  connections: { name: 'Connections', options: { http: 'HTTP', shares: 'Key shares only', tls: 'TLS 1.3' } },
+  messages: { name: 'Messages', options: { one: 'One key', ratchet: 'Ratchet' } },
+  updates: { name: 'App updates', options: { hash: 'SHA-256 hash', signature: 'Signature' } },
+  keys: { name: 'Keys', options: { code: 'In the code', kms: 'In a KMS' } },
 };
 
-export const THIEVES = [
-  { name: 'The Reader', plan: 'I’ll read your files. I hear there isn’t even a key.', lesson: 1, part: 'files', stops: ['wheel', 'ecb', 'gcm'], wins: 'Base64 has no key. They read every file aloud.', loses: 'Without the key the files are noise.' },
-  { name: 'The Counter', plan: 'Give me one of your files and an hour. I count letters.', lesson: 2, part: 'files', stops: ['ecb', 'gcm'], wins: 'They counted letters and had the setting before the soup was cold.', loses: 'AES leaves no letters to count.' },
-  { name: 'The Guesser', plan: 'I’ll try every key your files could have. How many can there be?', lesson: 3, part: 'files', stops: ['ecb', 'gcm'], wins: 'There were hardly any keys to try, so they tried them all.', loses: 'They are still trying AES keys. The stars will burn out first.' },
-  { name: 'The Meddler', plan: 'I can’t read your files, so I’ll change a few bytes in one. Would you notice?', lesson: 4, part: 'files', stops: ['gcm'], wins: 'They changed a locked file, and nothing noticed when it was opened.', loses: 'The tag no longer matched, so the changed file was refused.' },
-  { name: 'The Table Thief', plan: 'I’m taking your password table home, where I keep a very fast machine.', lesson: 5, part: 'passwords', stops: ['slow'], wins: 'They took the password table and had most of it open within the hour.', loses: 'Each guess is slow and works on one guest only. They gave up on all but the worst passwords.' },
-  { name: 'The Listener', plan: 'I’ll sit by the line and write down what goes past. I only listen.', lesson: 6, part: 'line', stops: ['shares', 'tls'], wins: 'They sat on the line and wrote down every password that went by.', loses: 'They heard both halves of the key agreement and still can’t work out the key.' },
-  { name: 'The Forger', plan: 'I’ll swap tonight’s recipe for one of mine, and fix whatever is printed beside it.', lesson: 7, part: 'updates', stops: ['seal'], wins: 'They swapped the recipe and the hash beside it. Both matched.', loses: 'They can’t make the brewer’s signature, so the false recipe was thrown out.' },
-  { name: 'The Go-between', plan: 'I’ll stand between you and your guests, and play each of you to the other.', lesson: 8, part: 'line', stops: ['tls'], wins: 'They stood in the doorway, pretended to be each side to the other, and read it all.', loses: 'They have no certificate for this name, so the browser refused them.' },
-  { name: 'The Patient One', plan: 'I’ve kept every locked note you ever sent. Tonight I steal the key.', lesson: 9, part: 'messages', stops: ['ratchet'], wins: 'They saved every locked note for a year, then stole the one key.', loses: 'They stole today’s key. Every older one was already destroyed.' },
-  { name: 'The Code Finder', plan: 'I bought an old laptop. There’s a copy of your program on it.', lesson: 10, part: 'keys', stops: ['vault'], wins: 'The key was in the code, and the code was on an old laptop.', loses: 'The code only says which vault to ask, and the vault said no.' },
+/** One attack per lesson. `works` says why it gets past each setting that doesn't stop it. */
+export const ATTACKS = [
+  {
+    name: 'Reading the files', lesson: 1, part: 'files',
+    plan: 'Someone has copied your stored files, and opens one.',
+    works: { base64: 'Base64 is an encoding. It has no key, so anyone can decode it.' },
+    fails: 'The files are encrypted, so without the key they can’t simply be read.',
+  },
+  {
+    name: 'Frequency analysis', lesson: 2, part: 'files',
+    plan: 'Someone counts the letters in your stored files to find the key.',
+    works: {
+      base64: 'There was no key to find. Base64 can be decoded by anyone.',
+      caesar: 'Each letter always became the same other letter, so the most common one gave the key away.',
+    },
+    fails: 'AES encrypts blocks of 16 bytes, and no letter frequencies survive that.',
+  },
+  {
+    name: 'Brute force', lesson: 3, part: 'files',
+    plan: 'Someone tries every possible key on your stored files.',
+    works: {
+      base64: 'There was no key to try. Base64 can be decoded by anyone.',
+      caesar: 'A Caesar cipher has 25 useful keys. Trying them all took less than a second.',
+    },
+    fails: 'AES has at least 3 × 10³⁸ keys. Trying them all would take far longer than the age of the universe.',
+  },
+  {
+    name: 'Tampering', lesson: 4, part: 'files',
+    plan: 'Someone who can’t read your files changes a few bytes in one of them.',
+    works: {
+      base64: 'Anyone can decode Base64, change it, and encode it again. Nothing noticed.',
+      caesar: 'The changed letters decrypted to other letters. Nothing noticed.',
+      ecb: 'ECB has no authentication tag, so the changed file decrypted without an error.',
+    },
+    fails: 'The GCM tag no longer matched, so the changed file was refused.',
+  },
+  {
+    name: 'Password cracking', lesson: 5, part: 'passwords',
+    plan: 'Your user table was stolen, and someone runs a dictionary attack on it.',
+    works: {
+      plain: 'The passwords were stored as plaintext. There was nothing to crack.',
+      sha: 'SHA-256 is fast, and there was no salt. One graphics card tried every common password on all users in under a second.',
+    },
+    fails: 'Each user has a salt, and each guess is slow. Only the most common passwords are still at risk.',
+  },
+  {
+    name: 'Eavesdropping', lesson: 6, part: 'connections',
+    plan: 'Someone on the same Wi-Fi records everything your app sends.',
+    works: { http: 'HTTP isn’t encrypted. Every password that was sent could be read.' },
+    fails: 'Both public keys went past, but the shared secret can’t be calculated from them.',
+  },
+  {
+    name: 'A fake update', lesson: 7, part: 'updates',
+    plan: 'Someone replaces your app’s update on the download server, and the hash beside it.',
+    works: { hash: 'Anyone can calculate a hash. The fake update came with a new one, and they matched.' },
+    fails: 'A valid signature needs your private key. The fake update didn’t have one, so it was refused.',
+  },
+  {
+    name: 'Man in the middle', lesson: 8, part: 'connections',
+    plan: 'Someone sits between your users and your server, and answers for both.',
+    works: {
+      http: 'HTTP doesn’t check who is on the other end. Everything could be read and changed.',
+      shares: 'Both sides agreed on a key, but each of them with the attacker. Nothing said whose key share it was.',
+    },
+    fails: 'The attacker has no certificate for your name and can’t make the signature, so the browser ended the connection.',
+  },
+  {
+    name: 'A key stolen later', lesson: 9, part: 'messages',
+    plan: 'Someone has recorded encrypted messages for a year, and now steals the key from a phone.',
+    works: { one: 'One key encrypted every message, so the whole year opened at once.' },
+    fails: 'The keys of the older messages were deleted long ago. The stolen key doesn’t open them.',
+  },
+  {
+    name: 'A key in the code', lesson: 10, part: 'keys',
+    plan: 'A copy of your source code leaks.',
+    works: { code: 'The encryption key was in the code, so everything it protected is open.' },
+    fails: 'The code contains only the name of a key. The KMS doesn’t let strangers use it.',
+  },
 ];
 
-/** Send all ten at a setup. Each result says who came, whether they got in, and why. */
-export function sendThieves(setup) {
-  return THIEVES.map((thief) => {
-    const isStopped = thief.stops.includes(setup[thief.part]);
-    return { ...thief, gotIn: !isStopped, why: isStopped ? thief.loses : thief.wins };
-  });
+/** Whether an attack gets past a setup, and why. */
+export function runAttack(attack, setup) {
+  const why = attack.works[setup[attack.part]];
+  return { ...attack, isStopped: !why, why: why || attack.fails };
 }

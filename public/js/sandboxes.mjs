@@ -1,8 +1,8 @@
 /** Every lab in the library, and what puts them into a lesson. */
 import { AI_SANDBOX_REGISTRY, escapeHtml, getCompletedLabs } from './ai-sandboxes.mjs?v=10';
 import { DATABASE_SANDBOX_REGISTRY } from './database-sandboxes.mjs?v=3';
-import { ENCRYPTION_LABS } from './encryption-labs.mjs?v=2';
-import { hangDoor } from './lab-room.mjs?v=1';
+import { ENCRYPTION_LABS } from './encryption-labs.mjs?v=3';
+import { hangDoor } from './lab-room.mjs?v=2';
 import { pxIcon, pxStatusIcon } from './pixel-icons.mjs';
 import { SHIPPING_SANDBOX_REGISTRY } from './shipping-sandboxes.mjs?v=2';
 

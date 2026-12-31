@@ -4,10 +4,10 @@
  */
 import { escapeHtml } from './ai-sandboxes.mjs?v=10';
 import { api } from './api.mjs?v=3';
-import { QUIZ_BANKS, saveLastVisited, scoreQuizAnswer } from './dashboard.mjs?v=15';
-import { showLab, tuckLabsAway } from './phone-lab.mjs?v=4';
-import { comparePart, fileScreen, finishPart, finishedSheet, lessonScreen, liftTitle, listSections, tidyHeadings } from './phone-lesson.mjs?v=4';
-import { lockCard, numberStops } from './locks.mjs?v=1';
+import { QUIZ_BANKS, saveLastVisited, scoreQuizAnswer } from './dashboard.mjs?v=16';
+import { showLab, tuckLabsAway } from './phone-lab.mjs?v=5';
+import { comparePart, fileScreen, finishPart, finishedSheet, lessonScreen, liftTitle, listSections, tidyHeadings } from './phone-lesson.mjs?v=5';
+import { lockCard, numberStops } from './locks.mjs?v=2';
 import { ICONS, plainSubject, row } from './phone-parts.mjs?v=3';
 import {
   cardPath,
@@ -29,8 +29,8 @@ import {
   searchScreen,
   todayScreen,
   youScreen,
-} from './phone-screens.mjs?v=4';
-import { mountQuestions, mountReview } from './quiz.mjs?v=1';
+} from './phone-screens.mjs?v=5';
+import { mountQuestions, mountReview } from './quiz.mjs?v=2';
 import { closeSheet, dropSheets, makeDraggable, openSheet } from './phone-sheet.mjs?v=2';
 import {
   bindTypeScaleControls,

@@ -8,9 +8,9 @@ Scope: Full floor-to-ceiling 10-lesson arc for beginners—starting from what en
 | 2 | Classical Ciphers & Kerckhoffs's Principle | Caesar/Vigenère intuition, frequency analysis, and why security lives in the key, not secrecy | 🟢 | ⬜ |
 | 3 | Symmetric Encryption & AES | Shared secret keys, block vs. stream ciphers, and how AES scrambles data | 🟢 | ⬜ |
 | 4 | Block Modes, IVs & Authenticated Encryption | Why ECB leaks patterns, how nonces/IVs work, and why AES-256-GCM is the modern default | 🟡 | ⬜ |
-| 5 | Cryptographic Hashing, Salts & HMAC | One-way fingerprints, password storage (Argon2/bcrypt), and tamper detection with HMAC | 🟡 | ⬜ |
+| 5 | Cryptographic Hashing, Salts & HMAC | One-way fingerprints, password storage (Argon2/bcrypt), HMAC, and timing attacks | 🟡 | ⬜ |
 | 6 | Asymmetric (Public-Key) Encryption | Key pairs, trapdoor one-way functions, and solving the key-distribution problem (RSA & ECC) | 🟡 | ⬜ |
 | 7 | Digital Signatures & Trust Certificates | Proving who sent a message, X.509 certificates, and how Certificate Authorities work | 🟡 | ⬜ |
 | 8 | Hybrid Encryption & How HTTPS (TLS 1.3) Works | Combining Diffie-Hellman key exchange, certificates, and AES-GCM in a real browser request | 🔴 | ⬜ |
-| 9 | End-to-End Encryption & Forward Secrecy | Zero-knowledge messaging (WhatsApp/Signal), ephemeral keys, and double-ratchet intuition | 🔴 | ⬜ |
-| 10 | Production Key Management & Common Pitfalls | KMS/envelope encryption, key rotation, timing attacks, and why you never roll your own crypto | 🔴 | ⬜ |
+| 9 | End-to-End Encryption & Forward Secrecy | Messages the server can’t read (Signal/WhatsApp), ephemeral keys, and the double ratchet | 🔴 | ⬜ |
+| 10 | Production Key Management & Common Pitfalls | The life of a key, KMS and envelope encryption, rotation, and the mistakes that leak keys | 🔴 | ⬜ |

@@ -1,8 +1,8 @@
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { LAB_COUNT, getCompletedLabs } from './sandboxes.mjs?v=12';
-import { renderMarkdown } from './markdown.mjs?v=12';
-import { mountReview } from './quiz.mjs?v=1';
-import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=3';
+import { LAB_COUNT, getCompletedLabs } from './sandboxes.mjs?v=13';
+import { renderMarkdown } from './markdown.mjs?v=13';
+import { mountReview } from './quiz.mjs?v=2';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=4';
 import { buildReviewQueue, dayKey, describeDay, reviewAfterQuizMiss, reviewDay } from './review.mjs?v=1';
 
 const STORAGE_KEYS = {

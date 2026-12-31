@@ -1,97 +1,128 @@
 # 📍 Lesson 9 of 10 — End-to-End Encryption & Forward Secrecy
 
-A key kept a diary. This is what's left of it.
+With TLS, a chat message is encrypted from your phone to the server, and again from the server to your friend. In between, the server has it as plaintext. With **end-to-end encryption**, or E2EE, only the two phones have the keys. The server passes along ciphertext that it can't read.
 
-```timeline
-May 2019 | I was made | Two friends agreed on me. From now on I lock every note they send. I feel important.
-June 2021 | Nothing happens | Forty thousand notes so far. Somebody has been copying all of them off the wire. They can't read a word. Why do they bother?
-March 2024 | A bad day | Someone left their phone on a train. I was in it.
-March 2024, evening | Now I understand | They opened everything. Not only today. Everything, back to May 2019.
+```diagram-compare
+CARD: TLS only | You → **server reads it** → your friend | The company holds the keys | A break-in at the server exposes the messages
+CARD: End-to-end encrypted | You → server passes it on → your friend | Only the two phones hold the keys | A break-in at the server yields ciphertext
+caption: Both use TLS for the connection. E2EE adds a second layer that the server has no key for.
 ```
 
-The copies were worthless for five years. Then a single key turned them all into plain text, on one evening. Spies have a name for this: *harvest now, decrypt later*.
+Signal, WhatsApp, and iMessage work this way.
 
-The key did nothing wrong. It was simply around for too long.
+E2EE raises a new problem, though. A web page is loaded in a second, and its keys are thrown away. A conversation can go on for years. If one key protected all of it, a single stolen phone would expose everything ever said. So the keys have to keep changing, even while nobody is looking.
 
-## A key that lives for one note
+## Two promises about a stolen key
 
-So don't keep it. Turn the wheel, and see how short a key's life can be.
+Suppose an attacker copies all the keys from your phone at this moment. There are two things you'd still like to be true:
+
+- **Forward secrecy:** messages from *before* the theft stay secret.
+- **Post-compromise security:** messages become secret again some time *after* the theft.
+
+Neither follows from good encryption alone. Each one needs its own mechanism, and both are called a **ratchet**, after the wheel that turns in one direction and never back.
+
+## Ratchet one: hash forward
+
+Both phones hold the same **chain key**. For each message, they do two things with it:
+
+1. Calculate a **message key** from it, and encrypt one message with that.
+2. Calculate the *next* chain key from it, and delete the old one.
+
+```text
+chain 1 ──▶ chain 2 ──▶ chain 3
+   │           │           │
+   ▼           ▼           ▼
+ key 1       key 2       key 3
+```
+
+Each arrow is an HMAC, which can't be reversed. Someone who steals chain key 3 can calculate 4, 5, and 6, but never 2 or 1. Those have been deleted, and there's no way back to them. That is forward secrecy.
+
+```js
+import crypto from 'node:crypto';
+
+const step = (key, label) =>
+  crypto.createHmac('sha256', key)
+    .update(label).digest();
+
+let chain = sharedSecret;
+
+function nextMessageKey() {
+  const key = step(chain, 'message');
+  chain = step(chain, 'chain');
+  return key;
+}
+```
+
+The assignment to `chain` is what matters: it overwrites the old value. Both phones run the same steps, so they always arrive at the same keys without sending any.
+
+## Ratchet two: new Diffie–Hellman keys
+
+The first ratchet doesn't help with the second promise. The attacker has the chain key too, and can turn it forward just as you do.
+
+What throws them off is something they can't calculate: fresh randomness. Each time the conversation changes direction, the sender creates a new Diffie–Hellman key pair and sends the public half along with the message. Both phones calculate a new shared secret and mix it into the chain. The attacker sees the public halves go by, but as in lesson 6, those aren't enough. Their copy of the chain is now out of date. That is post-compromise security.
+
+Used together, the two are called the **Double Ratchet**. It was developed for Signal, and WhatsApp uses it as well.
+
+In the lab, you send messages, steal the chain key in the middle, and see which messages open. Then you add new Diffie–Hellman keys, and compare it all with one key that never changes.
 
 ```sandbox
 type: crypto-ratchet-pfs
 ```
 
-Here's the diary of one of those keys, complete:
+## What E2EE doesn't protect
 
-```timeline
-9:14:02 | I was made | From the key before me, by hashing it. It's gone now.
-9:14:02 | I locked a note | "See you at six."
-9:14:03 | I was erased
-```
+- **Metadata.** The server still knows who talks to whom, when, how often, and from where.
+- **The phones themselves.** On the screen, the text is plaintext. Someone with your unlocked phone reads it like you do.
+- **Backups.** If your chats are backed up to a cloud without encryption, the copy there is readable. Check this setting. It's the most common hole.
+- **The identity of your contact.** The server hands out public keys, so a dishonest server could hand out its own. That is why these apps show a **safety number** that you can compare with your friend in person.
+- **The app.** You trust that it does what it says. In a web app, the server sends the code each time you open it, and could send different code tomorrow.
 
-Nobody can steal that one next year. It was gone after a second. And a thief who has today's key can't work backward to it, because a hash doesn't run backward. This is **forward secrecy**. TLS 1.3 gives it to every visit to a website. Signal and WhatsApp give it to every message.
+## The price
 
-## Getting rid of a thief who's already in
+E2EE isn't automatically the right choice. When the server can't read the data, it also can't do anything useful with it.
 
-The wheel only protects the past. Whoever copies it today can turn their copy along with yours, and read tomorrow's notes.
+| | TLS only | End-to-end |
+|---|---|---|
+| Search on the server | Yes | No, only on the device |
+| Restore everything after losing your phone | Yes | Only with a backup key you kept |
+| Spam filters that read messages | Yes | No, only reports from users |
+| Break-in at the server | Messages exposed | Only ciphertext and metadata |
 
-That's what the fresh paint was for. Each time the conversation changes direction, both phones mix in new secrets that never touched the wire. The thief's copy no longer fits, and they're out again. The two together, hash and paint, are called the **Double Ratchet**.
-
-```bet
-A thief copies the keys from your phone on Monday, then loses access to it. You chat all week. Which of your notes can they read?
-- Everything from Monday on | They could, if the wheel only turned by hashing.
-* Only the first few, until you've both written again | Each change of direction puts in new paint. Once you've both added some, their copy is useless.
-- Everything before Monday | Those keys were erased, one note at a time.
-```
-
-## Who holds the ends?
-
-In lesson 8 the lock ended at the server, which read everything. In an **end-to-end** app it ends at your friend's phone. The server passes on locked notes it can't open. It could be robbed, or ordered by a judge to hand over everything it has, and the notes would still be noise.
-
-It costs something. The server can't search your notes. It can't show you a summary either, and if you lose your keys, there is no "forgot my password".
-
-## And how does this one fall?
-
-Never at the lock.
-
-- **The phone is unlocked.** Whoever holds it reads what you read.
-- **The backup isn't.** For years, WhatsApp chats were locked end to end and then copied to the cloud in a form the cloud could read. Today you can lock the backup too, but you have to turn that on.
-- **The outside of the envelope.** Who writes to whom, when, and how often is often still visible. That alone tells a story.
-- **The app itself.** Whoever writes the app decides what happens before the lock. In a web page, that code arrives fresh from the server each time you open it.
+A bank has to be able to read its own records. A private messenger doesn't. Decide by asking whether your server really needs the plaintext.
 
 ```quiz
-title: What does the thief get?
+title: Who can read it, and when
+
+# pick
+A chat app says: "All messages are encrypted in transit and at rest." Is that end-to-end encryption?
+- Yes, since they're encrypted everywhere | There's a gap between the two, on the server.
+* No, the server can still read them | It holds the keys for both. End-to-end means that only the devices have them.
+- Yes, as long as it uses AES-256 | The cipher doesn't matter here. What matters is who has the key.
+
+# pick
+An attacker copies the chain key after message 50. There has been no new Diffie–Hellman exchange. What can they read?
+- Messages 1 to 50 | Those keys came from older chain keys, and hashing can't be reversed.
+* Messages 51 and later | They can turn the ratchet forward just as the phones do.
+- Every message | That would be the case with one key that never changes.
+
+# pick
+Which step locks that attacker out again?
+- Turning the hash ratchet more often | They turn their copy just as often.
+* Mixing in a new Diffie–Hellman secret | It contains randomness that the attacker never saw, so their copy stops matching.
+- Deleting old messages from the phone | That protects the past, not what comes next.
 
 # line
-This app gives every note its own key. One line throws all of that away. Which?
-| const key = hash(chain + 'note');
-| send(encrypt(text, key));
-> keyHistory.push(key);
-| chain = hash(chain + 'next');
-= Somebody kept the old keys, probably to make searching easier. A stolen phone now opens every note, just like the key with the diary. Forward secrecy only works if you really erase them.
+This ratchet works, but it has no forward secrecy. Which line is the reason?
+| let chain = sharedSecret;
+| const messageKey = step(chain, 'message');
+> history.push(chain);
+| chain = step(chain, 'chain');
+= It keeps the old chain keys. An attacker finds the list and can calculate every earlier message key. Forward secrecy only exists if old keys are really deleted.
 
 # pick
-A judge orders the maker of an end-to-end encrypted app to hand over everything it has on two people. What can it hand over?
-- Their messages, as soon as it unlocks them | It never had the keys, so it only has noise.
-* Who wrote to whom, and when | If it keeps that. The lock is around the message. What's on the outside of the envelope is up to the app.
-- Nothing whatsoever | Some apps come close, because they keep as little as they can. It isn't true of end-to-end encryption in general.
-
-# pick
-A wheel turns by hashing only, with no new paint. A thief copies its key right after note 50. What can they read?
-- Notes 1 to 50 | Those keys are gone, and a hash doesn't run backward.
-* Note 51 and everything after | They have the same key as you do, so they can turn it forward just as you can.
-- Nothing, since every key is used only once | The past is safe. The future isn't, until something new is mixed in.
-
-# pick
-Your chats are locked end to end. Your phone copies them to the cloud every night, with no passphrase of your own. Who can read them?
-- Only you and your friends | That was true until the first backup.
-* Whoever runs the cloud, and whoever robs it | The chain is as strong as its weakest copy. Set a passphrase for the backup.
-- Nobody, because a copy of locked notes stays locked | The app copies what's on your phone, and there it has to be readable.
-
-# pick
-back: 8
-An app says: "All your messages are encrypted with HTTPS, end to end." What's wrong with that?
-- HTTPS isn't encryption | It is, and it's a good one.
-* With HTTPS, the end is the server | It unlocks each message, reads it, and locks it again for your friend. That's two locked roads with an open house in between.
-- Nothing, because both ends use HTTPS | They do, but not with each other. Each of them talks to the server.
+back: 7
+Your messenger shows a safety number, and you compare it with your friend's phone. What are you checking?
+- That the message arrived without errors | The tag of the encryption takes care of that.
+* That you have each other's real public keys | Without it, you trust the server to hand out the right ones. This does the job of a certificate, without an authority.
+- That both of you have the same version of the app | It has nothing to do with the version.
 ```
