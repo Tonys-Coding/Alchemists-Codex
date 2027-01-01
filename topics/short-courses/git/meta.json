@@ -1,0 +1,44 @@
+{
+  "title": "What Git Stores",
+  "category": "short-courses",
+  "categoryLabel": "Short Courses",
+  "familiarity": "new",
+  "scopeNote": "3 short lessons for beginners (🟢 New): the three kinds of objects behind every commit, what branches and merges really are, and how to tell what can be brought back from what is gone.",
+  "createdAt": "2026-12-31T23:55:00.000Z",
+  "updatedAt": "2026-12-31T23:55:00.000Z",
+  "form": {
+    "kind": "slate",
+    "intro": "GitHub, Claude Code, and Vercel all build on the same small folder. Open it once, and merges, rebases, and lost commits stop being a mystery.",
+    "sketch": "git-world",
+    "lessons": [
+      {
+        "art": "named",
+        "minutes": 6,
+        "teaches": "How content gets its name, which three kinds of objects there are, and why one hash stands for a whole history.",
+        "takeaway": "A commit leads to every file. Only what changed is stored anew, and every name comes from the content."
+      },
+      {
+        "art": "branch",
+        "minutes": 6,
+        "teaches": "What a branch is, what merging and rebasing do to it, and how several agents share one project.",
+        "takeaway": "A branch is a note with one hash. Merging moves it, and rebasing makes copies."
+      },
+      {
+        "art": "lantern",
+        "minutes": 12,
+        "hasLab": true,
+        "teaches": "How to find commits that seem lost, why a deleted key is still there, and how the folder stays small.",
+        "takeaway": "Commits are never changed, only left behind. The reflog finds them, and a leaked key has to be revoked."
+      }
+    ],
+    "ending": {
+      "file": "capstone/cheatsheet.md",
+      "name": "Cheat Sheet",
+      "line": "The whole course on one page.",
+      "ready": "All three lessons on one page, for when you need them."
+    },
+    "pages": {
+      "capstone/cheatsheet.md": "Cheat Sheet"
+    }
+  }
+}

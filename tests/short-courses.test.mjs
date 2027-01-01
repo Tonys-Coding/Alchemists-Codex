@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parseSyllabusMarkdown, scanWorkspace } from '../lib/curriculum.mjs';
@@ -7,6 +10,7 @@ import { DRAWING_NAMES, drawing } from '../public/js/chalk.mjs';
 import * as engine from '../public/js/chromium-engine.mjs';
 import * as docker from '../public/js/container-engine.mjs';
 import * as cdn from '../public/js/cdn-engine.mjs';
+import * as git from '../public/js/git-engine.mjs';
 import { ashore, isLand, projection } from '../public/js/lab-world.mjs';
 import * as mcp from '../public/js/mcp-engine.mjs';
 import { highlightCode } from '../public/js/highlighter.mjs';
@@ -28,7 +32,7 @@ describe('Short courses', async () => {
     return Promise.all(names.map((name) => fs.readFile(new URL(name, folder), 'utf8')));
   };
 
-  test('Chromium, Containers and Docker, MCP, and CDNs are four of them', () => assert.ok(['chromium', 'containers-and-docker', 'mcp', 'cdn'].every((name) => slugs.includes(name))));
+  test('Chromium, Containers and Docker, MCP, CDNs, and Git are five of them', () => assert.ok(['chromium', 'containers-and-docker', 'mcp', 'cdn', 'git'].every((name) => slugs.includes(name))));
 
   for (const { slug, form } of courses) {
     test(`${slug}: one to three short lessons, and one lab at most in the whole course`, async () => {
@@ -372,5 +376,108 @@ describe('The distances, copies, and keys behind the CDN lab', () => {
     assert.deepEqual(good, [['path language', '/account']]);
     assert.equal(cdn.pile(cdn.PARTS).asked, cdn.REQUESTS.length);
     assert.equal(cdn.pile(['path', 'language']).leak.request.reader, 'Gwen');
+  });
+});
+
+describe('The small Git behind the lab of the Git course', () => {
+  const byMessage = (repo, message) => Object.values(repo.commits).filter((commit) => commit.message === message).map(({ id }) => id);
+  const keys = (repo) => Object.values(repo.commits).filter(git.hasSecret).map(({ id }) => id);
+
+  test('gives objects the names that Git 2.50 gave them', () => {
+    assert.equal(git.blobOf('Soup $6\n').id, 'b6dea5b4189f5b8ccb2d6b0e1a7d5d4d86d19f05', 'the example in lesson 1');
+    const files = { 'menu.txt': 'Soup $6\n', 'copy.txt': 'Soup $6\n', 'css/site.css': 'body {}\n' };
+    assert.equal(git.treeOf(files).id, '43908fa33fdb878c726e4cdefbc00cfb1d6a5a19');
+    assert.equal(git.commitOf({ files, message: 'Add the menu', wrote: 1767603600 }).id, '30ae0081d6953503eb8182b91aace72432925bd2');
+    assert.equal(git.toHex(git.sha1(new TextEncoder().encode('a'.repeat(120)))), 'f34c1488385346a55709ba056ddd08280dd4c6d6', 'a message over two blocks');
+  });
+
+  test('agrees with the Git on this computer about every object in the lab', async (t) => {
+    const run = (args, { input, env = {}, cwd } = {}) =>
+      execFileSync('git', args, { cwd, input, stdio: ['pipe', 'pipe', 'ignore'], env: { ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1', ...env } }).toString().trim();
+    try {
+      run(['--version']);
+    } catch {
+      t.skip('there is no Git here');
+      return;
+    }
+    const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'git-lab-'));
+    try {
+      run(['init', '-q', '--object-format=sha1', '.'], { cwd });
+      const store = (object) =>
+        object.type === 'blob'
+          ? run(['hash-object', '-w', '--stdin'], { cwd, input: object.text })
+          : run(['mktree'], { cwd, input: object.entries.map(({ name, object: held }) => `${held.type === 'tree' ? '040000 tree' : '100644 blob'} ${store(held)}\t${name}\n`).join('') });
+      const who = { GIT_AUTHOR_NAME: 'Ada', GIT_AUTHOR_EMAIL: 'ada@example.com', GIT_COMMITTER_NAME: 'Ada', GIT_COMMITTER_EMAIL: 'ada@example.com' };
+      assert.equal(store(git.treeOf(git.SITE)), git.treeOf(git.SITE).id);
+      const two = git.twoBranches();
+      const merged = git.merge(git.merge(two, two.refs.tea, 'main').repo, two.refs.soup, 'main').repo;
+      for (const repo of [merged, git.rebase(two, byMessage(two, 'Cheaper soup')[0], two.refs.tea).repo]) {
+        for (const { id, files, parents, message, wrote, made } of Object.values(repo.commits).sort((a, b) => a.made - b.made)) {
+          const args = ['commit-tree', store(git.treeOf(files)), ...parents.flatMap((parent) => ['-p', parent]), '-m', message];
+          assert.equal(run(args, { cwd, env: { ...who, GIT_AUTHOR_DATE: `${wrote} +0000`, GIT_COMMITTER_DATE: `${made} +0000` } }), id, message);
+        }
+      }
+    } finally {
+      await fs.rm(cwd, { recursive: true, force: true });
+    }
+  });
+
+  test('one changed file makes four new objects, and only one text has the wanted name', () => {
+    const all = (object) => [object.id, ...(object.entries ?? []).flatMap((entry) => all(entry.object))];
+    const before = new Set(all(git.treeOf(git.SITE)));
+    const now = all(git.treeOf({ ...git.SITE, 'css/site.css': git.NEW_STYLE }));
+    assert.equal(now.filter((id) => !before.has(id)).length + 1, 4, 'the commit is the fourth');
+    const names = git.WORDS.flatMap((_, word) => Array.from({ length: 10 }, (_, price) => git.blobOf(git.menuText({ word, price })).id));
+    assert.equal(names.filter((id) => id.startsWith('43bbdd0')).length, 1, 'the name in the first task');
+    assert.ok(names[3 + 10 * git.WANTED.word].startsWith('43bbdd0') && git.WANTED.price === 3);
+  });
+
+  test('a merge keeps every commit, and a rebase makes copies and leaves the old ones behind', () => {
+    const two = git.twoBranches();
+    const { tea, soup } = two.refs;
+    const ahead = git.merge(two, tea, 'main');
+    assert.deepEqual([ahead.why, ahead.made.length, ahead.repo.refs.main], ['moved', 0, tea]);
+    const tied = git.merge(ahead.repo, soup, 'main');
+    assert.deepEqual(tied.repo.commits[tied.made[0]].parents, [tea, soup]);
+    assert.equal(git.merge(tied.repo, soup, 'main').why, 'has-it');
+    const first = byMessage(two, 'Cheaper soup')[0];
+    const copied = git.rebase(two, first, tea);
+    assert.equal(copied.made.length, 2);
+    const lit = git.reach(copied.repo);
+    assert.ok(!lit.has(first) && !lit.has(soup) && copied.repo.commits[first], 'dark, but not gone');
+    assert.deepEqual(copied.repo.commits[copied.repo.refs.soup].files, tied.repo.commits[tied.made[0]].files, 'both ways lead to the same files');
+    assert.equal(git.rebase(tied.repo, tied.made[0], soup).why, 'no-branch', 'merge commits are left out of a rebase');
+  });
+
+  test('stops at a conflict, and where a commit would follow itself', () => {
+    const two = git.twoBranches();
+    const clash = git.rebase(two, two.refs.tea, two.refs.soup);
+    assert.deepEqual([clash.why, clash.clash, clash.repo === two], ['conflict', 'tea.txt', true], 'the new price of a tea that isn’t there');
+    let both = git.commitTo(two, 'main', 'Dearer soup', { 'menu.txt': 'Soup $9\n' });
+    assert.equal(git.merge(both, both.refs.soup, 'main').why, 'conflict');
+    both = git.rebase(two, byMessage(two, 'Add tea')[0], two.refs.tea);
+    assert.equal(both.why, 'itself');
+  });
+
+  test('the log leads to the lost commits, and not to the older copy', () => {
+    const { repo, log, lost, draft, old } = git.afterReset();
+    assert.equal(log[1].id, lost);
+    assert.ok(log.some(({ id }) => id === draft) && !log.some(({ id }) => id === old));
+    assert.ok(![lost, draft, old].some((id) => git.reach(repo).has(id)));
+    assert.equal(git.reach(git.point(repo, 'main', lost)).size, 4);
+  });
+
+  test('a key is only gone when no branch and no tag leads to it, and the dark is swept', () => {
+    const start = git.leakedKey();
+    assert.ok(!git.hasSecret(start.commits[start.refs.main]), 'deleted in the newest commit');
+    const [added] = byMessage(start, 'Add the settings');
+    const out = git.leaveOut(start, added, 'main');
+    assert.deepEqual(out.dropped, [start.refs.main], 'nothing is left to delete');
+    assert.equal(keys(git.sweep(out.repo)).length, 2, 'the tag still leads to it');
+    const moved = git.point(out.repo, 'v1', out.repo.refs.main);
+    assert.equal(keys(moved).length, 2, 'still there in the dark');
+    const clean = git.sweep(moved);
+    assert.deepEqual([keys(clean).length, clean.commits[clean.refs.main].files['menu.txt']], [0, 'Soup $8\n']);
+    assert.equal(git.leaveOut(start, byMessage(start, 'Add the menu')[0], 'main').why, 'first');
   });
 });

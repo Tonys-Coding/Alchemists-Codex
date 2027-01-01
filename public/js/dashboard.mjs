@@ -1,10 +1,10 @@
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=20';
-import { renderMarkdown } from './markdown.mjs?v=20';
-import { mountReview } from './quiz.mjs?v=9';
-import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=11';
+import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=21';
+import { renderMarkdown } from './markdown.mjs?v=21';
+import { mountReview } from './quiz.mjs?v=10';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=12';
 import { buildReviewQueue, dayKey, describeDay, reviewAfterQuizMiss, reviewDay } from './review.mjs?v=1';
-import { SHORT_COURSES, isShort, smallSlate, unitOf } from './slate.mjs?v=4';
+import { SHORT_COURSES, isShort, smallSlate, unitOf } from './slate.mjs?v=5';
 
 const STORAGE_KEYS = {
   lastVisited: 'codex-last-visited',
@@ -26,8 +26,8 @@ const CURATED_REALMS = [
     label: 'Short Courses',
     tagline: 'One to three short lessons each, on something you already use.',
     blueprints: [
-      { title: 'What Git Stores', familiarity: 'new', scope: 'Commits, trees, and branches as files you can open, and what a merge really does with them.' },
       { title: 'What WebAssembly Is', familiarity: 'new', scope: 'Programs from Rust and C++ in the browser, as in Figma, and when that beats JavaScript.' },
+      { title: 'How Live Updates Work', familiarity: 'new', scope: 'How new text gets to a page by itself, as in an AI chat or a shared document: polling, server-sent events, and WebSockets.' },
     ],
   },
   {
@@ -915,6 +915,69 @@ const CDN_QUIZ_BANK = [
   },
 ];
 
+const GIT_QUIZ_BANK = [
+  {
+    id: 'git-q1',
+    category: SHORT_COURSES,
+    topicSlug: 'git',
+    lessonNumber: 1,
+    question: 'Two files in different folders have exactly the same content. How many blobs does Git store for them?',
+    options: ['Two, one for each name', 'One, and both folders lead to it', 'None, until one of them changes', 'One for each commit they’re in'],
+    correctIndex: 1,
+    explanation: 'A blob is named after its content, and has no file name. Both folders list the same hash.',
+  },
+  {
+    id: 'git-q2',
+    category: SHORT_COURSES,
+    topicSlug: 'git',
+    lessonNumber: 1,
+    question: 'What does a commit lead to?',
+    options: ['Only the lines that changed', 'The branch it was made on', 'The top folder, and through it every file', 'The newest version of each blob'],
+    correctIndex: 2,
+    explanation: 'A commit holds the hash of one tree. What changed is worked out later, by comparing two trees.',
+  },
+  {
+    id: 'git-q3',
+    category: SHORT_COURSES,
+    topicSlug: 'git',
+    lessonNumber: 2,
+    question: 'You make a commit on the branch tea. What happens to the branch?',
+    options: ['A copy of all files is added to it', 'The commit is added to its list', 'Nothing, until you push', 'The new hash is written on its note'],
+    correctIndex: 3,
+    explanation: 'A branch is a note with one hash. The older commits are found by going from parent to parent.',
+  },
+  {
+    id: 'git-q4',
+    category: SHORT_COURSES,
+    topicSlug: 'git',
+    lessonNumber: 2,
+    question: 'A branch was rebased onto main. What’s true of its commits?',
+    options: ['They are copies, and have new names', 'They were moved, and keep their names', 'They were put together into one', 'They have two parents each'],
+    correctIndex: 0,
+    explanation: 'Another parent gives another name. The old commits are still there, but the branch doesn’t lead to them anymore.',
+  },
+  {
+    id: 'git-q5',
+    category: SHORT_COURSES,
+    topicSlug: 'git',
+    lessonNumber: 3,
+    question: 'An AI agent ran git reset --hard, and your last two commits are gone from the log. Where do you look first?',
+    options: ['In the pull request', 'In the reflog', 'In the packfile', 'In the .gitignore file'],
+    correctIndex: 1,
+    explanation: 'It lists where HEAD has been. Put a branch on the line before the reset, and the commits are back.',
+  },
+  {
+    id: 'git-q6',
+    category: SHORT_COURSES,
+    topicSlug: 'git',
+    lessonNumber: 3,
+    question: 'A key was pushed to a public repository, and deleted in the next commit. Who can still read it?',
+    options: ['Nobody, since the file is gone', 'Only the person who added it', 'Anyone with the history', 'Anyone, but only for 30 days'],
+    correctIndex: 2,
+    explanation: 'The commit before still leads to the file, and a branch leads to that commit. So the key has to be revoked.',
+  },
+];
+
 export const QUIZ_BANKS = {
   encryption: {
     id: 'encryption',
@@ -972,6 +1035,13 @@ export const QUIZ_BANKS = {
     topicSlug: 'cdn',
     questions: CDN_QUIZ_BANK,
   },
+  git: {
+    id: 'git',
+    title: 'What Git Stores',
+    category: SHORT_COURSES,
+    topicSlug: 'git',
+    questions: GIT_QUIZ_BANK,
+  },
 };
 
 function activeQuizBank() {
@@ -996,7 +1066,7 @@ const FUTURE_ROADMAP = [
     statusLabel: 'Live · Expanding',
     pillar: 'Hands-On Mastery',
     icon: 'bolt',
-    summary: 'Many scrolls have a door that leads into a lab of its own: ciphers and handshakes in Encryption, a network you train and a map of words in Modern AI, indexes, locks, and crashes in How Databases Work, tests, merges, and gradual releases in Shipping Code Safely, a page you take apart in Chromium, an image you look through in Containers and Docker, messages you carry yourself in MCP, and a world map of copies in What a CDN Does.',
+    summary: 'Many scrolls have a door that leads into a lab of its own: ciphers and handshakes in Encryption, a network you train and a map of words in Modern AI, indexes, locks, and crashes in How Databases Work, tests, merges, and gradual releases in Shipping Code Safely, a page you take apart in Chromium, an image you look through in Containers and Docker, messages you carry yourself in MCP, a world map of copies in What a CDN Does, and commits lit by lanterns in What Git Stores.',
     impact: 'Lets you try an idea with your own hands and come back to the same line.',
   },
   {

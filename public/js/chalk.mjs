@@ -96,6 +96,9 @@ const SIGNS = {
   pin: () => [line([[-10, -3], [0, 18], [10, -3]], 'is-yellow'), ring(0, -9, 11, 'is-yellow'), ring(0, -9, 4), ring(0, 19, 15, 'is-blue', 0.25)],
   hourglass: () => [line([[-14, -20], [14, -20]]), line([[-14, 20], [14, 20]]), line([[-11, -20], [-11, -12], [11, 12], [11, 20]], 'is-blue'), line([[11, -20], [11, -12], [-11, 12], [-11, 20]], 'is-blue'), line([[-6, -9], [6, -9]], 'is-yellow'), line([[0, 0], [0, 11]], 'is-yellow'), line([[-8, 16], [8, 16]], 'is-yellow')],
   gate: () => [line([[-20, 19], [-20, -8], [-10, -18], [10, -18], [20, -8], [20, 19]], 'is-blue'), ...[-11, 0, 11].map((x) => line([[x, -17], [x, 19]])), line([[-20, 2], [20, 2]], 'is-yellow')],
+  named: () => [line([[-20, 0], [-8, -14], [20, -14], [20, 14], [-8, 14], [-20, 0]], 'is-yellow'), ring(-9, 0, 3), line([[3, -7], [1, 8]]), line([[11, -7], [9, 8]]), line([[-1, -2], [14, -2]]), line([[-2, 4], [13, 4]])],
+  branch: () => [line([[-12, -11], [-12, 11]]), line([[-12, 6], [-8, -1], [8, -3], [12, -8]], 'is-blue'), ring(-12, -16, 5), ring(-12, 16, 5), ring(12, -13, 5, 'is-blue')],
+  lantern: () => [line([[-5, -15], [0, -22], [5, -15]]), line([[-10, -14], [10, -14]]), line([[-10, -14], [-13, 14], [13, 14], [10, -14]], 'is-blue'), line([[-14, 18], [14, 18]]), line([[0, 9], [-5, 3], [0, -8], [5, 3], [0, 9]], 'is-yellow')],
   board: () => [box(-19, -15, 38, 28), line([[-11, -5], [9, -5]], 'is-yellow'), line([[-11, 3], [2, 3]])],
 };
 const signParts = (name) => (SIGNS[name] || SIGNS.board)().join('');
@@ -426,6 +429,130 @@ function farFromData() {
   ]);
 }
 
+/* ---------- Git ---------- */
+
+/** Commits as circles, in the order of their places, with a line from each to the next. */
+const chain = (places, look = '') => [
+  ...places.slice(1).map(([x, y], i) => {
+    const [fromX, fromY] = places[i];
+    const far = Math.hypot(x - fromX, y - fromY);
+    const [dx, dy] = [((x - fromX) / far) * 13, ((y - fromY) / far) * 13];
+    return line([[fromX + dx, fromY + dy], [x - dx, y - dy]], look);
+  }),
+];
+const beads = (places, look = '') => places.map(([x, y]) => ring(x, y, 10, look));
+/** A note with a name on it, tied to the commit above or below. */
+const note = (x, y, name, look = 'is-yellow') => [box(x - 26, y - 13, 52, 24, look), words(x, y + 5, name, `is-bold ${look}`)];
+
+function historyOfAll() {
+  const main = [[38, 126], [98, 126], [158, 126], [226, 126], [290, 126]];
+  const tea = [[130, 62], [190, 62]];
+  return board(330, 196, 'The history of a project, as commits in a row, each tied to the one before it. Two more were made on a branch named tea, and came back into main with a commit that has two parents. A note with the name main hangs on the newest commit.', [
+    ...chain(main),
+    ...chain([main[1], tea[0], tea[1], main[3]], 'is-blue'),
+    ...beads(main),
+    ...beads(tea, 'is-blue'),
+    line([[290, 139], [290, 154]], 'is-yellow'),
+    ...note(290, 168, 'main'),
+    line([[190, 49], [190, 38]], 'is-blue'),
+    ...note(190, 24, 'tea', 'is-blue'),
+  ]);
+}
+
+function threeObjects() {
+  return board(330, 232, 'How the objects lead to each other. A commit leads to a tree, which is the top folder. The tree lists css and menu.txt. menu.txt leads to a blob with the text Soup $6. css leads to another tree, which lists site.css, and that leads to a blob with the text of the style sheet. The commit also leads to its parent, the commit before it.', [
+    words(50, 20, 'commit', 'is-bold is-blue'),
+    box(8, 30, 84, 74, 'is-blue'),
+    words(20, 58, 'tree', 'is-start'),
+    words(20, 86, 'parent', 'is-start'),
+    words(164, 20, 'tree', 'is-bold is-yellow'),
+    box(122, 30, 84, 74, 'is-yellow'),
+    words(134, 58, 'menu.txt', 'is-start'),
+    words(134, 86, 'css', 'is-start'),
+    words(282, 20, 'blob', 'is-bold is-green'),
+    box(242, 34, 80, 36, 'is-green'),
+    words(282, 57, 'Soup $6'),
+    words(164, 148, 'tree', 'is-bold is-yellow'),
+    box(122, 158, 84, 44, 'is-yellow'),
+    words(134, 185, 'site.css', 'is-start'),
+    words(282, 148, 'blob', 'is-bold is-green'),
+    box(242, 162, 80, 36, 'is-green'),
+    words(282, 185, 'body {…}'),
+    arrow([54, 53], [118, 53]),
+    arrow([197, 53], [238, 53]),
+    arrow([150, 92], [150, 130]),
+    arrow([192, 180], [238, 180]),
+    arrow([44, 94], [44, 158]),
+    box(8, 164, 84, 32, 'is-blue'),
+    words(50, 185, 'commit', 'is-soft'),
+  ]);
+}
+
+function sharedObjects() {
+  const rows = ['commit', 'top folder', 'css', 'site.css'];
+  const y = (i) => 30 + i * 58;
+  const column = (x, look) => rows.flatMap((name, i) => [box(x - 42, y(i), 84, 30, look), words(x, y(i) + 20, name), i ? arrow([x, y(i - 1) + 32], [x, y(i) - 3], look) : '']);
+  return board(330, 262, 'Two commits in a row, after a change in css/site.css. The new commit has a new top folder, a new folder css, and a new blob for site.css: four new objects. The files menu.txt and logo.svg are not stored again. Both top folders lead to the same ones.', [
+    words(50, 18, 'before', 'is-soft'),
+    words(280, 18, 'after: 4 new', 'is-yellow is-bold'),
+    ...column(50, ''),
+    ...column(280, 'is-yellow'),
+    arrow([235, 45], [96, 45]),
+    words(165, 36, 'parent', 'is-soft'),
+    box(123, 146, 84, 30, 'is-green'),
+    words(165, 166, 'menu.txt'),
+    box(123, 190, 84, 30, 'is-green'),
+    words(165, 210, 'logo.svg'),
+    arrow([94, 106], [136, 142], 'is-green'),
+    arrow([236, 106], [194, 142], 'is-green'),
+    words(165, 244, 'used again', 'is-green is-bold'),
+  ]);
+}
+
+function threeMerges() {
+  const row = (top, name, text) => [words(8, top, name, 'is-start is-bold'), words(8, top + 20, text, 'is-start is-soft')];
+  const at = (top, ...xs) => xs.map((x) => [x, top]);
+  const [one, two, three] = [70, 192, 332];
+  return board(330, 380, 'Three ways to bring two commits from a branch into main. Fast-forward: main had nothing new, and its note moves along to the last commit. Merge commit: both sides had something new, and a commit with two parents ties them together. Rebase: the two commits are copied onto the end of main, and the old ones stay behind.', [
+    ...row(18, 'Fast-forward', 'the note moves'),
+    ...chain(at(one, 24, 78, 132, 186)),
+    ...beads(at(one, 24, 78)),
+    ...beads(at(one, 132, 186), 'is-blue'),
+    arrow([78, one + 30], [158, one + 30], 'is-yellow'),
+    ...note(190, one + 31, 'main'),
+    ...row(two - 62, 'Merge commit', 'two parents'),
+    ...chain(at(two, 24, 78, 160, 240)),
+    ...chain([[78, two], [124, two - 36], [184, two - 36], [240, two]], 'is-blue'),
+    ...beads(at(two, 24, 78, 160)),
+    ...beads(at(two - 36, 124, 184), 'is-blue'),
+    ring(240, two, 10, 'is-yellow'),
+    ...note(292, two, 'main'),
+    ...row(three - 70, 'Rebase', 'copies, with new names'),
+    ...chain(at(three, 24, 78, 136, 190, 240)),
+    ...chain([[78, three], [124, three - 34], [184, three - 34]], 'is-pink'),
+    ...beads(at(three, 24, 78, 136)),
+    ...beads(at(three - 34, 124, 184), 'is-pink'),
+    words(202, three - 29, 'left behind', 'is-start is-pink'),
+    ...beads(at(three, 190, 240), 'is-yellow'),
+    ...note(292, three, 'main'),
+  ]);
+}
+
+function leftInTheDark() {
+  const y = 62;
+  return board(330, 150, 'A row of four commits, after git reset HEAD~2. The note main has moved back from the last one to the second. From there, only the first two can be reached. The other two are still there, but nothing leads to them.', [
+    ...chain([[34, y], [104, y]]),
+    ...chain([[104, y], [196, y], [272, y]], 'is-pink'),
+    ...beads([[34, y], [104, y]]),
+    ...beads([[196, y], [272, y]], 'is-pink'),
+    words(234, y - 28, 'nothing leads here', 'is-pink'),
+    line([[104, y + 13], [104, y + 32]], 'is-yellow'),
+    ...note(104, y + 46, 'main'),
+    arrow([266, y + 46], [138, y + 46], 'is-yellow'),
+    words(204, y + 72, 'git reset HEAD~2', 'is-soft'),
+  ]);
+}
+
 const DRAWINGS = {
   'chromium-everywhere': everywhere,
   'chromium-layers': layers,
@@ -444,6 +571,11 @@ const DRAWINGS = {
   'cdn-parts': hitAndMiss,
   'cdn-fresh': freshAndStale,
   'cdn-far': farFromData,
+  'git-world': historyOfAll,
+  'git-objects': threeObjects,
+  'git-shared': sharedObjects,
+  'git-merges': threeMerges,
+  'git-light': leftInTheDark,
 };
 export const DRAWING_NAMES = Object.keys(DRAWINGS);
 

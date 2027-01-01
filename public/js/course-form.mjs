@@ -3,7 +3,7 @@ import { cabinet, drawerOf, indexCard, openDrawer } from './cabinet.mjs?v=3';
 import { chartSlip, seaChart, shipArrives, stopOf } from './chart.mjs?v=1';
 import { clockwork, namePlate, wheelOf, wheelTurns } from './clockwork.mjs?v=2';
 import { lockArt, lockCard, lockOf, lockWall } from './locks.mjs?v=5';
-import { slateEntry, slateFront, slateNote, slateTicked } from './slate.mjs?v=4';
+import { slateEntry, slateFront, slateNote, slateTicked } from './slate.mjs?v=5';
 
 export { numberStops } from './locks.mjs?v=5';
 

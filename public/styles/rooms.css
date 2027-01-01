@@ -4620,8 +4620,280 @@
   stroke-width: 3;
 }
 
+/* What Git Stores: names, folders, and lanterns on a cord */
+.git-paper {
+  fill: var(--r-parchment);
+  stroke: var(--r-wood-dark);
+  stroke-width: 2;
+}
+
+.git-code {
+  fill: var(--r-ink);
+  font: 700 12px/1 var(--font-mono);
+  pointer-events: none;
+
+  &.is-soft {
+    fill: var(--r-ink-soft);
+  }
+
+  &.is-light {
+    fill: var(--r-light);
+  }
+}
+
+.git-drum {
+  cursor: ns-resize;
+}
+
+.git-drum-face {
+  fill: var(--r-parchment-dark);
+}
+
+.git-drum-edge {
+  fill: none;
+  stroke: var(--r-wood-dark);
+  stroke-width: 3;
+}
+
+.git-drum:is(.is-held, :focus-visible) > .git-drum-edge {
+  stroke: var(--r-wax);
+}
+
+.git-drum-line {
+  fill: none;
+  stroke: var(--r-ink-soft);
+  stroke-width: 1.5;
+}
+
+.git-drum-text {
+  fill: var(--r-ink);
+  font: 700 21px/1 var(--font-display);
+  text-anchor: middle;
+  pointer-events: none;
+
+  &.is-off {
+    opacity: 0.38;
+  }
+}
+
+.git-tumbler {
+  fill: var(--r-night);
+  stroke: var(--r-brass-dark);
+  stroke-width: 1.5;
+}
+
+.git-letter {
+  fill: var(--r-brass-lit);
+  font: 700 15px/1 var(--font-mono);
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.git-line-back {
+  fill: transparent;
+}
+
+.git-line.is-old > .git-code {
+  fill: var(--r-wax-dark);
+}
+
+.git-line.is-new > .git-line-back {
+  fill: oklch(72% 0.13 146 / 0.4);
+}
+
+.git-line:is(.is-near, :focus-visible) > .git-line-back {
+  fill: oklch(76% 0.125 82 / 0.55);
+  stroke: var(--r-wax);
+  stroke-width: 2;
+}
+
+.git-green {
+  fill: var(--r-moss-dark);
+}
+
+.git-name .is-moss {
+  & > .s-wax-edge,
+  & > .s-wax-mark {
+    fill: var(--r-moss-dark);
+  }
+
+  & > .s-wax-face {
+    fill: var(--r-moss);
+  }
+}
+
+.git-name .is-brass {
+  & > .s-wax-edge,
+  & > .s-wax-mark {
+    fill: var(--r-brass-dark);
+  }
+
+  & > .s-wax-face {
+    fill: var(--r-brass);
+  }
+}
+
+.git-name {
+  &.is-past > .git-code {
+    text-decoration: line-through;
+  }
+
+  &.is-fresh {
+    cursor: grab;
+  }
+
+  &:is(.is-fresh, .is-last) > .git-paper {
+    stroke: var(--r-brass-lit);
+    stroke-width: 3;
+  }
+
+  &.is-ready > .git-paper {
+    stroke: var(--r-wax-lit);
+    stroke-width: 4;
+  }
+}
+
+.git-cord {
+  fill: none;
+  stroke: oklch(50% 0.03 60);
+  stroke-width: 3;
+  stroke-linecap: round;
+  transition: stroke 0.25s;
+
+  &.is-lit {
+    stroke: var(--r-brass);
+  }
+}
+
+.git-knob {
+  fill: var(--r-wax);
+  stroke: var(--r-wax-dark);
+  stroke-width: 2;
+}
+
+.git-bead {
+  transition: opacity 0.25s var(--wait, 0ms);
+
+  &.is-dark {
+    opacity: 0.5;
+  }
+
+  &.is-dark .s-wax-edge,
+  &.is-dark .s-wax-face {
+    fill: var(--r-iron);
+  }
+
+  &.is-dark .s-wax-mark {
+    fill: var(--r-iron-dark);
+  }
+
+  &.is-gone {
+    pointer-events: none;
+  }
+}
+
+.is-night .git-bead.is-dark {
+  opacity: 0.16;
+  transition: none;
+
+  &:focus-visible {
+    opacity: 1;
+  }
+}
+
+.is-night .git-cord:not(.is-lit) {
+  stroke: transparent;
+}
+
+.git-halo {
+  fill: var(--r-brass-lit);
+  opacity: 0.2;
+  transition: opacity 0.3s var(--wait, 0ms);
+}
+
+.git-bead.is-dark > .git-halo {
+  opacity: 0;
+}
+
+.git-ring {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 3;
+}
+
+.git-bead:is(.is-ready, .is-held, :focus-visible) > .git-ring {
+  stroke: var(--r-brass-lit);
+}
+
+.git-bead.is-near > .git-ring {
+  stroke: var(--r-moss);
+}
+
+.git-hash,
+.git-ref {
+  fill: var(--r-light);
+  font: 700 10.5px/1 var(--font-mono);
+  text-anchor: middle;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: var(--r-night);
+  stroke-width: 3px;
+}
+
+.git-ref {
+  fill: var(--r-brass-lit);
+  font-size: 11.5px;
+}
+
+.git-grip {
+  fill: transparent;
+}
+
+.git-hook,
+.git-lantern-ring {
+  fill: none;
+  stroke: var(--r-brass);
+  stroke-width: 2;
+}
+
+.git-lantern-metal {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 1;
+}
+
+.git-lantern-glass {
+  fill: oklch(89% 0.095 90 / 0.45);
+  stroke: var(--r-shadow);
+  stroke-width: 1;
+}
+
+.git-lantern-flame {
+  fill: oklch(94% 0.11 95);
+}
+
+.git-lamp {
+  cursor: grab;
+
+  &.is-tag .git-lantern-metal {
+    fill: var(--r-moss);
+  }
+
+  &.is-tag > .git-ref {
+    fill: var(--r-moss);
+  }
+
+  &:is(.is-ready, :focus-visible) > .git-grip {
+    stroke: var(--r-brass-lit);
+    stroke-width: 2;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .door-leaf {
+  .door-leaf,
+  .git-cord,
+  .git-bead,
+  .git-halo {
     transition: none;
   }
 
