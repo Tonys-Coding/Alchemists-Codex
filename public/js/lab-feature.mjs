@@ -1,5 +1,5 @@
 /** Modern AI, Final Challenge: carry a lantern along a finished feature, and find the first part that went wrong. */
-import { redraw } from './lab-pieces.mjs?v=2';
+import { redraw } from './lab-pieces.mjs?v=3';
 import { asSlider, backRoom, clamp, glide, group, label, makeStage, onDrag, onTap, pause, shape } from './lab-scene.mjs?v=2';
 
 const HEIGHT = 330;

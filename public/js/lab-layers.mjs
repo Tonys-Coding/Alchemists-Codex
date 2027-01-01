@@ -1,5 +1,5 @@
 /** Shipping Code Safely, lesson 12: slide layers with holes into the way of 24 problems, and then make do with few hours. */
-import { redraw } from './lab-pieces.mjs?v=2';
+import { redraw } from './lab-pieces.mjs?v=3';
 import { asButton, backRoom, clamp, glide, group, label, makeStage, onDrag, onTap, set, shape } from './lab-scene.mjs?v=2';
 import { LAYERS, getsThrough, harm, stops } from './shipping-engine.mjs?v=1';
 

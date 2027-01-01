@@ -1,6 +1,6 @@
 /** Modern AI, lesson 13: follow a planted sentence through three pipes, and find the valve that stops it for certain. */
 import { attack } from './ai-engine.mjs?v=1';
-import { redraw } from './lab-pieces.mjs?v=2';
+import { redraw } from './lab-pieces.mjs?v=3';
 import { backRoom, glide, group, hoodedFigure, label, makeStage, onTap, shape } from './lab-scene.mjs?v=2';
 
 const HEIGHT = 326;

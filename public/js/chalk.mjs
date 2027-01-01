@@ -86,6 +86,13 @@ const SIGNS = {
     line([[0, -23], [0, -11]], 'is-yellow'),
   ],
   joined: () => [box(-21, -17, 16, 18, 'is-blue'), box(5, -17, 16, 18, 'is-pink'), line([[-4, -8], [4, -8]], 'is-yellow'), line([[13, 2], [13, 8]]), ...barrel(13, 9, 8, 10)],
+  plug: () => [
+    box(-9, -12, 19, 24, 'is-yellow'),
+    ...[-5, 5].map((y) => line([[10, y], [19, y]])),
+    line([[-9, 0], [-15, 0], [-18, 8], [-23, 8]], 'is-blue'),
+  ],
+  letters: () => [box(-21, -17, 26, 17, 'is-blue'), line([[-21, -17], [-8, -7], [5, -17]], 'is-blue'), box(-4, 3, 26, 16, 'is-yellow'), line([[-4, 3], [9, 12], [22, 3]], 'is-yellow')],
+  taps: () => [...[[-16, 'is-pink'], [0, 'is-yellow'], [16, 'is-blue']].flatMap(([x, look]) => [line([[x - 6, -14], [x + 6, -14]], look), line([[x, -14], [x, -4]], look), line([[x, -4], [x, 3]])]), line([[-21, 9], [-16, 19], [16, 19], [21, 9]])],
   board: () => [box(-19, -15, 38, 28), line([[-11, -5], [9, -5]], 'is-yellow'), line([[-11, 3], [2, 3]])],
 };
 const signParts = (name) => (SIGNS[name] || SIGNS.board)().join('');
@@ -259,6 +266,76 @@ function network() {
   ]);
 }
 
+function onePlug() {
+  const apps = [['Claude', 36], ['ChatGPT', 84], ['VS Code', 132], ['Cursor', 180]];
+  const servers = [['GitHub', 36], ['Notion', 84], ['Figma', 132], ['your own', 180]];
+  return board(330, 206, 'Four apps on the left: Claude, ChatGPT, VS Code, and Cursor. Four servers on the right: GitHub, Notion, Figma, and one of your own. All lines meet in the middle, in one plug named MCP.', [
+    ...apps.flatMap(([name, y]) => [box(6, y - 17, 92, 34, 'is-blue'), words(52, y + 6, name), line([[99, y], [136, 108 + (y - 108) * 0.3]], 'is-soft')]),
+    ...servers.flatMap(([name, y]) => [box(232, y - 17, 92, 34, 'is-green'), words(278, y + 6, name), line([[231, y], [194, 108 + (y - 108) * 0.3]], 'is-soft')]),
+    box(137, 74, 56, 68, 'is-yellow'),
+    words(165, 115, 'MCP', 'is-title is-yellow'),
+  ]);
+}
+
+function hostParts() {
+  const servers = [['GitHub', 132, 'at github.com'], ['stock', 206, 'on your computer']];
+  return board(330, 262, 'A big box is the host, Claude Code. It holds the conversation, and two clients. Each client has a line to one server: one to GitHub, far away, and one to stock, on your own computer. The model is above, and only talks to the host.', [
+    box(66, 6, 104, 42, 'is-pink'),
+    words(118, 33, 'The model', 'is-pink is-bold'),
+    arrow([104, 54], [104, 76]),
+    arrow([132, 76], [132, 54]),
+    box(6, 82, 192, 172, 'is-blue'),
+    words(20, 108, 'Host: Claude Code', 'is-start is-blue is-bold'),
+    box(18, 122, 66, 118),
+    ...['your', 'conver-', 'sation'].map((text, i) => words(51, 168 + i * 19, text, 'is-soft')),
+    ...servers.flatMap(([name, y, place]) => [
+      box(102, y - 10, 84, 40, 'is-yellow'),
+      words(144, y + 16, 'client', 'is-yellow'),
+      line([[187, y + 10], [221, y + 10]], 'is-yellow'),
+      box(222, y - 14, 100, 48, 'is-green'),
+      words(272, y + 15, name, 'is-green is-bold'),
+      words(272, y + (y > 180 ? 52 : -22), place, 'is-soft'),
+    ]),
+  ]);
+}
+
+function oneCall() {
+  const [model, app, server] = [46, 165, 284];
+  const steps = [
+    [app, server, 'tools/list', 'is-soft'],
+    [server, app, 'find_stock', 'is-green'],
+    [app, model, 'question, tools', 'is-blue'],
+    [model, app, 'find_stock, tea', 'is-pink'],
+    [app, server, 'tools/call', 'is-blue'],
+    [server, app, 'tea: 12', 'is-green'],
+    [app, model, 'tea: 12', 'is-blue'],
+    [model, app, '“Yes, 12 boxes.”', 'is-pink'],
+  ];
+  const y = (i) => 76 + i * 32;
+  return board(330, 322, 'Eight messages, from top to bottom. The app asks the server for its tools, and gets find_stock. It gives the question and the tools to the model. The model writes a call, find_stock with tea. The app sends it to the server, and gets tea: 12. It gives that to the model, which answers: yes, 12 boxes.', [
+    ...[['model', model, 'is-pink'], ['app', app, 'is-blue'], ['server', server, 'is-green']].flatMap(([name, x, look]) => [box(x - 40, 8, 80, 32, look), words(x, 30, name, `is-bold ${look}`), line([[x, 42], [x, 314]], 'is-soft')]),
+    ...steps.flatMap(([from, to, text, look], i) => {
+      const way = Math.sign(to - from);
+      return [arrow([from + way * 4, y(i)], [to - way * 5, y(i)], look), words((from + to) / 2, y(i) - 8, text, look)];
+    }),
+  ]);
+}
+
+function threeThings() {
+  return board(330, 262, 'Three circles that overlap: strangers’ text, private data, and a way out. Where all three meet, in the middle, is a theft.', [
+    ring(119, 92, 80, 'is-pink'),
+    ring(211, 92, 80, 'is-yellow'),
+    ring(165, 168, 80, 'is-blue'),
+    words(88, 74, 'Strangers’', 'is-pink is-bold'),
+    words(88, 93, 'text', 'is-pink is-bold'),
+    words(242, 74, 'Private', 'is-yellow is-bold'),
+    words(242, 93, 'data', 'is-yellow is-bold'),
+    words(165, 206, 'A way out', 'is-blue is-bold'),
+    words(165, 226, 'mail, posts', 'is-soft'),
+    words(165, 124, 'theft', 'is-title'),
+  ]);
+}
+
 const DRAWINGS = {
   'chromium-everywhere': everywhere,
   'chromium-layers': layers,
@@ -268,6 +345,10 @@ const DRAWINGS = {
   'containers-views': views,
   'containers-stack': glassStack,
   'containers-network': network,
+  'mcp-plug': onePlug,
+  'mcp-parts': hostParts,
+  'mcp-call': oneCall,
+  'mcp-three': threeThings,
 };
 export const DRAWING_NAMES = Object.keys(DRAWINGS);
 

@@ -1,6 +1,6 @@
 /** Databases, lesson 12: read from copies that lag behind, outsmart a quorum, and pick a shard key. */
 import { alwaysMeets, COPIES, meetsNewest, REGULAR, regularOrder, SHARDS, splitOrders } from './database-engine.mjs?v=2';
-import { redraw, showIf, sprite, thread } from './lab-pieces.mjs?v=2';
+import { redraw, showIf, sprite, thread } from './lab-pieces.mjs?v=3';
 import { asButton, backRoom, group, label, makeStage, onDrag, onTap, shape } from './lab-scene.mjs?v=2';
 
 /** A machine: an iron cabinet with a paper in its window. */

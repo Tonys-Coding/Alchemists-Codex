@@ -1,5 +1,5 @@
 /** Databases, Final Challenge: the whole database in one picture. Requests come in, and the learner sends each one through the right parts. */
-import { sprite } from './lab-pieces.mjs?v=2';
+import { sprite } from './lab-pieces.mjs?v=3';
 import { backRoom, group, label, makeStage, onTap, shape } from './lab-scene.mjs?v=2';
 
 const PARTS = {

@@ -1,6 +1,6 @@
 /** Shipping Code Safely, Final Challenge: stop the harm, find the one change of 32 that did it, and place the test that keeps it out. */
-import { spanOver } from './lab-span.mjs?v=1';
-import { redraw } from './lab-pieces.mjs?v=2';
+import { spanOver } from './lab-span.mjs?v=2';
+import { redraw } from './lab-pieces.mjs?v=3';
 import { asButton, asSlider, backRoom, clamp, group, label, makeStage, onDrag, onTap, set, shape } from './lab-scene.mjs?v=2';
 import { Bisect, runSpan } from './shipping-engine.mjs?v=1';
 

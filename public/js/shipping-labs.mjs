@@ -1,15 +1,15 @@
 /** The rooms of the Shipping Code Safely course, by the name each lesson uses for its lab. */
-import { alarmLab } from './lab-alarm.mjs?v=1';
-import { columnLab } from './lab-column.mjs?v=1';
-import { fakeLab } from './lab-fake.mjs?v=1';
-import { inputsLab } from './lab-inputs.mjs?v=1';
-import { layersLab } from './lab-layers.mjs?v=1';
-import { pipelineLab } from './lab-pipeline.mjs?v=1';
-import { rippleLab } from './lab-ripple.mjs?v=1';
-import { rolloutLab } from './lab-rollout.mjs?v=1';
-import { spanLab } from './lab-span.mjs?v=1';
-import { threewayLab } from './lab-threeway.mjs?v=1';
-import { traceLab } from './lab-trace.mjs?v=1';
+import { alarmLab } from './lab-alarm.mjs?v=2';
+import { columnLab } from './lab-column.mjs?v=2';
+import { fakeLab } from './lab-fake.mjs?v=2';
+import { inputsLab } from './lab-inputs.mjs?v=2';
+import { layersLab } from './lab-layers.mjs?v=2';
+import { pipelineLab } from './lab-pipeline.mjs?v=2';
+import { rippleLab } from './lab-ripple.mjs?v=2';
+import { rolloutLab } from './lab-rollout.mjs?v=2';
+import { spanLab } from './lab-span.mjs?v=2';
+import { threewayLab } from './lab-threeway.mjs?v=2';
+import { traceLab } from './lab-trace.mjs?v=2';
 import { waitingLab } from './lab-waiting.mjs?v=1';
 
 export const SHIPPING_LABS = {

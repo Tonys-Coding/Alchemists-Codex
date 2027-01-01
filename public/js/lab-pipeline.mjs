@@ -1,5 +1,5 @@
 /** Shipping Code Safely, lesson 8: arrange the jobs of a pipeline on three computers, and decide what the release waits for. */
-import { redraw, sprite } from './lab-pieces.mjs?v=2';
+import { redraw, sprite } from './lab-pieces.mjs?v=3';
 import { asButton, backRoom, clamp, glide, group, label, makeStage, onDrag, set, shape } from './lab-scene.mjs?v=2';
 import { JOBS, RELEASE, clock, runPipeline } from './shipping-engine.mjs?v=1';
 

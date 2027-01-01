@@ -1,5 +1,5 @@
 /** Shipping Code Safely, lesson 3: stretch a test over the pieces of an app, and see what it notices and what it costs. */
-import { redraw } from './lab-pieces.mjs?v=2';
+import { redraw } from './lab-pieces.mjs?v=3';
 import { asSlider, backRoom, clamp, group, label, makeStage, onDrag, onTap, pause, set, shape } from './lab-scene.mjs?v=2';
 import { CHAIN, CHAIN_BUGS, runSpan } from './shipping-engine.mjs?v=1';
 

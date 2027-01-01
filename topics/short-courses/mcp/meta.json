@@ -1,0 +1,44 @@
+{
+  "title": "MCP: How AI Uses Tools",
+  "category": "short-courses",
+  "categoryLabel": "Short Courses",
+  "familiarity": "new",
+  "scopeNote": "3 short lessons for beginners (🟢 New): how AI apps connect to tools through one standard, what happens in a single tool call, and what to allow.",
+  "createdAt": "2026-12-31T23:30:00.000Z",
+  "updatedAt": "2026-12-31T23:30:00.000Z",
+  "form": {
+    "kind": "slate",
+    "intro": "Claude Code opens pull requests, and ChatGPT looks into your files. The same plug makes both possible. Here’s how it works, and when to pull it out.",
+    "sketch": "mcp-plug",
+    "lessons": [
+      {
+        "art": "plug",
+        "minutes": 5,
+        "teaches": "Which three parts take part, what a server can offer, and how you add one to your app.",
+        "takeaway": "The app talks to servers, and the model only talks to the app. A server offers tools, resources, and prompts."
+      },
+      {
+        "art": "letters",
+        "minutes": 6,
+        "teaches": "Every message of a tool call, from your question to the answer, and a server in under 30 lines.",
+        "takeaway": "The model writes a call, and the app decides whether to send it. What comes back is text that the model reads."
+      },
+      {
+        "art": "taps",
+        "minutes": 12,
+        "hasLab": true,
+        "teaches": "What the model and the servers get to see, how a description can mislead, and which tools not to combine.",
+        "takeaway": "Descriptions and results are instructions to a model. Never give it private data, strangers’ text, and a way out at once."
+      }
+    ],
+    "ending": {
+      "file": "capstone/cheatsheet.md",
+      "name": "Cheat Sheet",
+      "line": "The whole course on one page.",
+      "ready": "All three lessons on one page, for when you need them."
+    },
+    "pages": {
+      "capstone/cheatsheet.md": "Cheat Sheet"
+    }
+  }
+}
