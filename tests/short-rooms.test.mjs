@@ -279,6 +279,64 @@ const WALKS = {
     await v.press('Map', '.room-choice button');
     assert.ok(await v.says('Move the servers'));
   }],
+  'What Git Stores, names, folders, and lanterns': ['git/lesson/3', async (v) => {
+    const settle = async (from, to, ms = 900) => {
+      await v.carry(from, to);
+      await wait(ms);
+    };
+    await settle([114, 83], [114, 53], 400);
+    assert.ok(await v.says('“Stew $6” is named 4c1ff39'));
+    await notYet(v, 0, 'another price, another name');
+    await settle([238, 83], [238, 173], 400);
+    await v.done(1);
+
+    await settle([286, 292], [100, 216], 400);
+    assert.ok(await v.says('print.css hasn’t changed'));
+    await settle([286, 292], [100, 238], 400);
+    await settle([286, 206], [100, 117], 400);
+    await notYet(v, 1, 'the commit still leads to the old folder');
+    await settle([286, 104], [100, 39], 400);
+    await v.done(2);
+
+    const [low, high] = [[210, 224], [210, 44]];
+    await settle(low, [150, 44]);
+    assert.ok(await v.says('no lantern hangs there'));
+    await settle(high, [90, 134]);
+    assert.ok(await v.says('That’s a fast-forward'));
+    await notYet(v, 2, 'the soup isn’t in main');
+    await settle(low, high);
+    await v.done(3);
+
+    await settle(low, high);
+    assert.ok(await v.says('was left behind'));
+    await v.press('Undo');
+    await wait(600);
+    await settle([150, 224], high);
+    assert.ok(await v.says('Two copies with new names'));
+    await notYet(v, 3, 'main hasn’t moved');
+    await v.press('is merged', '.room-choice button');
+    await settle([330, 44], [90, 134]);
+    await v.done(4);
+
+    await settle([122, 164], [306, 74]);
+    assert.ok(await v.says('before the last amend'));
+    await notYet(v, 4, 'that is the older copy');
+    await settle([306, 74], [306, 254]);
+    await v.done(5);
+
+    await settle([122, 44], [122, 104]);
+    assert.ok(await v.says('v1 still lights the old line'));
+    await v.press('git gc');
+    await wait(600);
+    await notYet(v, 5, 'the tag still leads to the key');
+    await settle([214, 74], [122, 164]);
+    assert.ok(await v.says('still there in the dark'));
+    await v.press('git gc');
+    await v.done(6);
+
+    await v.press('Lost', '.room-choice button');
+    assert.ok(await v.says('Hang main wherever you like'));
+  }],
 };
 
 walkRooms('The labs of the short courses', 'short-courses', WALKS);

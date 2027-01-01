@@ -2,6 +2,7 @@
 import { apartLab } from './lab-apart.mjs?v=3';
 import { imageLab } from './lab-image.mjs?v=3';
 import { keeperLab } from './lab-keeper.mjs?v=1';
+import { lanternLab } from './lab-lanterns.mjs?v=1';
 import { messengerLab } from './lab-messenger.mjs?v=2';
 
 export const SHORT_LABS = {
@@ -9,4 +10,5 @@ export const SHORT_LABS = {
   'containers-layers': imageLab,
   'mcp-messenger': messengerLab,
   'cdn-keeper': keeperLab,
+  'git-lanterns': lanternLab,
 };
