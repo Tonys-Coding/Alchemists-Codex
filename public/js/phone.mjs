@@ -3,12 +3,12 @@
  * Its screens are its own. What is saved, and how, is shared with the desktop version.
  */
 import { escapeHtml } from './lab-log.mjs?v=2';
-import { api } from './api.mjs?v=3';
-import { QUIZ_BANKS, saveLastVisited, scoreQuizAnswer } from './dashboard.mjs?v=19';
+import { api } from './api.mjs?v=4';
+import { QUIZ_BANKS, saveLastVisited, scoreQuizAnswer } from './dashboard.mjs?v=20';
 import { openForVisitors, visit } from './lab-room.mjs?v=5';
-import { comparePart, fileScreen, finishPart, finishedSheet, lessonScreen, liftTitle, listSections, tidyHeadings } from './phone-lesson.mjs?v=8';
-import { lessonCard, numberStops } from './course-form.mjs?v=3';
-import { ICONS, plainSubject, row } from './phone-parts.mjs?v=5';
+import { comparePart, fileScreen, finishPart, finishedSheet, lessonScreen, liftTitle, listSections, tidyHeadings } from './phone-lesson.mjs?v=9';
+import { lessonCard, numberStops } from './course-form.mjs?v=4';
+import { ICONS, plainSubject, row } from './phone-parts.mjs?v=6';
 import {
   cardPath,
   cardsScreen,
@@ -29,8 +29,8 @@ import {
   searchScreen,
   todayScreen,
   youScreen,
-} from './phone-screens.mjs?v=8';
-import { mountQuestions, mountReview } from './quiz.mjs?v=5';
+} from './phone-screens.mjs?v=9';
+import { mountQuestions, mountReview } from './quiz.mjs?v=6';
 import { closeSheet, dropSheets, makeDraggable, openSheet } from './phone-sheet.mjs?v=4';
 import {
   bindTypeScaleControls,
@@ -38,8 +38,9 @@ import {
   restoreReadingPosition,
   saveReadingPosition,
   stepTypeScale,
-} from './reader.mjs?v=11';
+} from './reader.mjs?v=12';
 import { buildReviewQueue, dayKey } from './review.mjs?v=1';
+import { isShort } from './slate.mjs?v=1';
 import { chooseScheme, getRenderedScheme, readStoredScheme } from './theme.mjs?v=2';
 
 const TABS = [
@@ -200,7 +201,8 @@ export function createPhoneUi(app) {
     leaveScreen = new AbortController();
     drawn = screen;
     document.title = `${screen.title} | Alchemist's Codex`;
-    main.innerHTML = `<div class="ph-screen ${motion}">${screen.html}</div>`;
+    const isSlate = isShort(screen.detail) && (route.screen === 'lesson' || route.screen === 'file');
+    main.innerHTML = `<div class="ph-screen ${motion} ${isSlate ? 'is-slate' : ''}">${screen.html}</div>`;
     drawTabs();
     if (route.screen === 'lesson') setUpLesson(screen);
     if (route.screen === 'file') setUpFile(screen);

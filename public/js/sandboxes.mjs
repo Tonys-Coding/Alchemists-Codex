@@ -5,8 +5,9 @@ import { ENCRYPTION_LABS } from './encryption-labs.mjs?v=5';
 import { getCompletedLabs } from './lab-log.mjs?v=2';
 import { hangDoor } from './lab-room.mjs?v=5';
 import { SHIPPING_LABS } from './shipping-labs.mjs?v=1';
+import { SHORT_LABS } from './short-labs.mjs?v=1';
 
-const LABS = { ...AI_LABS, ...DATABASE_LABS, ...ENCRYPTION_LABS, ...SHIPPING_LABS };
+const LABS = { ...AI_LABS, ...DATABASE_LABS, ...ENCRYPTION_LABS, ...SHIPPING_LABS, ...SHORT_LABS };
 
 export const LAB_NAMES = Object.keys(LABS);
 export const LAB_COUNT = LAB_NAMES.length;

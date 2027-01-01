@@ -3,6 +3,7 @@ import { cabinet, drawerOf, indexCard, openDrawer } from './cabinet.mjs?v=3';
 import { chartSlip, seaChart, shipArrives, stopOf } from './chart.mjs?v=1';
 import { clockwork, namePlate, wheelOf, wheelTurns } from './clockwork.mjs?v=2';
 import { lockArt, lockCard, lockOf, lockWall } from './locks.mjs?v=5';
+import { slateEntry, slateFront, slateNote, slateTicked } from './slate.mjs?v=1';
 
 export { numberStops } from './locks.mjs?v=5';
 
@@ -39,11 +40,19 @@ const SHAPES = {
     finish: shipArrives,
     how: 'Read a scroll, try its lab where it has one, then take the quiz at the end. Stamp the seal and your ship sails on.',
   },
+  slate: {
+    front: slateFront,
+    card: slateNote,
+    entryOf: slateEntry,
+    finish: slateTicked,
+    how: 'A few short lessons for one sitting, with one lab at most. Take the quiz at the end of each, and it gets a tick on the slate.',
+  },
 };
 const shapeOf = (detail) => SHAPES[detail.form?.kind];
 
-/** `linkTo` turns { lesson } or { filePath } into the attributes of a link. */
-export const courseFront = (detail, linkTo) => shapeOf(detail).front(detail, linkTo);
+/** `linkTo` turns { lesson } or { filePath } into the attributes of a link. `head` goes above the front page, or onto it if it is a slate. */
+export const courseFront = (detail, linkTo, head = '') =>
+  detail.form.kind === 'slate' ? slateFront(detail, linkTo, head) : head + shapeOf(detail).front(detail, linkTo);
 
 /** What a lesson shows above its title. Nothing, in a course without a shape of its own. */
 export const lessonCard = (detail, lesson) => shapeOf(detail)?.card(detail, lesson) || '';

@@ -12,9 +12,11 @@ import {
   resolveTopicDir,
   scanWorkspace,
   saveTopicNote,
+  slugify,
   updateSyllabusRowStatus,
 } from './lib/curriculum.mjs';
 import { generateConceptContent } from './lib/gemini.mjs';
+import { isShort } from './public/js/slate.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -300,6 +302,7 @@ export function createAppServer({ rootDir = __dirname, topicsDir, publicDir } = 
         const generated = await generateConceptContent({
           apiKey,
           model,
+          isShort: isShort({ category: slugify(body.category || detail?.category) }),
           mode: body.mode || 'syllabus',
           topicTitle: body.topicTitle || detail?.title || 'Untitled Concept',
           familiarity: body.familiarity || detail?.familiarity?.badge || '🟢 New',

@@ -19,6 +19,10 @@ test('every quiz question is answerable and points at a lesson that exists', asy
   }
 });
 
+test('the Chromium quiz asks about every lesson', () => {
+  assert.deepEqual(new Set(QUIZ_BANKS.chromium.questions.map((q) => q.lessonNumber)), new Set([1, 2, 3]));
+});
+
 test('the databases quiz covers every lesson once', () => {
   const lessons = QUIZ_BANKS.databases.questions.map((q) => q.lessonNumber);
   assert.deepEqual(lessons, Array.from({ length: 13 }, (_, i) => i + 1));

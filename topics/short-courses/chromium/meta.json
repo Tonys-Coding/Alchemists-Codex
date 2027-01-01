@@ -1,0 +1,44 @@
+{
+  "title": "Chromium",
+  "category": "short-courses",
+  "categoryLabel": "Short Courses",
+  "familiarity": "new",
+  "scopeNote": "3 short lessons for beginners (🟢 New): what Chromium is and who uses which part of it, how it turns HTML into a picture, and how it keeps websites away from each other and from your files.",
+  "createdAt": "2026-12-31T18:00:00.000Z",
+  "updatedAt": "2026-12-31T18:00:00.000Z",
+  "form": {
+    "kind": "slate",
+    "intro": "Chrome, Edge, Slack, and VS Code all run on the same open-source code. Here’s what’s in it, and what it does with your page.",
+    "sketch": "chromium-everywhere",
+    "lessons": [
+      {
+        "art": "parts",
+        "minutes": 4,
+        "teaches": "What Chromium consists of, and which of its parts Edge, Slack, and Node.js took.",
+        "takeaway": "Blink draws pages and V8 runs JavaScript. To know where your code works, ask which engine is inside, not which name is on it."
+      },
+      {
+        "art": "sheets",
+        "minutes": 10,
+        "hasLab": true,
+        "teaches": "The five steps from HTML to a picture, and why some animations stutter.",
+        "takeaway": "The earlier a change enters the five steps, the more work it repeats. transform and opacity enter at the last one."
+      },
+      {
+        "art": "fences",
+        "minutes": 5,
+        "teaches": "Why every site gets a program of its own, and what that means for desktop apps and AI agents.",
+        "takeaway": "A page can only ask. The browser process decides, and every site asks from behind its own fence."
+      }
+    ],
+    "ending": {
+      "file": "capstone/cheatsheet.md",
+      "name": "Cheat Sheet",
+      "line": "The whole course on one page.",
+      "ready": "All three lessons on one page, for when you need them."
+    },
+    "pages": {
+      "capstone/cheatsheet.md": "Cheat Sheet"
+    }
+  }
+}

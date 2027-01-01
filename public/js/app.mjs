@@ -1,12 +1,12 @@
-import { api } from './api.mjs?v=3';
-import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=19';
-import { courseFront, howItWorks, lessonCard, numberStops } from './course-form.mjs?v=3';
-import { readingMinutes, renderMarkdown } from './markdown.mjs?v=16';
+import { api } from './api.mjs?v=4';
+import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=20';
+import { courseFront, howItWorks, lessonCard, numberStops } from './course-form.mjs?v=4';
+import { readingMinutes, renderMarkdown } from './markdown.mjs?v=17';
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { mountSandboxes } from './sandboxes.mjs?v=16';
+import { mountSandboxes } from './sandboxes.mjs?v=17';
 import { openForVisitors, visit } from './lab-room.mjs?v=5';
 import { isHomeScreenApp, openUpdate, startOfflineCopy } from './offline.mjs?v=1';
-import { createPhoneUi } from './phone.mjs?v=9';
+import { createPhoneUi } from './phone.mjs?v=10';
 import { initThemeControls } from './theme.mjs?v=2';
 import {
   animateCount,
@@ -17,10 +17,11 @@ import {
   mountReader,
   restoreReadingPosition,
   unmountReader,
-} from './reader.mjs?v=11';
-import { partsSidebar } from './parts.mjs?v=3';
-import { mountQuestions } from './quiz.mjs?v=5';
-import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=7';
+} from './reader.mjs?v=12';
+import { partsSidebar } from './parts.mjs?v=4';
+import { mountQuestions } from './quiz.mjs?v=6';
+import { isShort, minutesOf, sizeOf, unitOf } from './slate.mjs?v=1';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=8';
 import { dayKey, describeDay, firstReview, rateReview, reviewDay } from './review.mjs?v=1';
 
 const TOME_COLORS = [
@@ -438,7 +439,7 @@ function quizFor(detail, lesson, { onSaved = () => {}, next = null } = {}) {
 async function setLessonSealed(detail, lessonNumber, sealed) {
   const review = await saveLessonSealed(detail, lessonNumber, sealed);
   const reviewNote = review && !review.ratedOn ? '. First review tomorrow' : '';
-  showToast(sealed ? `Scroll ${lessonNumber} sealed (+50 XP)${reviewNote}` : `Scroll ${lessonNumber} reopened`);
+  showToast(sealed ? `${unitOf(detail)} ${lessonNumber} sealed (+50 XP)${reviewNote}` : `${unitOf(detail)} ${lessonNumber} reopened`);
   await reloadCurrentTopic();
 }
 
@@ -467,7 +468,7 @@ async function rateLesson(category, topic, lesson, rating, missed = null) {
   lesson.review = review;
   if (isFirstToday) recordStudyActivity('review');
   playSfx(rating === 'solid' ? 'seal' : 'confirm');
-  const text = `${say(`Scroll ${lesson.number}`, 'It')} comes back ${describeDay(review.due, today)}`;
+  const text = `${say(`${unitOf({ category })} ${lesson.number}`, 'It')} comes back ${describeDay(review.due, today)}`;
   if (!missed) showToast(`${text}${isFirstToday ? ' (+10 XP)' : ''}`);
   return `${text}.`;
 }
@@ -522,14 +523,14 @@ function renderBookshelf() {
       return `
         <button
           type="button"
-          class="tome-btn"
+          class="tome-btn ${isShort(t) ? 'is-slate' : ''}"
           style="--tome-color: ${TOME_COLORS[idx % TOME_COLORS.length]}"
           data-open-tome="${escapeHtml(t.category)}/${escapeHtml(t.slug)}"
           ${isSelected ? 'aria-current="true"' : ''}
         >
           <span class="tome-cat">${escapeHtml(t.categoryLabel)}</span>
           <span class="tome-name">${escapeHtml(t.title)}</span>
-          <span class="tome-meta">${pxGemForLevel(t.familiarity.key)} ${t.progress.completed}/${t.progress.total} Scrolls</span>
+          <span class="tome-meta">${pxGemForLevel(t.familiarity.key)} ${t.progress.completed}/${t.progress.total} ${isShort(t) ? 'Lessons' : 'Scrolls'}</span>
         </button>
       `;
     })
@@ -700,7 +701,7 @@ function renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml = '', part
   const hasScroll = rightPageHtml.includes('parchment-scroll');
 
   els.main.innerHTML = `
-    <div class="grimoire-spread ${marginPageHtml ? 'has-margin' : ''} ${state.sidebarCollapsed ? 'is-sidebar-collapsed' : ''} ${state.focusMode ? 'is-focus-mode' : ''}">
+    <div class="grimoire-spread ${isShort(detail) ? 'is-slate' : ''} ${marginPageHtml ? 'has-margin' : ''} ${state.sidebarCollapsed ? 'is-sidebar-collapsed' : ''} ${state.focusMode ? 'is-focus-mode' : ''}">
       <aside class="grimoire-left-page" aria-label="Course syllabus and chapters">
         <div class="left-header-block">
           <div class="sidebar-title-row">
@@ -722,16 +723,20 @@ function renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml = '', part
           ${
             nextUnread
               ? `<button type="button" class="tab-btn" role="tab" aria-selected="${state.activeView === 'lesson'}" data-tab="lesson">
-                   ${pxIcon('scroll')} Scroll ${state.activeView === 'lesson' && state.activeLessonNumber ? state.activeLessonNumber : nextUnread.number}
+                   ${pxIcon('scroll')} ${unitOf(detail)} ${state.activeView === 'lesson' && state.activeLessonNumber ? state.activeLessonNumber : nextUnread.number}
                  </button>`
               : ''
           }
           <button type="button" class="tab-btn" role="tab" aria-selected="${state.activeView === 'file' && state.activeFilePath?.startsWith('capstone/')}" data-tab="capstone">
-            Capstone (${detail.capstone.length})
+            ${isShort(detail) && detail.form.ending ? escapeHtml(detail.form.ending.name) : `Capstone (${detail.capstone.length})`}
           </button>
-          <button type="button" class="tab-btn" role="tab" aria-selected="${state.activeView === 'file' && state.activeFilePath?.startsWith('references/')}" data-tab="references">
-            Refs (${detail.references.length})
-          </button>
+          ${
+            isShort(detail) && !detail.references.length
+              ? ''
+              : `<button type="button" class="tab-btn" role="tab" aria-selected="${state.activeView === 'file' && state.activeFilePath?.startsWith('references/')}" data-tab="references">
+                   Refs (${detail.references.length})
+                 </button>`
+          }
         </div>
 
         <details class="quest-drawer" ${isMobileViewport ? '' : 'open'}>
@@ -820,7 +825,11 @@ function renderSyllabusView(detail) {
     return `href="${escapeHtml(addressOf(detail.category, detail.slug, view, target))}"`;
   };
   const rightPageHtml = detail.form
-    ? `<h2 class="page-heading">${escapeHtml(detail.title)}</h2>${courseFront(detail, linkTo)}`
+    ? courseFront(
+        detail,
+        linkTo,
+        `<h2 class="page-heading">${escapeHtml(detail.title)}</h2>${isShort(detail) && detail.lessons.length ? `<p class="slate-facts">${sizeOf(detail.lessons.length, minutesOf(detail.form))}</p>` : ''}`
+      )
     : detail.lessons.length
     ? `
       <h2 class="page-heading">Living Syllabus</h2>
@@ -854,11 +863,11 @@ function renderSyllabusView(detail) {
   const nextUnread = detail.lessons.find((l) => !l.completed) || detail.lessons[0];
   const marginPageHtml = `
     <section class="sage-riddle" aria-labelledby="syllabus-next-heading">
-      <h2 id="syllabus-next-heading">Next Unsealed Scroll</h2>
-      <p style="margin:0 0 12px;">${nextUnread ? `<strong>Ch.${nextUnread.number} — ${escapeHtml(nextUnread.title)}</strong>: ${escapeHtml(nextUnread.covers)}` : 'All scrolls in this tome are sealed!'}</p>
+      <h2 id="syllabus-next-heading">${isShort(detail) ? 'Next Lesson' : 'Next Unsealed Scroll'}</h2>
+      <p style="margin:0 0 12px;">${nextUnread ? `<strong>Ch.${nextUnread.number} — ${escapeHtml(nextUnread.title)}</strong>: ${escapeHtml(nextUnread.covers)}` : `No ${isShort(detail) ? 'lessons' : 'scrolls'} yet.`}</p>
       ${
         nextUnread
-          ? `<button type="button" class="btn btn-crimson" data-open-lesson="${nextUnread.number}">${pxIcon('scroll')} Open Scroll ${nextUnread.number}</button>`
+          ? `<button type="button" class="btn btn-crimson" data-open-lesson="${nextUnread.number}">${pxIcon('scroll')} Open ${unitOf(detail)} ${nextUnread.number}</button>`
           : ''
       }
     </section>
@@ -1035,14 +1044,16 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
       ${lesson.hasContent ? `<div class="recall-check" id="recall-check">${renderRecallCheck(lesson)}</div>` : ''}
     </section>`;
 
+  const unit = unitOf(detail);
+  const heading = isShort(detail) ? escapeHtml(lesson.title) : `Scroll ${lesson.number} of ${total}: ${escapeHtml(lesson.title)}`;
   const innerScrollHtml = !lesson.hasContent
     ? `
       <article class="prose">
-        <h2 class="page-heading">Scroll ${lesson.number} of ${total}: ${escapeHtml(lesson.title)}</h2>
+        <h2 class="page-heading">${heading}</h2>
         <p>${escapeHtml(lesson.covers || 'This scroll has not been inscribed into the folder yet.')}</p>
         <div class="riddle-actions" style="justify-content:flex-start;">
-          <button type="button" class="btn btn-crimson" id="btn-gen-this-lesson">Generate Scroll ${lesson.number}</button>
-          <button type="button" class="btn btn-parchment" id="btn-paste-this-lesson">Paste Scroll ${lesson.number}</button>
+          <button type="button" class="btn btn-crimson" id="btn-gen-this-lesson">Generate ${unit} ${lesson.number}</button>
+          <button type="button" class="btn btn-parchment" id="btn-paste-this-lesson">Paste ${unit} ${lesson.number}</button>
         </div>
       </article>
       ${riddlePanel()}
@@ -1050,7 +1061,7 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
     : `
       ${lesson.quiz ? lessonCard(detail, lesson) : ''}
       <article class="prose">
-        <h2 class="page-heading">Scroll ${lesson.number} of ${total}: ${escapeHtml(lesson.title)}</h2>
+        <h2 class="page-heading">${heading}</h2>
         ${renderMarkdown(markdownContent, {
           skipFirstHeading: true,
           stripActiveRecall: true,
@@ -1061,20 +1072,20 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
       ${lesson.quiz ? '' : riddlePanel()}
       ${lesson.quiz && savedAnswer.trim() ? `<section class="margin-card"><h3>Your Earlier Answer</h3><p class="earlier-answer">${escapeHtml(savedAnswer)}</p></section>` : ''}
 
-      <nav class="lesson-nav-footer" aria-label="Scroll pagination">
-        ${prevLesson ? `<button type="button" class="btn btn-parchment" data-nav-lesson="${prevLesson.number}">&larr; Scroll ${prevLesson.number}</button>` : '<span></span>'}
+      <nav class="lesson-nav-footer" aria-label="${unit} pagination">
+        ${prevLesson ? `<button type="button" class="btn btn-parchment" data-nav-lesson="${prevLesson.number}">&larr; ${unit} ${prevLesson.number}</button>` : '<span></span>'}
         ${sealButton}
-        ${nextLesson ? `<button type="button" class="btn btn-crimson" data-nav-lesson="${nextLesson.number}">Scroll ${nextLesson.number} &rarr;</button>` : `<button type="button" class="btn btn-moss" id="btn-go-capstone">${pxIcon('capstone')} Capstone &rarr;</button>`}
+        ${nextLesson ? `<button type="button" class="btn btn-crimson" data-nav-lesson="${nextLesson.number}">${unit} ${nextLesson.number} &rarr;</button>` : `<button type="button" class="btn btn-moss" id="btn-go-capstone">${pxIcon('capstone')} ${isShort(detail) && detail.form.ending ? escapeHtml(detail.form.ending.name) : 'Capstone'} &rarr;</button>`}
       </nav>
     `;
 
-  const badgeHtml = `${pxIcon('scroll')} SCROLL ${String(lesson.number).padStart(2, '0')} OF ${String(total).padStart(2, '0')} &middot; ${pxGemForLevel(lesson.level?.key)} ${escapeHtml((lesson.level?.label || 'Foundational').toUpperCase())}`;
+  const badgeHtml = `${pxIcon('scroll')} ${unit.toUpperCase()} ${String(lesson.number).padStart(2, '0')} OF ${String(total).padStart(2, '0')} &middot; ${pxGemForLevel(lesson.level?.key)} ${escapeHtml((lesson.level?.label || 'Foundational').toUpperCase())}`;
 
   const rightPageHtml = wrapInParchmentScroll(innerScrollHtml, badgeHtml, startRolled);
 
   renderGrimoireSpread(detail, {
     rightPageHtml,
-    partsHtml: lesson.hasContent ? partsSidebar({ minutes: readingMinutes(markdownContent), isFocused: state.focusMode }) : '',
+    partsHtml: lesson.hasContent ? partsSidebar({ minutes: readingMinutes(markdownContent), isFocused: state.focusMode, unit }) : '',
   });
   bindTypeScaleControls();
 
@@ -1121,12 +1132,12 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
   document.getElementById('btn-gen-this-lesson')?.addEventListener('click', async (event) => {
     const btn = event.currentTarget;
     btn.disabled = true;
-    btn.textContent = `Conjuring Scroll ${lesson.number}...`;
+    btn.textContent = `Conjuring ${unit} ${lesson.number}...`;
     if (await writeLesson(detail, lesson)) {
       await refreshWorkspaceAndSelect(detail.category, detail.slug, 'lesson', lesson.number);
     } else {
       btn.disabled = false;
-      btn.textContent = `Generate Scroll ${lesson.number}`;
+      btn.textContent = `Generate ${unit} ${lesson.number}`;
     }
   });
 
@@ -1209,13 +1220,10 @@ function renderFileView(detail, filePath, content) {
           .join('')}</div>`
       : '';
 
+  const page = `<article class="prose">${renderMarkdown(content, { assetBaseUrl: api.getAssetBaseUrl(detail.category, detail.slug) })}</article>`;
   const rightPageHtml = `
     ${switcherHtml}
-    <article class="prose">
-      ${renderMarkdown(content, {
-        assetBaseUrl: api.getAssetBaseUrl(detail.category, detail.slug),
-      })}
-    </article>
+    ${isShort(detail) ? `<div class="slate"><div class="slate-face">${page}</div></div>` : page}
     ${
       filePath === 'capstone/self-test.md' && !/^```quiz\b/m.test(content)
       ? `
@@ -1235,7 +1243,7 @@ function renderFileView(detail, filePath, content) {
 
   renderGrimoireSpread(detail, {
     rightPageHtml,
-    partsHtml: partsSidebar({ minutes: readingMinutes(content), isFocused: state.focusMode }),
+    partsHtml: partsSidebar({ minutes: readingMinutes(content), isFocused: state.focusMode, unit: isShort(detail) ? 'Page' : 'Scroll' }),
   });
 
   for (const btn of els.main.querySelectorAll('[data-switch-file]')) {

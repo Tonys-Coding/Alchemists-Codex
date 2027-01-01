@@ -1,0 +1,481 @@
+/* ==========================================================================
+   SHORT COURSES
+   A regular course is written on parchment. A short one is written in chalk, on
+   a slate in a wooden frame. Everything inside .is-slate takes its colors from
+   here, in both color schemes and in both versions of the site.
+   ========================================================================== */
+
+:root {
+  --sl-stone: oklch(29% 0.024 192);
+  --sl-stone-dark: oklch(23.5% 0.022 194);
+  --sl-stone-lit: oklch(35% 0.027 190);
+  --sl-chalk: oklch(95% 0.014 100);
+  --sl-chalk-soft: oklch(80% 0.02 160);
+  --sl-line: oklch(95% 0.014 100 / 0.3);
+  --sl-yellow: oklch(90% 0.115 98);
+  --sl-blue: oklch(84% 0.075 228);
+  --sl-pink: oklch(81% 0.095 18);
+  --sl-green: oklch(85% 0.11 150);
+
+  /* Four boards, pegged at the corners. */
+  --sl-frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' shape-rendering='crispEdges'%3E%3Cpath fill='%23a8652f' fill-rule='evenodd' d='M0 0h60v60H0zM12 12v36h36V12z'/%3E%3Cpath fill='%23c98a4a' d='M2 2h56v2H2zM2 4h2v54H2z'/%3E%3Cpath fill='%23814a20' d='M16 6h12v1H16zM30 8h14v1H30zM15 53h16v1H15zM34 55h10v1H34zM6 17h1v13H6zM8 34h1v10H8zM53 15h1v11h-1zM55 31h1v13h-1z'/%3E%3Cpath fill='%234a2912' fill-rule='evenodd' d='M0 0h60v60H0zM2 2v56h56V2zM10 10h40v40H10zM12 12v36h36V12z'/%3E%3Cpath fill='%234a2912' d='M5 5h3v3H5zM52 5h3v3h-3zM5 52h3v3H5zM52 52h3v3h-3z'/%3E%3C/svg%3E") 12 / 0.75rem / 0 round;
+
+  /* Three sticks of chalk and a sponge, lying on the lower edge of the frame. */
+  --sl-chalks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='14'%3E%3Cg stroke='%231a2a29' stroke-opacity='.5'%3E%3Crect x='.5' y='6.500' width='38' height='7' rx='2' fill='%23f2f0e4'/%3E%3Crect x='44.500' y='6.500' width='24' height='7' rx='2' fill='%23f3dc86'/%3E%3Crect x='74.500' y='6.500' width='13' height='7' rx='2' fill='%23eea9a4'/%3E%3Crect x='97.500' y='.5' width='34' height='13' rx='3' fill='%23b99a5f'/%3E%3C/g%3E%3Cpath fill='%23846a3c' d='M103 4h2v2h-2zM111 8h3v2h-3zM119 3h2v2h-2zM125 8h2v2h-2z'/%3E%3C/svg%3E");
+  --sl-underline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 8' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23f0e0a0' stroke-linecap='round'%3E%3Cpath stroke-width='2.200' d='M2 4.500Q62 2 121 4T238 3'/%3E%3Cpath stroke-width='1.200' stroke-opacity='.55' d='M4 6Q70 4.500 130 5.500T226 4.500'/%3E%3C/g%3E%3C/svg%3E");
+
+  /* Where the sponge has been. */
+  --sl-dust:
+    radial-gradient(60% 9rem at 78% 7rem, oklch(95% 0.01 150 / 0.055), transparent),
+    radial-gradient(70% 14rem at 18% 24rem, oklch(95% 0.01 150 / 0.045), transparent),
+    radial-gradient(90% 8rem at 60% 46rem, oklch(95% 0.01 150 / 0.04), transparent);
+}
+
+/* The second line reaches the sheets and buttons that bring their own ink on a phone. */
+.is-slate,
+:root[data-ui='phone'] :is(.is-slate, .is-slate :is(.ph-card, .ph-list, .ph-option, .ph-field, .ph-button, .btn)) {
+  color-scheme: dark;
+
+  --page-left: var(--sl-stone-dark);
+  --page-right: var(--sl-stone);
+  --page-inset: var(--sl-stone-dark);
+  --page-input: oklch(20% 0.02 196);
+  --ink-page: var(--sl-chalk);
+  --ink-page-secondary: var(--sl-chalk-soft);
+  --ink-heading: var(--sl-yellow);
+  --border-parchment: var(--sl-line);
+  --border-parchment-strong: oklch(68% 0.03 180);
+  --scroll-vellum: var(--sl-stone);
+  --scroll-vellum-edge: var(--sl-stone-dark);
+  --scroll-desk: oklch(23% 0.03 52);
+  --code-bg: oklch(19.5% 0.02 196);
+  --code-border: var(--sl-line);
+
+  --ph-ink: var(--sl-chalk);
+  --ph-ink-soft: var(--sl-chalk-soft);
+  --ph-label: var(--sl-yellow);
+  --ph-link: var(--sl-blue);
+  --ph-line: var(--sl-line);
+  --ph-sunken: var(--sl-stone-dark);
+  --ph-surface: var(--sl-stone);
+}
+
+/* The bar and the page around the slate are still the tavern. */
+:root[data-ui='phone'] .is-slate .ph-top {
+  --ph-sunken: oklch(38% 0.05 52);
+}
+
+/* ---------- Chalk ---------- */
+
+.ck {
+  fill: none;
+  stroke: var(--sl-chalk);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+
+  &.is-yellow { stroke: var(--sl-yellow); }
+  &.is-blue { stroke: var(--sl-blue); }
+  &.is-pink { stroke: var(--sl-pink); }
+  &.is-green { stroke: var(--sl-green); }
+  &.is-soft { stroke: var(--sl-chalk-soft); }
+  &.is-big { stroke-width: 5; }
+}
+
+.ck-again {
+  stroke-width: 1.1;
+  opacity: 0.5;
+}
+
+.ck-words {
+  fill: var(--sl-chalk);
+  font: 500 0.875rem/1 var(--font-body);
+  font-size: 15px;
+  text-anchor: middle;
+
+  &.is-start { text-anchor: start; }
+  &.is-yellow { fill: var(--sl-yellow); }
+  &.is-blue { fill: var(--sl-blue); }
+  &.is-pink { fill: var(--sl-pink); }
+  &.is-green { fill: var(--sl-green); }
+  &.is-soft { fill: var(--sl-chalk-soft); }
+  &.is-bold { font-weight: 700; }
+
+  &:is(.is-title, .is-big, .is-number) {
+    font-family: var(--font-display);
+    font-weight: 700;
+  }
+
+  &.is-title { font-size: 20px; }
+  &.is-big { font-size: 25px; }
+  &.is-number { font-size: 20px; }
+}
+
+.chalk-drawing {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 34rem;
+  margin-inline: auto;
+  overflow: visible;
+}
+
+.chalk-figure {
+  margin: 1.5rem 0;
+}
+
+/* A drawing is drawn while it scrolls into view. Without that, it's simply there. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .chalk-figure .ck path {
+      stroke-dasharray: 1;
+      animation: chalk-draw linear both;
+      animation-timeline: view();
+      animation-range: entry 30% cover 42%;
+    }
+  }
+}
+
+@keyframes chalk-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+/* ---------- A slate ---------- */
+
+.slate,
+.small-slate,
+.ph-card.is-slate {
+  color: var(--sl-chalk);
+  background: var(--sl-dust) border-box, var(--sl-stone) padding-box;
+  border: 0.75rem solid transparent;
+  border-image: var(--sl-frame);
+  box-shadow: 0 6px 0 oklch(12% 0.02 48);
+}
+
+.slate {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-body);
+
+  p:not(.prose *) {
+    margin: 0;
+    max-inline-size: none;
+  }
+}
+
+.slate-face {
+  display: grid;
+  gap: 1.125rem;
+  padding: 1.25rem 1rem 1.5rem;
+}
+
+.slate-tray {
+  block-size: 0.875rem;
+  background: var(--sl-chalks) 1.25rem 100% no-repeat;
+}
+
+.slate-intro {
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
+
+.slate-facts {
+  font: 500 0.875rem/1.45 var(--font-ui);
+  color: var(--sl-chalk-soft);
+}
+
+.slate-name {
+  font: 700 1.375rem/1.2 var(--font-display);
+  color: var(--sl-chalk);
+  text-wrap: balance;
+}
+
+.slate-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 2px solid var(--sl-line);
+
+  li {
+    border-block-end: 2px solid var(--sl-line);
+  }
+}
+
+.slate-row {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 1rem 0.25rem;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  color: var(--sl-chalk);
+  text-decoration: none;
+
+  &[aria-current] .slate-name {
+    color: var(--sl-yellow);
+  }
+}
+
+.slate-text {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.chalk-mark {
+  display: block;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+}
+
+.slate-ending {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.875rem 1rem;
+  border: 2px dashed var(--sl-line);
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  color: var(--sl-chalk);
+  text-decoration: none;
+
+  .slate-name {
+    font-size: 1.1875rem;
+  }
+}
+
+@media (hover: hover) {
+  .slate-row:hover,
+  .slate-ending:hover,
+  .small-slate:hover {
+    color: var(--sl-chalk);
+    background-color: var(--sl-stone-lit);
+  }
+}
+
+:is(.slate-row, .slate-ending):active {
+  background-color: var(--sl-stone-dark);
+}
+
+/* ---------- Small slates, in lists ---------- */
+
+.small-slate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: center;
+  gap: 0.125rem 0.75rem;
+  inline-size: 100%;
+  padding: 0.75rem 0.875rem;
+  font-family: var(--font-body);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:active {
+    translate: 0 3px;
+    box-shadow: 0 3px 0 oklch(12% 0.02 48);
+  }
+
+  .slate-marks {
+    display: flex;
+    grid-area: 1 / 2 / span 2;
+  }
+
+  .chalk-mark {
+    inline-size: 2rem;
+    block-size: 2rem;
+    margin-inline-start: -0.125rem;
+  }
+
+  &.is-idea {
+    grid-template-columns: none;
+    gap: 0.375rem;
+    font-size: 1rem;
+    line-height: 1.45;
+    /* A slate without a frame yet, and nothing on it but a note. */
+    background: var(--sl-stone);
+    border: 0.25rem solid var(--sl-stone-dark);
+    border-image: none;
+    box-shadow: none;
+    outline: 2px dashed var(--sl-line);
+    outline-offset: -0.625rem;
+    padding: 1.125rem 1.25rem;
+  }
+}
+
+.slate-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 1.25rem;
+}
+
+/* ---------- On the page of a lesson ---------- */
+
+.slate-note {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--sl-chalk);
+  font: 1.0625rem/1.45 var(--font-body);
+
+  p:not(.prose *) {
+    margin: 0;
+  }
+
+  .slate-facts {
+    display: block;
+  }
+}
+
+.chalk-sign {
+  display: block;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+}
+
+.is-slate .prose {
+  strong {
+    font-weight: 600;
+    color: var(--sl-yellow);
+  }
+
+  a:not(.door) {
+    color: var(--sl-blue);
+  }
+
+  /* On the desktop, the first heading of a page is its title. A phone has that above the text. */
+  > h2:not(.page-heading, :root[data-ui='desktop'] .prose > :first-child) {
+    padding-block-end: 0.625rem;
+    border: 0;
+    background: var(--sl-underline) 0 100% / min(100%, 11rem) 0.5rem no-repeat;
+    color: var(--sl-chalk);
+
+    &::before {
+      content: none;
+    }
+  }
+}
+
+/* ---------- The moment a lesson is done ---------- */
+
+.slate-ticked {
+  display: block;
+  inline-size: 13.75rem;
+  max-inline-size: 100%;
+  margin-inline: auto;
+}
+
+.slate-wood { fill: #a8652f; stroke: #4a2912; stroke-width: 2; }
+.slate-stone { fill: var(--sl-stone); stroke: #4a2912; stroke-width: 2; }
+.slate-ledge { fill: #c98a4a; stroke: #4a2912; }
+.slate-stick { fill: #f2f0e4; stroke: #4a2912; stroke-opacity: 0.5; }
+.slate-stick.is-yellow { fill: #f3dc86; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .slate-ticked .ck.is-big path {
+    stroke-dasharray: 1;
+    animation: chalk-draw 420ms 260ms cubic-bezier(0.3, 0, 0.3, 1) backwards;
+  }
+}
+
+/* ---------- The phone ---------- */
+
+:root[data-ui='phone'] {
+  .is-slate .ph-lesson {
+    --ph-gutter: 0.875rem;
+
+    background: var(--sl-dust) border-box, var(--sl-stone) padding-box;
+    border: 0.75rem solid transparent;
+    border-image: var(--sl-frame);
+    padding-block-start: 1.25rem;
+
+    &::before {
+      content: none;
+    }
+
+    &::after {
+      block-size: 0.875rem;
+      margin: 0.75rem 0 0;
+      background: var(--sl-chalks) 0 100% no-repeat;
+    }
+  }
+
+  .ph-card.is-slate .ph-ribbon {
+    color: var(--sl-yellow);
+  }
+}
+
+/* ---------- The desktop ---------- */
+
+.tome-btn.is-slate {
+  color: var(--sl-chalk);
+  background: var(--sl-stone) padding-box;
+  border: 0.75rem solid transparent;
+  border-image: var(--sl-frame);
+
+  .tome-cat {
+    color: var(--sl-yellow);
+  }
+}
+
+.grimoire-spread.is-slate {
+  .grimoire-right-page:is(.has-scroll, :has(> .slate)) {
+    background-color: var(--scroll-desk);
+  }
+
+  .scroll-roller {
+    display: none;
+  }
+
+  .scroll-body {
+    background: var(--sl-dust) border-box, var(--sl-stone) padding-box;
+    border: 0.75rem solid transparent;
+    border-image: var(--sl-frame);
+
+    &::after {
+      content: '';
+      display: block;
+      block-size: 0.875rem;
+      margin-block: 1.5rem calc(-1 * clamp(1.5rem, 2.5vw, 2.25rem));
+      background: var(--sl-chalks) 0 100% no-repeat;
+    }
+  }
+
+  /* A slate isn't rolled up. It's wiped, and written on again. */
+  .parchment-scroll.is-rolled .scroll-unfurl-shell {
+    grid-template-rows: 1fr;
+  }
+}
+
+:root[data-ui='desktop'] .slate {
+  max-inline-size: 60rem;
+  margin-inline: auto;
+
+  .slate-face {
+    padding: 1.75rem clamp(1.25rem, 3vw, 2.5rem) 2rem;
+  }
+
+  .page-heading {
+    font-size: 2rem;
+    color: var(--sl-chalk);
+  }
+}
+
+@media (forced-colors: active) {
+  .slate,
+  .small-slate,
+  .ph-card.is-slate,
+  .tome-btn.is-slate {
+    border: 2px solid ButtonBorder;
+    border-image: none;
+  }
+
+  .ck {
+    stroke: CanvasText;
+  }
+
+  .ck-words {
+    fill: CanvasText;
+  }
+}
