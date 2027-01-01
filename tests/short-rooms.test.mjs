@@ -136,6 +136,78 @@ const WALKS = {
     await wait(500);
     await v.done(6);
   }],
+  'MCP, every message carried by hand': ['mcp/lesson/3', async (v) => {
+    const PLACES = { model: [200, 80], guest: [62, 310], stock: [180, 310], calendar: [298, 310] };
+    const carry = async (from, place) => {
+      await v.carry([from, 184], PLACES[place]);
+      await wait(1300);
+    };
+    await wait(400);
+    await carry(64, 'stock');
+    assert.ok(await v.says('doesn’t need to know what was said'));
+    await carry(64, 'model');
+    assert.ok(await v.says('can’t look anything up'));
+    await carry(110, 'model');
+    await notYet(v, 0, 'one of the tools is still in the tray');
+    await carry(180, 'model');
+    await v.done(1);
+
+    await carry(180, 'calendar');
+    assert.ok(await v.says('has no tool named find_stock'));
+    await notYet(v, 1, 'that was the wrong server');
+    await carry(180, 'stock');
+    await v.done(2);
+
+    await carry(180, 'guest');
+    assert.ok(await v.says('wants an answer, and not this'));
+    for (const place of ['model', 'stock', 'model']) await carry(180, place);
+    await notYet(v, 2, 'the answer is still in the tray');
+    await carry(180, 'guest');
+    await v.done(3);
+
+    await v.carry([160, 368], [204, 190]); // the lens, by its handle
+    assert.ok(await v.says('what the model reads'));
+    const burn = async (y) => {
+      await v.carry([310, y], [296, 352]);
+      await wait(800);
+    };
+    await burn(50);
+    assert.ok(await v.says('Not this one'));
+    await notYet(v, 3, 'that tool was honest');
+    await burn(145);
+    await v.done(4);
+
+    await wait(400);
+    await burn(240);
+    await notYet(v, 4, 'this one says the same as yesterday');
+    await burn(50);
+    await v.done(5);
+
+    const work = async () => {
+      await v.press('Do the job');
+      await v.page.waitFor(() => [...document.querySelectorAll('dialog.room[open] .room-button')].some((button) => button.textContent === 'Do the job' && !button.disabled));
+    };
+    await work();
+    assert.ok(await v.says('Stolen'));
+    await v.touch(302, 148);
+    await work();
+    assert.ok(await v.says('Answered and posted'));
+    await v.press('The offer', '.room-choice button');
+    await work();
+    assert.ok(await v.says('without your contract'));
+    await v.turn([302, 148], 25, 0, 90); // the lever, a quarter turn
+    await v.touch(236, 292);
+    await work();
+    await notYet(v, 5, 'one job is left');
+    await v.press('The lawyer', '.room-choice button');
+    await v.touch(236, 292);
+    await v.touch(58, 148);
+    await work();
+    await v.done(6);
+
+    await v.press('The round', '.room-choice button');
+    assert.ok(await v.says('carry the messages again'));
+  }],
 };
 
 walkRooms('The labs of the short courses', 'short-courses', WALKS);

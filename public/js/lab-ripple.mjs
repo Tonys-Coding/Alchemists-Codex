@@ -1,5 +1,5 @@
 /** Shipping Code Safely, lesson 1: turn up a discount until it costs more, move one wire, and mark how far a change reaches. */
-import { redraw, sprite } from './lab-pieces.mjs?v=2';
+import { redraw, sprite } from './lab-pieces.mjs?v=3';
 import { asButton, asSlider, backRoom, clamp, group, label, makeStage, onDrag, onTap, pause, set, shape } from './lab-scene.mjs?v=2';
 import { PARTS, checkoutTotal, money, reachOf } from './shipping-engine.mjs?v=1';
 

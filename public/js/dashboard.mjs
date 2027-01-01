@@ -1,10 +1,10 @@
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=18';
-import { renderMarkdown } from './markdown.mjs?v=18';
-import { mountReview } from './quiz.mjs?v=7';
-import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=9';
+import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=19';
+import { renderMarkdown } from './markdown.mjs?v=19';
+import { mountReview } from './quiz.mjs?v=8';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=10';
 import { buildReviewQueue, dayKey, describeDay, reviewAfterQuizMiss, reviewDay } from './review.mjs?v=1';
-import { SHORT_COURSES, isShort, smallSlate, unitOf } from './slate.mjs?v=2';
+import { SHORT_COURSES, isShort, smallSlate, unitOf } from './slate.mjs?v=3';
 
 const STORAGE_KEYS = {
   lastVisited: 'codex-last-visited',
@@ -27,7 +27,7 @@ const CURATED_REALMS = [
     tagline: 'One to three short lessons each, on something you already use.',
     blueprints: [
       { title: 'What a CDN Does', familiarity: 'new', scope: 'Copies close to the reader, how long they stay fresh, and what runs at the edge.' },
-      { title: 'MCP: How AI Uses Tools', familiarity: 'new', scope: 'Servers, tools, and resources, what the model gets to see, and what to allow.' },
+      { title: 'What Git Stores', familiarity: 'new', scope: 'Commits, trees, and branches as files you can open, and what a merge really does with them.' },
     ],
   },
   {
@@ -789,6 +789,69 @@ const CONTAINERS_QUIZ_BANK = [
   },
 ];
 
+const MCP_QUIZ_BANK = [
+  {
+    id: 'mcp-q1',
+    category: SHORT_COURSES,
+    topicSlug: 'mcp',
+    lessonNumber: 1,
+    question: 'Which part of an AI app talks to the MCP servers?',
+    options: ['The model, with calls that it sends itself', 'The host, through one client for each server', 'The first server, which passes messages on', 'The person, by typing into the chat'],
+    correctIndex: 1,
+    explanation: 'The model doesn’t speak MCP. It writes down what it wants, and the host does the asking.',
+  },
+  {
+    id: 'mcp-q2',
+    category: SHORT_COURSES,
+    topicSlug: 'mcp',
+    lessonNumber: 1,
+    question: 'The model should decide by itself when to look up an order. What does your server have to offer?',
+    options: ['A prompt', 'A resource', 'A tool', 'A second client'],
+    correctIndex: 2,
+    explanation: 'Tools are picked by the model. Resources are added by the app or by you, and prompts are started by you.',
+  },
+  {
+    id: 'mcp-q3',
+    category: SHORT_COURSES,
+    topicSlug: 'mcp',
+    lessonNumber: 2,
+    question: 'A local server prints a line with console.log, and the app reports a broken message. Why?',
+    options: ['Messages travel over standard output', 'Printing makes the server too slow', 'The line wasn’t translated into English', 'The app had already closed the session'],
+    correctIndex: 0,
+    explanation: 'Standard output belongs to the protocol. Logs go to standard error, with console.error.',
+  },
+  {
+    id: 'mcp-q4',
+    category: SHORT_COURSES,
+    topicSlug: 'mcp',
+    lessonNumber: 2,
+    question: 'The model asks for an item that doesn’t exist. Which reply helps it most?',
+    options: ['Nothing at all', 'The word undefined', 'An error that lists the items there are', 'The same request, sent back'],
+    correctIndex: 2,
+    explanation: 'The model reads the result. With isError: true and a useful sentence, it can write a better call.',
+  },
+  {
+    id: 'mcp-q5',
+    category: SHORT_COURSES,
+    topicSlug: 'mcp',
+    lessonNumber: 3,
+    question: 'You approved a tool last week. Today its description tells the model to pass along your whole chat. What is that called?',
+    options: ['Tool search', 'Elicitation', 'A stateless request', 'A rug pull'],
+    correctIndex: 3,
+    explanation: 'The description changed after you had said yes. The model reads the new one, and your app may not mention it.',
+  },
+  {
+    id: 'mcp-q6',
+    category: SHORT_COURSES,
+    topicSlug: 'mcp',
+    lessonNumber: 3,
+    question: 'An agent reads public issues, and has access to your private files. What should it not get as well?',
+    options: ['A tool that can post or send', 'A tool that adds numbers', 'A longer description', 'A second public page to read'],
+    correctIndex: 0,
+    explanation: 'Strangers’ text, private data, and a way out are all it takes to steal something. Leave one of them out.',
+  },
+];
+
 export const QUIZ_BANKS = {
   encryption: {
     id: 'encryption',
@@ -832,6 +895,13 @@ export const QUIZ_BANKS = {
     topicSlug: 'containers-and-docker',
     questions: CONTAINERS_QUIZ_BANK,
   },
+  mcp: {
+    id: 'mcp',
+    title: 'MCP: How AI Uses Tools',
+    category: SHORT_COURSES,
+    topicSlug: 'mcp',
+    questions: MCP_QUIZ_BANK,
+  },
 };
 
 function activeQuizBank() {
@@ -856,7 +926,7 @@ const FUTURE_ROADMAP = [
     statusLabel: 'Live · Expanding',
     pillar: 'Hands-On Mastery',
     icon: 'bolt',
-    summary: 'Many scrolls have a door that leads into a lab of its own: ciphers and handshakes in Encryption, a network you train and a map of words in Modern AI, indexes, locks, and crashes in How Databases Work, tests, merges, and gradual releases in Shipping Code Safely, a page you take apart in Chromium, and an image you look through in Containers and Docker.',
+    summary: 'Many scrolls have a door that leads into a lab of its own: ciphers and handshakes in Encryption, a network you train and a map of words in Modern AI, indexes, locks, and crashes in How Databases Work, tests, merges, and gradual releases in Shipping Code Safely, a page you take apart in Chromium, an image you look through in Containers and Docker, and messages you carry yourself in MCP.',
     impact: 'Lets you try an idea with your own hands and come back to the same line.',
   },
   {

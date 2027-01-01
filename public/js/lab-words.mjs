@@ -1,7 +1,7 @@
 /** Modern AI, lesson 6: place words on a map of meaning, search it with a word that isn't there, and test its limits. */
 import { wordCloseness } from './ai-engine.mjs?v=1';
 import { WORD_MAP } from './ai-numbers.mjs?v=1';
-import { redraw, sprite } from './lab-pieces.mjs?v=2';
+import { redraw, sprite } from './lab-pieces.mjs?v=3';
 import { backRoom, clamp, group, label, makeStage, onDrag, onTap, shape } from './lab-scene.mjs?v=2';
 
 const HEIGHT = 330;

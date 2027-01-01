@@ -1,5 +1,5 @@
 /** Shipping Code Safely, lesson 4: turn a clock past midnight, find out what a real service refuses, and teach it to the fake. */
-import { redraw } from './lab-pieces.mjs?v=2';
+import { redraw } from './lab-pieces.mjs?v=3';
 import { asSlider, backRoom, clamp, group, label, makeStage, onDrag, pause, set, shape } from './lab-scene.mjs?v=2';
 import { CONTRACT, DAY, REAL_LIMITS, accepts, codeWorksAt, compareServices, money } from './shipping-engine.mjs?v=1';
 

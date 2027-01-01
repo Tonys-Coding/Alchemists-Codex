@@ -66,3 +66,18 @@ export function redraw(layer, ...parts) {
 /** A line between two things, such as the thread from an order to its customer. */
 export const thread = (from, to, look = '') =>
   shape('path', { d: `M${from.join(' ')}C${(from[0] + to[0]) / 2} ${from[1]} ${(from[0] + to[0]) / 2} ${to[1]} ${to.join(' ')}`, class: `thread ${look}` });
+
+const flame = (x, tall) => shape('path', { d: `M${x} ${18 - tall}q${tall * 0.42} ${tall * 0.55} 0 ${tall}q${-tall * 0.42} ${-tall * 0.45} 0 ${-tall}z`, class: 'flame hearth-flame' });
+
+/** A fireplace around `x`, `y`, for whatever has to go. `is-near` lights its edge. */
+export const fireplace = (x, y) =>
+  group(
+    { class: 'hearth', transform: `translate(${x} ${y})`, 'aria-hidden': 'true' },
+    shape('path', { d: 'M-58 34v-64h116v64z', class: 'hearth-brick' }),
+    shape('path', { d: 'M-58 -14h16M42 -14h16M-58 4h12M46 4h12M-58 20h16M42 20h16M-30 -30v8M4 -30v8M34 -30v8', class: 'hearth-mortar' }),
+    shape('path', { d: 'M-42 34v-40q0 -14 14 -14h56q14 0 14 14v40z', class: 'hearth-mouth' }),
+    flame(-16, 26),
+    flame(14, 28),
+    flame(0, 36),
+    shape('path', { d: 'M-28 24h56', class: 'hearth-log' })
+  );

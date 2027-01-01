@@ -331,6 +331,18 @@
   }
 }
 
+/* On the narrowest phones six seals would leave too little room for the name of the lab. */
+@media (width < 22.5rem) {
+  .room-seals {
+    gap: 0.1875rem;
+
+    & > li {
+      inline-size: 0.6875rem;
+      block-size: 0.6875rem;
+    }
+  }
+}
+
 .room-floor {
   display: grid;
   grid-auto-rows: max-content;
@@ -3759,34 +3771,34 @@
   stroke-width: 2;
 }
 
-.pane-brick {
+.hearth-brick {
   fill: oklch(40% 0.07 35);
   stroke: var(--r-shadow);
   stroke-width: 2;
 }
 
-.pane-mortar {
+.hearth-mortar {
   fill: none;
   stroke: var(--r-shadow);
   stroke-width: 1.5;
 }
 
-.pane-mouth {
+.hearth-mouth {
   fill: var(--r-shadow);
 }
 
-.pane-log {
+.hearth-log {
   fill: none;
   stroke: var(--r-wood-lit);
   stroke-width: 7;
 }
 
-.pane-hearth.is-near > .pane-brick {
+.hearth.is-near > .hearth-brick {
   stroke: var(--r-brass-lit);
   stroke-width: 4;
 }
 
-.pane-flame {
+.hearth-flame {
   transform-box: fill-box;
   transform-origin: 50% 100%;
   animation: hearth 1.4s steps(4) infinite alternate;
@@ -3806,13 +3818,419 @@
   }
 }
 
+/* ---------- MCP: messages, a lens, and three taps ---------- */
+
+.mcp-sheet {
+  fill: var(--r-parchment);
+  stroke: var(--r-wood-dark);
+  stroke-width: 3;
+}
+
+.mcp-panel.is-near > .mcp-sheet,
+.mcp-station.is-near > .mcp-frame {
+  stroke: var(--r-brass-lit);
+  stroke-width: 4;
+}
+
+.mcp-read {
+  fill: var(--r-ink-soft);
+  font: 600 11.5px/1 var(--font-ui);
+  pointer-events: none;
+
+  &:is(.is-call, .is-answer) {
+    fill: var(--r-wax-dark);
+  }
+
+  &:is(.is-question, .is-result) {
+    fill: var(--r-ink);
+  }
+}
+
+.mcp-tray {
+  fill: oklch(17% 0.022 48 / 0.6);
+  stroke: var(--r-brass-dark);
+  stroke-width: 2;
+  stroke-dasharray: 7 5;
+}
+
+.mcp-frame {
+  fill: oklch(17% 0.022 48 / 0.6);
+  stroke: var(--r-wood);
+  stroke-width: 2;
+}
+
+.mcp-sign {
+  fill: var(--r-wood);
+  stroke: var(--r-wood-dark);
+  stroke-width: 2;
+}
+
+.mcp-sill {
+  stroke: var(--r-wood-lit);
+  stroke-width: 4;
+}
+
+.mcp-from {
+  fill: var(--r-ink-soft);
+}
+
+.mcp-code,
+.mcp-seen {
+  fill: var(--r-ink);
+  font: 600 12px/1 var(--font-mono);
+  pointer-events: none;
+
+  &.is-strong {
+    fill: var(--r-wax-dark);
+  }
+
+  &.is-title {
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  &.is-ink {
+    fill: oklch(40% 0.17 300);
+    font-weight: 700;
+  }
+}
+
+.mcp-seen {
+  font-size: 10.5px;
+}
+
+.mcp-letter {
+  --edge: var(--r-brass-dark);
+
+  &.is-tools {
+    --edge: var(--r-iron);
+  }
+
+  &.is-call {
+    --edge: var(--r-wax);
+  }
+
+  &.is-result {
+    --edge: var(--r-moss-dark);
+  }
+
+  &.is-error {
+    --edge: var(--r-wax-lit);
+  }
+}
+
+.mcp-edge {
+  fill: var(--edge);
+}
+
+.mcp-letter.is-held > .tool-page {
+  stroke: var(--r-brass-lit);
+  stroke-width: 3;
+}
+
+.mcp-feather {
+  fill: oklch(50% 0.055 62);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.mcp-breast {
+  fill: oklch(76% 0.05 78);
+}
+
+.mcp-eye {
+  fill: var(--r-brass-lit);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.mcp-beak {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.mcp-books {
+  fill: var(--r-wax);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.mcp-quill {
+  fill: var(--r-parchment);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+  transform-box: fill-box;
+  transform-origin: 0 100%;
+}
+
+.mcp-owl.is-writing > .mcp-quill {
+  animation: mcp-write 0.24s ease-in-out infinite alternate;
+}
+
+.mcp-owl.is-writing > .mcp-pupils {
+  transform: translate(3px, 3px);
+}
+
+@keyframes mcp-write {
+  from { transform: rotate(-9deg); }
+  to { transform: rotate(13deg); }
+}
+
+.mcp-coat {
+  fill: oklch(46% 0.09 245);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.mcp-face {
+  fill: oklch(78% 0.07 62);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.mcp-hat {
+  fill: var(--r-wood-dark);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.mcp-jar {
+  fill: var(--r-moss-dark);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+
+  &.is-1 { fill: var(--r-brass-dark); }
+  &.is-2 { fill: oklch(40% 0.07 35); }
+}
+
+.mcp-month {
+  fill: var(--r-wax);
+}
+
+.mcp-days {
+  fill: none;
+  stroke: var(--r-ink-soft);
+  stroke-width: 4;
+  stroke-dasharray: 6 4;
+}
+
+.mcp-card {
+  fill: var(--r-parchment);
+  stroke: var(--r-wood-dark);
+  stroke-width: 2.5;
+
+  &.is-read {
+    fill: oklch(90% 0.06 300);
+    stroke: oklch(45% 0.15 300);
+  }
+}
+
+.s-handle.is-held > .mcp-card {
+  stroke: var(--r-brass-lit);
+}
+
+.mcp-dots {
+  fill: none;
+  stroke: var(--r-ink-soft);
+  stroke-width: 3;
+}
+
+.mcp-inside {
+  pointer-events: none;
+}
+
+.mcp-gloom {
+  fill: oklch(24% 0.06 300);
+}
+
+.mcp-glass {
+  fill: oklch(85% 0.08 300 / 0.08);
+  stroke: var(--r-brass);
+  stroke-width: 6;
+}
+
+.mcp-lens.is-held > .mcp-glass {
+  stroke: var(--r-brass-lit);
+}
+
+.mcp-shine {
+  fill: none;
+  stroke: oklch(98% 0.01 300 / 0.6);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.mcp-handle {
+  stroke: var(--r-wood-lit);
+  stroke-width: 13;
+  stroke-linecap: round;
+}
+
+.mcp-pipe {
+  fill: none;
+  stroke: var(--r-iron);
+  stroke-width: 18;
+  stroke-linejoin: round;
+}
+
+.mcp-flow {
+  fill: none;
+  stroke: var(--flow);
+  stroke-width: 9;
+  stroke-linejoin: round;
+  stroke-dasharray: 9 4;
+  animation: mcp-flow 0.9s linear infinite;
+
+  &.is-strangers { --flow: oklch(64% 0.17 350); }
+  &.is-private { --flow: var(--r-brass); }
+  &.is-out { --flow: var(--r-glass); }
+  &.is-you { --flow: var(--r-moss); }
+
+  &.is-off {
+    --flow: var(--r-night);
+
+    stroke-dasharray: none;
+    animation: none;
+  }
+}
+
+@keyframes mcp-flow {
+  from { stroke-dashoffset: 13; }
+  to { stroke-dashoffset: 0; }
+}
+
+.mcp-hub {
+  fill: var(--r-iron-dark);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.mcp-bar {
+  fill: var(--r-moss);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.mcp-tap.is-shut .mcp-bar {
+  fill: var(--r-wax-lit);
+}
+
+.mcp-knob {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.mcp-tap.is-held .mcp-knob {
+  fill: var(--r-brass-lit);
+}
+
+.mcp-bolt {
+  fill: var(--r-iron-lit);
+}
+
+.mcp-note {
+  fill: var(--r-light);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.mcp-rim {
+  fill: var(--r-iron);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.mcp-iron {
+  fill: var(--r-iron-dark);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.mcp-brew {
+  fill: var(--r-moss-dark);
+}
+
+.mcp-pot.is-misled {
+  & > .mcp-brew {
+    fill: oklch(64% 0.17 350);
+  }
+
+  & > .mcp-iron {
+    stroke: oklch(64% 0.17 350);
+    stroke-width: 4;
+  }
+}
+
+.mcp-thought {
+  fill: oklch(86% 0.1 350);
+  paint-order: stroke;
+  stroke: var(--r-night);
+  stroke-width: 6;
+  stroke-linejoin: round;
+}
+
+.mcp-lid,
+.mcp-chest {
+  fill: var(--r-wood);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.mcp-slip {
+  & > rect {
+    fill: var(--r-parchment);
+    stroke: var(--r-shadow);
+    stroke-width: 2;
+  }
+
+  & > path {
+    fill: none;
+    stroke: var(--r-ink-soft);
+    stroke-width: 2;
+  }
+
+  &.is-strangers > rect { fill: oklch(83% 0.09 350); }
+  &.is-private > rect { fill: var(--r-brass-lit); }
+  &.is-answer > rect { fill: oklch(86% 0.09 146); }
+}
+
+.is-glad > .s-hood-eyes {
+  fill: var(--r-wax-lit);
+}
+
+.mcp-seal {
+  fill: none;
+  stroke: var(--r-ink-soft);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.mcp-tick {
+  fill: none;
+  stroke: none;
+  stroke-width: 3;
+}
+
+.is-done > .mcp-seal {
+  fill: var(--r-moss-dark);
+  stroke-dasharray: none;
+}
+
+.is-done > .mcp-tick {
+  stroke: var(--r-light);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .door-leaf {
     transition: none;
   }
 
   .stage .s-glow,
-  .pane-flame,
+  .hearth-flame,
+  .mcp-flow,
+  .mcp-owl.is-writing > .mcp-quill,
   .ripple-part.is-hit > .ripple-ring {
     animation: none;
   }

@@ -3,7 +3,7 @@
  * share one image. The first half, and the lab itself, are in lab-image.mjs.
  */
 import { GOODS, IMAGE, LIMIT, SLIM, complaint, hasWritten, readIn, start, weigh, writeIn } from './container-engine.mjs?v=1';
-import { showIf, sprite } from './lab-pieces.mjs?v=2';
+import { fireplace, showIf, sprite } from './lab-pieces.mjs?v=3';
 import { asButton, clamp, easeInOut, glide, group, label, onDrag, pause, set, shape } from './lab-scene.mjs?v=2';
 
 const atLeft = (text, x, y, look = 's-small') => label(text, x, y, { class: look, 'text-anchor': 'start' });
@@ -206,17 +206,7 @@ export function runningScene(room, stage) {
   });
   const isOverFire = ({ x, y }) => x > FIRE.x - 62 && y > FIRE.y - 48;
 
-  const flame = (x, tall) => shape('path', { d: `M${x} ${18 - tall}q${tall * 0.42} ${tall * 0.55} 0 ${tall}q${-tall * 0.42} ${-tall * 0.45} 0 ${-tall}z`, class: 'flame pane-flame' });
-  const hearth = group(
-    { class: 'pane-hearth', transform: `translate(${FIRE.x} ${FIRE.y})`, 'aria-hidden': 'true' },
-    shape('path', { d: 'M-58 34v-64h116v64z', class: 'pane-brick' }),
-    shape('path', { d: 'M-58 -14h16M42 -14h16M-58 4h12M46 4h12M-58 20h16M42 20h16M-30 -30v8M4 -30v8M34 -30v8', class: 'pane-mortar' }),
-    shape('path', { d: 'M-42 34v-40q0 -14 14 -14h56q14 0 14 14v40z', class: 'pane-mouth' }),
-    flame(-16, 26),
-    flame(14, 28),
-    flame(0, 36),
-    shape('path', { d: 'M-28 24h56', class: 'pane-log' })
-  );
+  const hearth = fireplace(FIRE.x, FIRE.y);
   const shared = paper(readIn(places[0], MENU));
   const flying = paper('');
   const tag = sprite(

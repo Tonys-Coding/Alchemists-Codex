@@ -3,8 +3,8 @@
  * cache, and tilts a stack of glass to see what its layers hide. The second half is in lab-running.mjs.
  */
 import { IMAGE, LINES, build, layerOf, read } from './container-engine.mjs?v=1';
-import { runningScene, stagesScene } from './lab-running.mjs?v=1';
-import { showIf } from './lab-pieces.mjs?v=2';
+import { runningScene, stagesScene } from './lab-running.mjs?v=2';
+import { showIf } from './lab-pieces.mjs?v=3';
 import { asButton, backRoom, between, clamp, easeInOut, glide, group, label, makeStage, onDrag, set, shape } from './lab-scene.mjs?v=2';
 
 const HEIGHT = 392;

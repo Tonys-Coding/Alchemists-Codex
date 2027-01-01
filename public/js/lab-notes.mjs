@@ -1,7 +1,7 @@
 /** Modern AI, lesson 7: cut a handbook into pieces, see what each question finds, and set a threshold. */
 import { cutIntoPieces, rankPieces } from './ai-engine.mjs?v=1';
 import { HANDBOOK } from './ai-numbers.mjs?v=1';
-import { redraw } from './lab-pieces.mjs?v=2';
+import { redraw } from './lab-pieces.mjs?v=3';
 import { asButton, asSlider, backRoom, clamp, group, label, makeStage, onDrag, shape } from './lab-scene.mjs?v=2';
 
 const LINES = HANDBOOK.lines;

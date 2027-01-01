@@ -2,7 +2,7 @@
  * Short courses: one to three short lessons, written on a slate instead of a scroll.
  * Everything in their section gets this look, including courses the learner adds there.
  */
-import { drawing, mark, sign, slateTicked } from './chalk.mjs?v=2';
+import { drawing, mark, sign, slateTicked } from './chalk.mjs?v=3';
 import { escapeHtml } from './lab-log.mjs?v=2';
 import { titleHtml } from './locks.mjs?v=5';
 

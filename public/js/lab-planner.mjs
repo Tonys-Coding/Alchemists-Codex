@@ -1,6 +1,6 @@
 /** Databases, lesson 8: which route costs less, how many pages an index really saves, and what old statistics do. */
 import { indexCost, pagesTouched, planQuery, SCAN_COST, TABLE } from './database-engine.mjs?v=2';
-import { showIf } from './lab-pieces.mjs?v=2';
+import { showIf } from './lab-pieces.mjs?v=3';
 import { asSlider, backRoom, clamp, glide, group, label, makeStage, onDrag, shape, shuffled } from './lab-scene.mjs?v=2';
 
 const TILES = 120;

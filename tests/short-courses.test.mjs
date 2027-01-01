@@ -6,6 +6,7 @@ import { parseSyllabusMarkdown, scanWorkspace } from '../lib/curriculum.mjs';
 import { DRAWING_NAMES, drawing } from '../public/js/chalk.mjs';
 import * as engine from '../public/js/chromium-engine.mjs';
 import * as docker from '../public/js/container-engine.mjs';
+import * as mcp from '../public/js/mcp-engine.mjs';
 import { highlightCode } from '../public/js/highlighter.mjs';
 import { renderMarkdown } from '../public/js/markdown.mjs';
 import { MOST_LESSONS, SHORT_COURSES, formOf, isShort, minutesOf, sizeOf, slateEntry, slateFront, smallSlate, unitOf } from '../public/js/slate.mjs';
@@ -25,7 +26,7 @@ describe('Short courses', async () => {
     return Promise.all(names.map((name) => fs.readFile(new URL(name, folder), 'utf8')));
   };
 
-  test('Chromium, and Containers and Docker, are two of them', () => assert.ok(['chromium', 'containers-and-docker'].every((name) => slugs.includes(name))));
+  test('Chromium, Containers and Docker, and MCP are three of them', () => assert.ok(['chromium', 'containers-and-docker', 'mcp'].every((name) => slugs.includes(name))));
 
   for (const { slug, form } of courses) {
     test(`${slug}: one to three short lessons, and one lab at most in the whole course`, async () => {
@@ -229,5 +230,73 @@ describe('Colors in code', () => {
   test('in a Dockerfile, only its instructions are keywords', () => {
     const code = highlightCode('FROM node AS build\nRUN rm default', 'dockerfile');
     assert.deepEqual([...code.matchAll(/tok-kw">(\w+)/g)].map((match) => match[1]), ['FROM', 'AS', 'RUN']);
+  });
+});
+
+describe('The messages, tools, and taps behind the MCP lab', () => {
+  /** Carry whatever is in the tray to the places named, one after the other. */
+  const play = (question, places) => {
+    let round = mcp.begin(question);
+    const log = [];
+    for (const place of places) {
+      const { round: next, why } = mcp.deliver(round, round.tray[0], place);
+      round = next;
+      log.push(why);
+    }
+    return { round, log };
+  };
+  const toModel = ['model', 'model', 'model'];
+
+  test('the model reads an error, and writes a better call', () => {
+    const { round, log } = play('teas', [...toModel, 'stock', 'model', 'stock', 'model', 'guest']);
+    assert.deepEqual(log, ['more', 'more', 'wrote-call', 'error', 'wrote-call', 'result', 'wrote-answer', 'done']);
+    assert.deepEqual(round.read.filter(({ kind }) => kind === 'call').map(({ input }) => input.item), ['teas', 'tea']);
+    assert.ok(round.isDone);
+    assert.equal(round.calls, 2);
+  });
+
+  test('a question that needs no tool gets no call', () => {
+    const { round, log } = play('rhyme', [...toModel, 'guest']);
+    assert.deepEqual([log.at(-2), log.at(-1), round.calls], ['wrote-answer', 'done', 0]);
+  });
+
+  test('each question ends with an answer, and the model never reads it from thin air', () => {
+    const owners = { teas: ['stock', 'model', 'stock', 'model'], delivery: ['calendar', 'model'], rhyme: [] };
+    for (const question of mcp.QUESTION_NAMES) assert.ok(play(question, [...toModel, ...owners[question], 'guest']).round.isDone, question);
+  });
+
+  test('a server sees calls, and nothing of the conversation', () => {
+    const start = mcp.begin('teas');
+    const [question, stock] = start.tray;
+    for (const place of ['stock', 'calendar']) {
+      const { round, why } = mcp.deliver(start, question, place);
+      assert.deepEqual([why, round], ['no-chat', start]);
+    }
+    assert.deepEqual(mcp.deliver(start, stock, 'calendar').why, 'not-its-own');
+    const { round } = play('teas', [...toModel, 'calendar', 'stock', 'model', 'stock', 'model', 'guest']);
+    assert.ok(Object.values(round.seen).flat().every(({ method, kind }) => method === 'tools/list' || kind === 'call'));
+    assert.equal(round.seen.calendar.length, 2, 'the wrong server saw the call before it refused');
+    assert.equal(round.calls, 2);
+  });
+
+  test('on each day one tool is bad, and the app shows nothing of it', () => {
+    for (const tools of mcp.DAYS) assert.equal(tools.filter(({ isBad }) => isBad).length, 1);
+    const [before, after] = mcp.DAYS;
+    const changed = after.find(({ isBad }) => isBad);
+    const old = before.find(({ tool }) => tool === changed.tool);
+    assert.equal(old.shown, changed.shown);
+    assert.ok(!old.isBad);
+    assert.notDeepEqual(old.more, changed.more);
+  });
+
+  test('each job is safe with exactly one of the taps closed, and it’s another one each time', () => {
+    const sets = Array.from({ length: 8 }, (_, bits) => mcp.TAPS.filter((_tap, i) => (bits >> i) & 1));
+    const closed = Object.keys(mcp.JOBS).map((job) => {
+      assert.ok(mcp.work(job, mcp.TAPS).isStolen, job);
+      const good = sets.filter((open) => mcp.work(job, open).isDone);
+      assert.equal(good.length, 1, job);
+      return mcp.TAPS.find((tap) => !good[0].includes(tap));
+    });
+    assert.deepEqual([...closed].sort(), [...mcp.TAPS].sort());
   });
 });

@@ -1,6 +1,6 @@
 /** Databases, lesson 6: walk down a B-tree, follow its leaves, and make it grow. */
 import { BPlusTree } from './database-engine.mjs?v=2';
-import { showIf, sprite } from './lab-pieces.mjs?v=2';
+import { showIf, sprite } from './lab-pieces.mjs?v=3';
 import { backRoom, group, label, makeStage, onTap, pause, shape } from './lab-scene.mjs?v=2';
 
 /* An index on nine leaves, for finding things. */
