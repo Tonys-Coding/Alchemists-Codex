@@ -1,0 +1,44 @@
+{
+  "title": "How AI Generates Pictures and Videos",
+  "category": "short-courses",
+  "categoryLabel": "Short Courses",
+  "familiarity": "new",
+  "scopeNote": "3 short lessons for beginners (🟢 New): how a model turns noise into a picture, how words, masks, and other pictures steer it, and what changes when the picture has to move.",
+  "createdAt": "2026-12-31T23:58:00.000Z",
+  "updatedAt": "2026-12-31T23:58:00.000Z",
+  "form": {
+    "kind": "slate",
+    "intro": "ChatGPT, Gemini, and FLUX turn a sentence into a picture in seconds. See what happens in those seconds, and you’ll know which setting to change when it goes wrong.",
+    "sketch": "pictures-world",
+    "lessons": [
+      {
+        "art": "static",
+        "minutes": 6,
+        "teaches": "How a model cleans up noise until there’s a picture, what a seed is, and why small faces go wrong.",
+        "takeaway": "A diffusion model guesses what’s behind noise, goes a part of the way, and guesses again. Large shapes come first."
+      },
+      {
+        "art": "mask",
+        "minutes": 6,
+        "teaches": "How words get into a picture, how much they count, and how to change only one part.",
+        "takeaway": "Words push each guess, and guidance says how hard. A mask says where there’s noise."
+      },
+      {
+        "art": "film",
+        "minutes": 12,
+        "hasLab": true,
+        "teaches": "Why all frames are made together, why clips are short, and how to tell where a file came from.",
+        "takeaway": "A clip is cleaned up as one block, so each frame knows the others. A missing mark proves nothing."
+      }
+    ],
+    "ending": {
+      "file": "capstone/cheatsheet.md",
+      "name": "Cheat Sheet",
+      "line": "The whole course on one page.",
+      "ready": "All three lessons on one page, for when you need them."
+    },
+    "pages": {
+      "capstone/cheatsheet.md": "Cheat Sheet"
+    }
+  }
+}

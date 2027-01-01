@@ -337,6 +337,66 @@ const WALKS = {
     await v.press('Lost', '.room-choice button');
     assert.ok(await v.says('Hang main wherever you like'));
   }],
+  'How AI Generates Pictures and Videos, mirrors full of noise': ['pictures-and-videos/lesson/3', async (v) => {
+    const shows = async (words) => {
+      for (let i = 0; i < 60; i += 1) {
+        if (await v.says(words)) return;
+        await wait(100);
+      }
+      assert.fail(`never said “${words}”`);
+    };
+    const crank = (steps) => v.turn([302, 196], 34, -90, -90 + steps * 45);
+    const paint = (...points) => v.drag(points.slice(1).flatMap((to, i) => Array.from({ length: 7 }, (_, k) => points[i].map((value, axis) => value + ((to[axis] - value) * k) / 6))));
+    await crank(8.3);
+    assert.ok(await v.says('Settled so far'));
+    await notYet(v, 0, 'there’s still noise');
+    await crank(16.5);
+    await v.done(1);
+
+    await crank(14.3);
+    await v.carry([222, 262], [50, 54]);
+    await crank(10);
+    await shows('At step 14, the place of the moon was already settled');
+    await crank(-25);
+    await v.carry([222, 262], [70, 180]);
+    await crank(24.5);
+    await shows('hold the lamp up there');
+    await notYet(v, 1, 'no moon hangs that low');
+    await crank(-25);
+    await v.carry([222, 262], [50, 54]);
+    await crank(24.5);
+    await v.done(2);
+
+    await v.touch(304, 40);
+    await v.touch(304, 215);
+    await shows('no mirror shows it');
+    await v.carry([70.5, 304], [326, 304]);
+    await shows('it’s the same one each time');
+    await notYet(v, 2, 'four times the same cat');
+    await v.carry([326, 304], [143.5, 304]);
+    await v.done(3);
+
+    await paint([150, 182], [150, 222], [165, 212], [160, 172]);
+    await v.press('Clear it up');
+    await shows('a part of the cat wasn’t under the noise');
+    await notYet(v, 3, 'its ears are still there');
+    await paint([120, 142], [190, 142], [190, 162], [120, 162], [120, 182], [200, 182], [200, 207], [120, 207], [120, 227], [200, 227]);
+    await v.press('Clear it up');
+    await v.done(4);
+
+    await v.carry([27, 270], [201, 270]);
+    await shows('Frames 1 to 5 show the same boat now');
+    await notYet(v, 4, 'three frames still go their own way');
+    await v.carry([201, 270], [340, 270]);
+    await v.done(5);
+
+    await shows('Both frames have the boat in the same place');
+    await v.carry([54, 104], [92, 104]);
+    await shows('The boat goes from right to left now');
+    await notYet(v, 5, 'it only starts at the edge');
+    await v.carry([306, 104], [268, 104]);
+    await v.done(6);
+  }],
 };
 
 walkRooms('The labs of the short courses', 'short-courses', WALKS);

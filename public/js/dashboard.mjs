@@ -1,10 +1,10 @@
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=21';
-import { renderMarkdown } from './markdown.mjs?v=21';
-import { mountReview } from './quiz.mjs?v=10';
-import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=12';
+import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=22';
+import { renderMarkdown } from './markdown.mjs?v=22';
+import { mountReview } from './quiz.mjs?v=11';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=13';
 import { buildReviewQueue, dayKey, describeDay, reviewAfterQuizMiss, reviewDay } from './review.mjs?v=1';
-import { SHORT_COURSES, isShort, smallSlate, unitOf } from './slate.mjs?v=5';
+import { SHORT_COURSES, isShort, smallSlate, unitOf } from './slate.mjs?v=6';
 
 const STORAGE_KEYS = {
   lastVisited: 'codex-last-visited',
@@ -978,6 +978,69 @@ const GIT_QUIZ_BANK = [
   },
 ];
 
+const PICTURES_QUIZ_BANK = [
+  {
+    id: 'pictures-q1',
+    category: SHORT_COURSES,
+    topicSlug: 'pictures-and-videos',
+    lessonNumber: 1,
+    question: 'What does a diffusion model start with when it makes a picture?',
+    options: ['A similar picture from its training', 'Random noise', 'An outline, drawn from your words', 'An empty, white area'],
+    correctIndex: 1,
+    explanation: 'It has learned to guess what’s behind noise. Given pure noise, it guesses step by step until there’s a picture.',
+  },
+  {
+    id: 'pictures-q2',
+    category: SHORT_COURSES,
+    topicSlug: 'pictures-and-videos',
+    lessonNumber: 1,
+    question: 'Same model, same words, same settings. What do you change to get a picture that’s built in another way?',
+    options: ['The number of steps', 'The guidance', 'The seed', 'The file format'],
+    correctIndex: 2,
+    explanation: 'The seed makes the noise, and the noise decides early where the large shapes go.',
+  },
+  {
+    id: 'pictures-q3',
+    category: SHORT_COURSES,
+    topicSlug: 'pictures-and-videos',
+    lessonNumber: 1,
+    question: 'Why do small faces in the background often look odd?',
+    options: ['Models never see faces in training', 'The steps end before the background is reached', 'Words about faces are ignored', 'The steps work on packed numbers, and a small face gets only a few of them'],
+    correctIndex: 3,
+    explanation: 'The model works on a latent. What’s small there has to be made up while it’s unpacked.',
+  },
+  {
+    id: 'pictures-q4',
+    category: SHORT_COURSES,
+    topicSlug: 'pictures-and-videos',
+    lessonNumber: 2,
+    question: 'What happens when the guidance is far too high?',
+    options: ['The pictures look alike, with harsh colors', 'Your words are ignored', 'The picture stays noisy', 'The model needs more steps'],
+    correctIndex: 0,
+    explanation: 'Guidance exaggerates what your words change. Too much of it leaves no room for anything else.',
+  },
+  {
+    id: 'pictures-q5',
+    category: SHORT_COURSES,
+    topicSlug: 'pictures-and-videos',
+    lessonNumber: 2,
+    question: 'You want another lamp on the table in your photo, and everything else must stay. What fits best?',
+    options: ['Image-to-image with a strength of 1', 'A mask over the lamp', 'A new picture with a longer prompt', 'A lower number of steps'],
+    correctIndex: 1,
+    explanation: 'With a mask, only what’s under it gets noise. The model sees the rest, so light and shadows fit.',
+  },
+  {
+    id: 'pictures-q6',
+    category: SHORT_COURSES,
+    topicSlug: 'pictures-and-videos',
+    lessonNumber: 3,
+    question: 'Why are all frames of a clip made together?',
+    options: ['It takes less memory', 'The sound would be missing otherwise', 'Each frame has to fit the others', 'Single frames would be too sharp'],
+    correctIndex: 2,
+    explanation: 'Each patch looks at the patches in all other frames. Made one by one, the frames would show different things.',
+  },
+];
+
 export const QUIZ_BANKS = {
   encryption: {
     id: 'encryption',
@@ -1042,6 +1105,13 @@ export const QUIZ_BANKS = {
     topicSlug: 'git',
     questions: GIT_QUIZ_BANK,
   },
+  pictures: {
+    id: 'pictures',
+    title: 'How AI Generates Pictures and Videos',
+    category: SHORT_COURSES,
+    topicSlug: 'pictures-and-videos',
+    questions: PICTURES_QUIZ_BANK,
+  },
 };
 
 function activeQuizBank() {
@@ -1066,7 +1136,7 @@ const FUTURE_ROADMAP = [
     statusLabel: 'Live · Expanding',
     pillar: 'Hands-On Mastery',
     icon: 'bolt',
-    summary: 'Many scrolls have a door that leads into a lab of its own: ciphers and handshakes in Encryption, a network you train and a map of words in Modern AI, indexes, locks, and crashes in How Databases Work, tests, merges, and gradual releases in Shipping Code Safely, a page you take apart in Chromium, an image you look through in Containers and Docker, messages you carry yourself in MCP, a world map of copies in What a CDN Does, and commits lit by lanterns in What Git Stores.',
+    summary: 'Many scrolls have a door that leads into a lab of its own: ciphers and handshakes in Encryption, a network you train and a map of words in Modern AI, indexes, locks, and crashes in How Databases Work, tests, merges, and gradual releases in Shipping Code Safely, a page you take apart in Chromium, an image you look through in Containers and Docker, messages you carry yourself in MCP, a world map of copies in What a CDN Does, commits lit by lanterns in What Git Stores, and mirrors full of noise in How AI Generates Pictures and Videos.',
     impact: 'Lets you try an idea with your own hands and come back to the same line.',
   },
   {

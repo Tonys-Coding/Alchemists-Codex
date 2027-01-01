@@ -99,6 +99,9 @@ const SIGNS = {
   named: () => [line([[-20, 0], [-8, -14], [20, -14], [20, 14], [-8, 14], [-20, 0]], 'is-yellow'), ring(-9, 0, 3), line([[3, -7], [1, 8]]), line([[11, -7], [9, 8]]), line([[-1, -2], [14, -2]]), line([[-2, 4], [13, 4]])],
   branch: () => [line([[-12, -11], [-12, 11]]), line([[-12, 6], [-8, -1], [8, -3], [12, -8]], 'is-blue'), ring(-12, -16, 5), ring(-12, 16, 5), ring(12, -13, 5, 'is-blue')],
   lantern: () => [line([[-5, -15], [0, -22], [5, -15]]), line([[-10, -14], [10, -14]]), line([[-10, -14], [-13, 14], [13, 14], [10, -14]], 'is-blue'), line([[-14, 18], [14, 18]]), line([[0, 9], [-5, 3], [0, -8], [5, 3], [0, 9]], 'is-yellow')],
+  static: () => [box(-20, -18, 40, 36), ...[[-14, -11], [-6, -13], [-11, -3], [-15, 6], [-4, -5], [-8, 11], [-2, 5]].map(([x, y]) => line([[x, y], [x + 2, y + 2]])), line([[2, 18], [2, -18]], 'is-blue'), ring(12, -8, 5, 'is-yellow'), line([[3, 10], [10, 3], [20, 12]], 'is-green')],
+  mask: () => [box(-20, -18, 40, 36), ring(4, 2, 11, 'is-pink'), ...[[-1, -3], [5, -5], [9, 1], [1, 4], [7, 7]].map(([x, y]) => line([[x, y], [x + 2, y + 1]], 'is-pink')), line([[-20, 10], [-12, 4], [-7, 8]], 'is-green')],
+  film: () => [box(-21, -14, 42, 28), line([[-7, -14], [-7, 14]]), line([[7, -14], [7, 14]]), ring(-14, 4, 3, 'is-yellow'), ring(0, 1, 3, 'is-yellow'), ring(14, -2, 3, 'is-yellow'), ...[-16, -8, 0, 8, 16].flatMap((x) => [line([[x - 1, -18], [x + 1, -18]]), line([[x - 1, 18], [x + 1, 18]])])],
   board: () => [box(-19, -15, 38, 28), line([[-11, -5], [9, -5]], 'is-yellow'), line([[-11, 3], [2, 3]])],
 };
 const signParts = (name) => (SIGNS[name] || SIGNS.board)().join('');
@@ -553,6 +556,91 @@ function leftInTheDark() {
   ]);
 }
 
+/* ---------- Generated pictures and videos ---------- */
+
+/** Short strokes all over a field, always in the same places. */
+function specks(left, top, width, height, count, look = '') {
+  return Array.from({ length: count }, (_, i) => {
+    const [x, y] = [left + ((i * 61.8) % width), top + ((i * 38.2 + (i % 5) * 7) % height)];
+    return line([[x, y], [x + (i % 3) + 1, y + ((i * 7) % 5) - 2]], look);
+  });
+}
+/** A cat that sits, with its feet at `x`, `y`. */
+const sittingCat = (x, y, look = '', size = 1) => [
+  line([[-12, 0], [-10, -18], [-7, -26], [-9, -38], [-4, -34], [4, -34], [9, -38], [7, -26], [10, -18], [12, 0], [-12, 0]].map(([right, down]) => [x + right * size, y + down * size]), look),
+  line([[12, -3], [20, -6], [19, -14]].map(([right, down]) => [x + right * size, y + down * size]), look),
+];
+
+function outOfNoise() {
+  const lefts = [8, 88, 168, 248];
+  return board(330, 130, 'Four pictures in a row, with an arrow from each to the next. The first one is nothing but noise. Each one after that has less noise, and the last one shows a cat under a moon.', [
+    ...lefts.flatMap((left, i) => [
+      box(left, 26, 70, 70, i === 3 ? 'is-yellow' : ''),
+      ...specks(left + 5, 32, 58, 58, [64, 38, 16, 0][i], 'is-soft'),
+      ...(i > 1 ? sittingCat(left + 30, 90, 'is-yellow', 0.95) : []),
+      i ? ring(left + 55, 42, 7, i === 3 ? 'is-yellow' : 'is-blue') : '',
+    ]),
+    words(43, 118, 'noise', 'is-soft'),
+    words(283, 118, 'picture', 'is-yellow'),
+    arrow([104, 113], [224, 113]),
+  ]);
+}
+
+function howItLearns() {
+  return board(330, 232, 'How the model learns. A picture of a cat gets noise over it. The model sees only the noisy one, and guesses what is behind it. The guess is compared with the real picture, and the model is adjusted.', [
+    box(10, 30, 76, 76, 'is-yellow'),
+    ...sittingCat(46, 100, 'is-yellow'),
+    words(48, 20, 'picture', 'is-yellow'),
+    arrow([92, 68], [124, 68]),
+    words(168, 20, 'with noise', 'is-soft'),
+    box(130, 30, 76, 76),
+    ...sittingCat(166, 100, 'is-soft'),
+    ...specks(135, 36, 64, 64, 46),
+    arrow([212, 68], [240, 68]),
+    box(246, 44, 76, 48, 'is-blue'),
+    words(284, 73, 'model', 'is-blue is-bold'),
+    arrow([284, 98], [284, 136]),
+    box(246, 142, 76, 76, 'is-pink'),
+    ...sittingCat(284, 212, 'is-pink', 0.8),
+    words(238, 184, 'guess', 'is-end is-pink'),
+    line([[240, 204], [48, 204], [48, 114]], 'is-green'),
+    arrow([48, 130], [48, 112], 'is-green'),
+    words(146, 224, 'compare, and adjust', 'is-green'),
+  ]);
+}
+
+function pushedGuess() {
+  const from = [40, 150];
+  return board(330, 196, 'Guidance, as a way on a map. From the guess without words, a short arrow leads to the guess with the words. The same arrow, made three times as long, leads to the guess that is used.', [
+    ring(from[0], from[1], 7),
+    words(40, 178, 'without words', 'is-start is-soft'),
+    arrow([50, 145], [116, 112], 'is-blue'),
+    ring(124, 108, 7, 'is-blue'),
+    words(136, 128, 'with words', 'is-start is-blue'),
+    arrow([133, 104], [283, 29], 'is-yellow'),
+    ring(292, 24, 7, 'is-yellow'),
+    words(276, 22, 'the next guess', 'is-end is-yellow is-bold'),
+    words(214, 84, '3 times as far', 'is-start is-soft'),
+  ]);
+}
+
+function framesTogether() {
+  const row = (top, places, look) =>
+    places.flatMap(([x, tall], i) => {
+      const left = 10 + i * 64;
+      return [box(left, top, 54, 54, look), ...sittingCat(left + x, top + 49, look, tall)];
+    });
+  return board(330, 232, 'Two strips of five frames each. In the upper one, every frame was made by itself, and the cat is somewhere else each time, and of another size. In the lower one, the frames are tied together, and the cat walks evenly from left to right.', [
+    words(10, 20, 'each by itself', 'is-start is-pink'),
+    ...row(30, [[16, 0.6], [36, 1], [20, 0.9], [34, 0.5], [18, 0.8]], 'is-pink'),
+    words(10, 124, 'all together', 'is-start is-green'),
+    ...row(134, [[14, 0.75], [19, 0.75], [24, 0.75], [29, 0.75], [34, 0.75]], 'is-green'),
+    line([[37, 204], [101, 210], [165, 212], [229, 210], [293, 204]], 'is-yellow'),
+    ...[37, 101, 165, 229, 293].map((x) => line([[x, 192], [x, 206]], 'is-yellow')),
+    words(165, 228, 'each frame sees the others', 'is-yellow'),
+  ]);
+}
+
 const DRAWINGS = {
   'chromium-everywhere': everywhere,
   'chromium-layers': layers,
@@ -576,6 +664,10 @@ const DRAWINGS = {
   'git-shared': sharedObjects,
   'git-merges': threeMerges,
   'git-light': leftInTheDark,
+  'pictures-world': outOfNoise,
+  'pictures-training': howItLearns,
+  'pictures-guidance': pushedGuess,
+  'pictures-frames': framesTogether,
 };
 export const DRAWING_NAMES = Object.keys(DRAWINGS);
 

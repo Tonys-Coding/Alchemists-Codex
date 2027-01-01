@@ -13,6 +13,7 @@ import * as cdn from '../public/js/cdn-engine.mjs';
 import * as git from '../public/js/git-engine.mjs';
 import { ashore, isLand, projection } from '../public/js/lab-world.mjs';
 import * as mcp from '../public/js/mcp-engine.mjs';
+import * as pictures from '../public/js/picture-engine.mjs';
 import { highlightCode } from '../public/js/highlighter.mjs';
 import { renderMarkdown } from '../public/js/markdown.mjs';
 import { MOST_LESSONS, SHORT_COURSES, formOf, isShort, minutesOf, sizeOf, slateEntry, slateFront, smallSlate, unitOf } from '../public/js/slate.mjs';
@@ -32,7 +33,7 @@ describe('Short courses', async () => {
     return Promise.all(names.map((name) => fs.readFile(new URL(name, folder), 'utf8')));
   };
 
-  test('Chromium, Containers and Docker, MCP, CDNs, and Git are five of them', () => assert.ok(['chromium', 'containers-and-docker', 'mcp', 'cdn', 'git'].every((name) => slugs.includes(name))));
+  test('Chromium, Containers and Docker, MCP, CDNs, Git, and generated pictures are six of them', () => assert.ok(['chromium', 'containers-and-docker', 'mcp', 'cdn', 'git', 'pictures-and-videos'].every((name) => slugs.includes(name))));
 
   for (const { slug, form } of courses) {
     test(`${slug}: one to three short lessons, and one lab at most in the whole course`, async () => {
@@ -479,5 +480,85 @@ describe('The small Git behind the lab of the Git course', () => {
     const clean = git.sweep(moved);
     assert.deepEqual([keys(clean).length, clean.commits[clean.refs.main].files['menu.txt']], [0, 'Soup $8\n']);
     assert.equal(git.leaveOut(start, byMessage(start, 'Add the menu')[0], 'main').why, 'first');
+  });
+});
+
+describe('The model behind the lab on generated pictures', () => {
+  const { STEPS, advance, clearUp, closest, drawing, levelAt, noiseOf, settled } = pictures;
+  const endOf = (noise, options) => closest(clearUp(noise, options).at(-1));
+  const shows = ({ item }, wanted) => Object.entries(wanted).every(([part, value]) => item[part] === value);
+  const isOpen = (left, right, top, bottom) => Uint8Array.from({ length: pictures.SIZE ** 2 }, (_, spot) => Number(spot % 32 >= left && spot % 32 <= right && spot >> 5 >= top && spot >> 5 <= bottom));
+
+  test('the lesson names the right number of pictures and clips', async () => {
+    const text = await fs.readFile(new URL('short-courses/pictures-and-videos/lessons/03-from-pictures-to-videos.md', TOPICS), 'utf8');
+    assert.ok(text.includes(`${pictures.gallery().items.length} little pictures and ${pictures.film().clips.length} clips`));
+  });
+
+  test('the same seed gives the same noise and the same picture, and noise is as strong as it should be', () => {
+    const noise = noiseOf(14);
+    assert.deepEqual(noise, noiseOf(14));
+    assert.notDeepEqual(noise, noiseOf(15));
+    const mean = noise.reduce((sum, value) => sum + value, 0) / noise.length;
+    const spread = Math.sqrt(noise.reduce((sum, value) => sum + (value - mean) ** 2, 0) / noise.length);
+    assert.ok(Math.abs(mean) < 0.05 && Math.abs(spread - 1) < 0.05, `${mean}, ${spread}`);
+    assert.deepEqual([levelAt(0), levelAt(STEPS)], [1, 0]);
+    const end = endOf(noise);
+    assert.ok(shows(end, { thing: 'cat', sky: 'night', disc: 27 }) && end.far < 0.01, 'the picture of the first task, and no noise left');
+  });
+
+  test('the first guess is a blur, and the sky is settled before the thing', () => {
+    const states = clearUp(noiseOf(14));
+    assert.ok(closest(advance(states[0], 0).best).far > 0.1, 'an average of everything');
+    const order = states.slice(0, STEPS).map((state, done) => settled(state, levelAt(done)));
+    const when = (part) => order.findIndex((parts) => parts.includes(part));
+    assert.equal(order[0].length, 0);
+    assert.ok(when('sky') < when('disc') && when('disc') < when('thing'), `${['sky', 'disc', 'thing'].map(when)}`);
+  });
+
+  test('a little light moves the moon early on, and does nothing later', () => {
+    const states = clearUp(noiseOf(14));
+    const litAt = (step) => {
+      let picture = states[step].map((value, i) => value + (Math.hypot(((i / 3) | 0) % 32 - 5, ((i / 96) | 0) - 5) <= 3.4 ? [0.5, 0.5, 0.35][i % 3] * levelAt(step) : 0));
+      for (let done = step; done < STEPS; done += 1) picture = advance(picture, done).next;
+      return closest(picture);
+    };
+    assert.ok(shows(litAt(0), { thing: 'cat', sky: 'night', disc: 5 }), 'the same cat under another moon');
+    assert.ok(shows(litAt(14), { thing: 'cat', sky: 'night', disc: 27 }), 'too late');
+  });
+
+  test('words pull harder the more they count, until all pictures are the same', () => {
+    const look = (strength) => [16, 34, 40, 20].map((seed) => endOf(noiseOf(seed), { words: { thing: 'cat', sky: 'night' }, strength }).item);
+    const hits = (items) => items.filter(({ thing, sky }) => thing === 'cat' && sky === 'night');
+    const [none, some, right, most] = [0, 2, 3, 8].map(look);
+    assert.deepEqual(none, [16, 34, 40, 20].map((seed) => endOf(noiseOf(seed)).item), 'at 0, the words change nothing');
+    assert.ok(hits(some).length < 4);
+    assert.ok(hits(right).length === 4 && new Set(right.map(({ tone }) => tone)).size > 1);
+    assert.ok(hits(most).length === 4 && new Set(most.map(({ tone }) => tone)).size === 1);
+  });
+
+  test('only what is under noise changes, and the rest still counts', () => {
+    const picture = drawing({ thing: 'cat', tone: 0, x: 20, sky: 'night', disc: 5 });
+    const noise = noiseOf(9);
+    const redo = (open) => clearUp(noise, { words: { thing: 'tower' }, strength: 3, keep: { picture, noise, isOpen: open } }).at(-1);
+    const open = isOpen(13, 27, 9, 26);
+    const result = redo(open);
+    assert.ok(shows(closest(result), { thing: 'tower', sky: 'night', disc: 5 }));
+    assert.ok(result.every((value, i) => open[Math.floor(i / 3)] || value === picture[i]), 'not one pixel outside has changed');
+    assert.ok(shows(closest(redo(isOpen(13, 27, 18, 26))), { thing: 'cat' }), 'half a cat is completed to a cat');
+  });
+
+  test('frames that see each other agree, and two given frames decide the way between', () => {
+    const { FRAMES, advanceClip, film } = pictures;
+    const play = (groups, given) => {
+      let frames = Array.from({ length: FRAMES }, (_, frame) => noiseOf(3200 + frame));
+      for (let done = 0; done < STEPS; done += 1) frames = advanceClip(frames, done, groups, given);
+      return frames.map((frame) => closest(frame, film()).item);
+    };
+    const all = [Array.from({ length: FRAMES }, (_, i) => i)];
+    const looks = (items) => new Set(items.map(({ sky, tone, disc }) => `${sky} ${tone} ${disc}`)).size;
+    assert.ok(looks(play(all[0].map((frame) => [frame]))) > 3);
+    assert.equal(looks(play(all)), 1);
+    const at = (x) => drawing({ thing: 'boat', tone: 0, sky: 'sunset', disc: 16, x });
+    assert.deepEqual(play(all, { 0: at(26), 7: at(5) }).map(({ x }) => x), [26, 23, 20, 17, 14, 11, 8, 5]);
   });
 });
