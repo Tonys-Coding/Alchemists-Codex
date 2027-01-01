@@ -1,10 +1,10 @@
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=17';
-import { renderMarkdown } from './markdown.mjs?v=17';
-import { mountReview } from './quiz.mjs?v=6';
-import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=8';
+import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=18';
+import { renderMarkdown } from './markdown.mjs?v=18';
+import { mountReview } from './quiz.mjs?v=7';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=9';
 import { buildReviewQueue, dayKey, describeDay, reviewAfterQuizMiss, reviewDay } from './review.mjs?v=1';
-import { SHORT_COURSES, isShort, smallSlate, unitOf } from './slate.mjs?v=1';
+import { SHORT_COURSES, isShort, smallSlate, unitOf } from './slate.mjs?v=2';
 
 const STORAGE_KEYS = {
   lastVisited: 'codex-last-visited',
@@ -26,7 +26,6 @@ const CURATED_REALMS = [
     label: 'Short Courses',
     tagline: 'One to three short lessons each, on something you already use.',
     blueprints: [
-      { title: 'Containers and Docker', familiarity: 'new', scope: 'Images and layers, what a container shares with the computer it runs on, and why it isn’t a small virtual machine.' },
       { title: 'What a CDN Does', familiarity: 'new', scope: 'Copies close to the reader, how long they stay fresh, and what runs at the edge.' },
       { title: 'MCP: How AI Uses Tools', familiarity: 'new', scope: 'Servers, tools, and resources, what the model gets to see, and what to allow.' },
     ],
@@ -727,6 +726,69 @@ const CHROMIUM_QUIZ_BANK = [
   },
 ];
 
+const CONTAINERS_QUIZ_BANK = [
+  {
+    id: 'containers-q1',
+    category: SHORT_COURSES,
+    topicSlug: 'containers-and-docker',
+    lessonNumber: 1,
+    question: 'A server runs fifty containers. How many kernels are running?',
+    options: ['One, which all fifty share', 'Fifty, one in each container', 'Fifty-one, with the server’s own', 'None, as containers don’t need one'],
+    correctIndex: 0,
+    explanation: 'A container is an ordinary program with a private view. Only a virtual machine boots a kernel of its own.',
+  },
+  {
+    id: 'containers-q2',
+    category: SHORT_COURSES,
+    topicSlug: 'containers-and-docker',
+    lessonNumber: 1,
+    question: 'An image built on a Mac with an M-series chip won’t start on a server with an Intel processor. What fixes it?',
+    options: ['Installing the same version of Docker there', 'Building it with --platform linux/amd64', 'Giving the container more memory', 'Running it as root'],
+    correctIndex: 1,
+    explanation: 'An image holds programs for one kind of processor. That Mac builds for arm64 unless you say otherwise.',
+  },
+  {
+    id: 'containers-q3',
+    category: SHORT_COURSES,
+    topicSlug: 'containers-and-docker',
+    lessonNumber: 2,
+    question: 'Which order makes the next build fastest after you’ve edited server.js?',
+    options: ['COPY . ., then RUN npm ci', 'RUN npm ci, then COPY package*.json ./', 'COPY package*.json ./, then RUN npm ci, then COPY . .', 'COPY . ., then COPY package*.json ./, then RUN npm ci'],
+    correctIndex: 2,
+    explanation: 'The edit only changes the last layer then. Everything before it comes from the cache.',
+  },
+  {
+    id: 'containers-q4',
+    category: SHORT_COURSES,
+    topicSlug: 'containers-and-docker',
+    lessonNumber: 2,
+    question: 'A Dockerfile copies a key into the image, uses it, and deletes it in the next line. Who can still read the key?',
+    options: ['Nobody, as the file is deleted', 'Only the container’s root user', 'Only whoever built the image', 'Anyone who has the image'],
+    correctIndex: 3,
+    explanation: 'The key is still in the layer below. Deleting only adds a note on top that hides it from containers.',
+  },
+  {
+    id: 'containers-q5',
+    category: SHORT_COURSES,
+    topicSlug: 'containers-and-docker',
+    lessonNumber: 2,
+    question: 'You fix a file inside a running container. Later it’s removed, and a new one starts from the same image. What about the fix?',
+    options: ['It’s gone, along with the old container’s layer', 'It’s in the image, as containers write to it', 'It’s in the new container, if the name is the same', 'It’s in the build cache, until the next build'],
+    correctIndex: 0,
+    explanation: 'A container only writes to its own layer. To keep a fix, change the source and build a new image.',
+  },
+  {
+    id: 'containers-q6',
+    category: SHORT_COURSES,
+    topicSlug: 'containers-and-docker',
+    lessonNumber: 3,
+    question: 'In a Compose file, the services are called web and cache. At which address does web find Redis?',
+    options: ['localhost:6379', 'cache:6379', '127.0.0.1:6379', 'host.docker.internal:6379'],
+    correctIndex: 1,
+    explanation: 'On the Compose network, a service’s name is its address. localhost would be web itself.',
+  },
+];
+
 export const QUIZ_BANKS = {
   encryption: {
     id: 'encryption',
@@ -763,6 +825,13 @@ export const QUIZ_BANKS = {
     topicSlug: 'chromium',
     questions: CHROMIUM_QUIZ_BANK,
   },
+  containers: {
+    id: 'containers',
+    title: 'Containers and Docker',
+    category: SHORT_COURSES,
+    topicSlug: 'containers-and-docker',
+    questions: CONTAINERS_QUIZ_BANK,
+  },
 };
 
 function activeQuizBank() {
@@ -787,7 +856,7 @@ const FUTURE_ROADMAP = [
     statusLabel: 'Live · Expanding',
     pillar: 'Hands-On Mastery',
     icon: 'bolt',
-    summary: 'Many scrolls have a door that leads into a lab of its own: ciphers and handshakes in Encryption, a network you train and a map of words in Modern AI, indexes, locks, and crashes in How Databases Work, tests, merges, and gradual releases in Shipping Code Safely, and a page you take apart in Chromium.',
+    summary: 'Many scrolls have a door that leads into a lab of its own: ciphers and handshakes in Encryption, a network you train and a map of words in Modern AI, indexes, locks, and crashes in How Databases Work, tests, merges, and gradual releases in Shipping Code Safely, a page you take apart in Chromium, and an image you look through in Containers and Docker.',
     impact: 'Lets you try an idea with your own hands and come back to the same line.',
   },
   {

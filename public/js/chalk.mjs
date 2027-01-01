@@ -34,14 +34,15 @@ export function line(points, look = '') {
 
 export const box = (x, y, w, h, look = '') => line([[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]], look);
 
-export function ring(x, y, r, look = '') {
+/** A circle, or with a smaller `height` a circle seen from the side. */
+export function ring(x, y, r, look = '', height = 1) {
   const shake = unsteady(x, y, r);
   return twice(look, () => {
     const start = shake() * 0.6 - 1.6;
     const points = Array.from({ length: 12 }, (_, i) => {
       const angle = start + (i / 11) * Math.PI * 2.08;
       const reach = r + shake() * r * 0.035 + i * 0.05;
-      return [x + Math.cos(angle) * reach, y + Math.sin(angle) * reach];
+      return [x + Math.cos(angle) * reach, y + Math.sin(angle) * reach * height];
     });
     const middle = ([ax, ay], [bx, by]) => `${fixed((ax + bx) / 2)} ${fixed((ay + by) / 2)}`;
     return `M${points[0].map(fixed).join(' ')}${points.slice(1, -1).map((point, i) => `Q${point.map(fixed).join(' ')} ${middle(point, points[i + 2])}`).join('')}`;
@@ -62,6 +63,12 @@ export const words = (x, y, text, look = '') => `<text class="ck-words ${look}" 
 const board = (width, height, label, parts) =>
   `<svg class="chalk-drawing" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(label)}">${parts.join('')}</svg>`;
 
+/** A barrel for data, `reach` to each side of the middle. */
+const barrel = (x, y, reach, height, look = '') => {
+  const bottom = Array.from({ length: 7 }, (_, i) => [x - Math.cos((i / 6) * Math.PI) * reach, y + height + Math.sin((i / 6) * Math.PI) * reach * 0.28]);
+  return [ring(x, y, reach, look, 0.28), line([[x - reach, y], ...bottom, [x + reach, y]], look)];
+};
+
 /* ---------- Small signs, in a box of 50 by 50 around the middle ---------- */
 
 const SIGNS = {
@@ -72,6 +79,13 @@ const SIGNS = {
     ...[-20, -5, 10].map((x, i) => box(x, 2, 11, 16, i === 1 ? 'is-pink' : '')),
     ...[-14, 0, 15].map((x) => line([[x, -6], [x, 1]])),
   ],
+  walls: () => [box(-20, -17, 17, 23, 'is-blue'), box(3, -17, 17, 23, 'is-blue'), line([[-15, -8], [-8, -8]]), line([[8, -8], [15, -8]]), box(-20, 11, 40, 8, 'is-yellow')],
+  glass: () => [
+    ...[16, 7].map((y) => line([[-21, y - 5], [0, y + 2], [21, y - 5]])),
+    line([[-21, -7], [0, 0], [21, -7], [0, -14], [-21, -7]], 'is-blue'),
+    line([[0, -23], [0, -11]], 'is-yellow'),
+  ],
+  joined: () => [box(-21, -17, 16, 18, 'is-blue'), box(5, -17, 16, 18, 'is-pink'), line([[-4, -8], [4, -8]], 'is-yellow'), line([[13, 2], [13, 8]]), ...barrel(13, 9, 8, 10)],
   board: () => [box(-19, -15, 38, 28), line([[-11, -5], [9, -5]], 'is-yellow'), line([[-11, 3], [2, 3]])],
 };
 const signParts = (name) => (SIGNS[name] || SIGNS.board)().join('');
@@ -172,7 +186,89 @@ function processes() {
   ]);
 }
 
-const DRAWINGS = { 'chromium-everywhere': everywhere, 'chromium-layers': layers, 'chromium-steps': steps, 'chromium-processes': processes };
+/** A sheet of glass seen from above and to the side. */
+const pane = (x, y, reach, look = '') => line([[x - reach, y], [x, y + reach * 0.32], [x + reach, y], [x, y - reach * 0.32], [x - reach, y]], look);
+
+function oneImage() {
+  const places = [['Your laptop', 34], ['GitHub Actions', 90], ['The cloud', 146]];
+  return board(330, 180, 'One image, drawn as a stack of layers, with arrows to three places where it runs the same way: your laptop, GitHub Actions, and the cloud.', [
+    ...[118, 104, 90].map((y) => pane(66, y, 46)),
+    pane(66, 76, 46, 'is-yellow'),
+    words(66, 158, 'One image', 'is-title is-yellow'),
+    ...places.map(([, y]) => arrow([122, 92 + (y - 90) * 0.4], [170, y], 'is-soft')),
+    ...places.flatMap(([name, y]) => [box(178, y - 20, 144, 40, 'is-blue'), words(250, y + 6, name)]),
+  ]);
+}
+
+function views() {
+  const inside = [['server.js', 144, 'is-blue'], ['postgres', 266, 'is-green']];
+  return board(330, 268, 'Three programs on one Linux kernel. The first is an ordinary program, process 901, without walls around it. The other two, server.js and postgres, are in containers. Each of them believes that it is process 1 and has the network to itself. The kernel knows them as 48213 and 48377.', [
+    words(42, 70, 'sshd', 'is-bold'),
+    words(42, 94, 'I’m 901', 'is-soft'),
+    ...inside.flatMap(([name, x, look]) => [
+      box(x - 56, 10, 112, 146, look),
+      words(x, 38, name, `is-bold ${look}`),
+      words(x, 66, 'I’m process 1.'),
+      words(x, 90, 'I’m alone here.'),
+      words(x, 124, 'own files,', 'is-soft'),
+      words(x, 142, 'own network', 'is-soft'),
+    ]),
+    ...[[42, '901'], [144, '48213'], [266, '48377']].flatMap(([x, number]) => [line([[x, x === 42 ? 106 : 162], [x, 196]]), words(x, 222, number, 'is-yellow')]),
+    box(8, 200, 314, 60, 'is-yellow'),
+    words(165, 248, 'One Linux kernel for all of them', 'is-bold'),
+  ]);
+}
+
+function glassStack() {
+  const plates = [['FROM node:26-slim', 'node'], ['RUN npm ci', 'node_modules'], ['COPY . .', 'server.js, .env'], ['RUN rm .env', 'not here: .env']];
+  const y = (i) => 250 - i * 47;
+  return board(330, 282, 'Five sheets of glass on top of each other, and an eye that looks down from above. From the bottom: FROM node, with Node.js. RUN npm ci, with the packages. COPY, with server.js and .env. RUN rm .env, which only holds the note that .env is not here. On top is the layer of the container itself, still empty.', [
+    line([[58, 22], [78, 11], [98, 22], [78, 33], [58, 22]], 'is-yellow'),
+    ring(78, 22, 4, 'is-yellow'),
+    ...[46, 78, 110].map((x) => line([[78 + (x - 78) * 0.45, 36], [x, 52]], 'is-yellow')),
+    pane(78, 64, 66, 'is-green'),
+    words(160, 60, 'The container’s own', 'is-start is-green is-bold'),
+    words(160, 79, 'empty, to write on', 'is-start is-soft'),
+    ...plates.flatMap(([text, files], i) => [pane(78, y(i), 66, i === 3 ? 'is-pink' : ''), words(160, y(i) - 4, text, 'is-start is-bold'), words(160, y(i) + 15, files, `is-start ${i === 3 ? 'is-pink' : 'is-soft'}`)]),
+  ]);
+}
+
+function network() {
+  return board(330, 296, 'Your browser opens localhost:3000, and that port leads to the container named app. Both containers are on the Compose network. There, app reaches the database as db:5432. The database keeps its files in a volume named orders, which lies outside of both containers.', [
+    box(86, 8, 158, 44),
+    words(165, 27, 'Your browser', 'is-bold'),
+    words(165, 45, 'localhost:3000', 'is-soft'),
+    arrow([74, 52], [74, 104], 'is-yellow'),
+    line([[86, 52], [74, 52]], 'is-yellow'),
+    words(86, 76, 'published port', 'is-start is-yellow'),
+    box(8, 88, 314, 114, 'is-fence'),
+    words(314, 80, 'Compose network', 'is-end is-soft'),
+    box(22, 110, 100, 74, 'is-blue'),
+    words(72, 142, 'app', 'is-title is-blue'),
+    words(72, 166, 'your code', 'is-soft'),
+    arrow([126, 148], [202, 148], 'is-yellow'),
+    words(164, 138, 'db:5432', 'is-yellow'),
+    box(208, 110, 100, 74, 'is-pink'),
+    words(258, 142, 'db', 'is-title is-pink'),
+    words(258, 166, 'postgres:18', 'is-soft'),
+    line([[258, 188], [258, 226]]),
+    ...barrel(258, 236, 44, 40, 'is-green'),
+    words(258, 268, 'orders', 'is-green is-bold'),
+    words(200, 254, 'a volume, which stays', 'is-end is-soft'),
+    words(200, 272, 'when containers go', 'is-end is-soft'),
+  ]);
+}
+
+const DRAWINGS = {
+  'chromium-everywhere': everywhere,
+  'chromium-layers': layers,
+  'chromium-steps': steps,
+  'chromium-processes': processes,
+  'containers-everywhere': oneImage,
+  'containers-views': views,
+  'containers-stack': glassStack,
+  'containers-network': network,
+};
 export const DRAWING_NAMES = Object.keys(DRAWINGS);
 
 /** A drawing by name, or nothing if there is none. */

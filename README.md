@@ -119,7 +119,7 @@ Lessons are written with a few set pieces, each a fenced block:
 
 ## Short Courses
 
-Everything in the `short-courses` category is a short course: one to three lessons of up to 800 words, quiz included, and one lab at most in the whole course. What it explains is tied to tools, software, and ideas people use today, all the way through and never in a section of their own. The first one is Chromium.
+Everything in the `short-courses` category is a short course: one to three lessons of up to 800 words, quiz included, and one lab at most in the whole course. What it explains is tied to tools, software, and ideas people use today, all the way through and never in a section of their own. So far there are two: Chromium, and Containers and Docker.
 
 A regular course is written on parchment, and a short one in chalk, on a slate in a wooden frame. `public/js/slate.mjs` and `public/styles/slate.css` give every course in the category that look, including the ones learners add. `form.lessons` in `meta.json` says for each lesson what it teaches, how many minutes it takes, and whether it has the lab.
 
@@ -142,6 +142,7 @@ A scroll has a lab when working with something by hand explains it better than t
 - **How Databases Work (11 labs):** `db-normalize` through `db-replicas-shards` in lessons 3 to 12, plus `db-whole-picture`, the Final Challenge. Lessons 1, 2, and 13 have none. The simulations are in `public/js/database-engine.mjs`, with no page code, so the tests can check each one against what its lesson teaches.
 - **Shipping Code Safely (12 labs):** `ship-bug-path` through `ship-safety-net` in eleven of the lessons, plus `ship-alarm`, the Final Challenge. Lesson 10 has none. The models are in `public/js/shipping-engine.mjs`, with no page code.
 - **Chromium (1 lab):** `chromium-page` in lesson 2. One page is pulled from text to screen, turned, and kept moving while it’s busy. Its small browser engine is `public/js/chromium-engine.mjs`, with no page code.
+- **Containers and Docker (1 lab):** `containers-layers` in lesson 2. An image is built with a cache, tilted to see between its layers, packed in two stages, and run as three containers. The model behind it is `public/js/container-engine.mjs`, with no page code.
 
 ### Labs With a Room
 

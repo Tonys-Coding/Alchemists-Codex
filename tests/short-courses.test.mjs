@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { parseSyllabusMarkdown, scanWorkspace } from '../lib/curriculum.mjs';
 import { DRAWING_NAMES, drawing } from '../public/js/chalk.mjs';
 import * as engine from '../public/js/chromium-engine.mjs';
+import * as docker from '../public/js/container-engine.mjs';
+import { highlightCode } from '../public/js/highlighter.mjs';
 import { renderMarkdown } from '../public/js/markdown.mjs';
 import { MOST_LESSONS, SHORT_COURSES, formOf, isShort, minutesOf, sizeOf, slateEntry, slateFront, smallSlate, unitOf } from '../public/js/slate.mjs';
 
@@ -23,7 +25,7 @@ describe('Short courses', async () => {
     return Promise.all(names.map((name) => fs.readFile(new URL(name, folder), 'utf8')));
   };
 
-  test('Chromium is one of them', () => assert.ok(courses.some(({ slug }) => slug === 'chromium')));
+  test('Chromium, and Containers and Docker, are two of them', () => assert.ok(['chromium', 'containers-and-docker'].every((name) => slugs.includes(name))));
 
   for (const { slug, form } of courses) {
     test(`${slug}: one to three short lessons, and one lab at most in the whole course`, async () => {
@@ -154,5 +156,78 @@ describe('The small browser engine behind the lab', () => {
         assert.ok(wait > 0 && wait <= piece && tap + wait <= 3000, `${tap} in pieces of ${piece}: ${wait}`);
       }
     }
+  });
+});
+
+describe('The small container engine behind the lab', () => {
+  const first = { 'package.json': 1, 'server.js': 1 };
+  const ids = ['base', 'list', 'packages', 'code'];
+
+  /** How long it takes to build again in this order, once `files` have changed. */
+  const again = (order, files) => {
+    const cache = new Set(docker.build(order, first).steps.map(({ key }) => key));
+    return docker.build(order, { ...first, ...files }, cache);
+  };
+
+  test('nothing changed, nothing built', () => {
+    const { steps, seconds } = again(ids, {});
+    assert.ok(steps.every(({ isCached }) => isCached));
+    assert.equal(seconds, 0);
+  });
+
+  test('from the first change on, every layer is built again', () => {
+    assert.deepEqual(again(ids, { 'server.js': 2 }).steps.map(({ isCached }) => isCached), [true, true, true, false]);
+    assert.deepEqual(again(ids, { 'package.json': 2 }).steps.map(({ isCached }) => isCached), [true, false, false, false]);
+    assert.deepEqual(again(['base', 'code', 'packages'], { 'server.js': 2 }).steps.map(({ isCached }) => isCached), [true, false, false]);
+  });
+
+  test('only one order that starts is quick after an edit, and it is the one from the lesson', () => {
+    const orders = (rest) => [[], ...rest.flatMap((id) => orders(rest.filter((other) => other !== id)).map((more) => [id, ...more]))];
+    const quick = orders(ids.slice(1)).map((rest) => ['base', ...rest]).filter((order) => {
+      const { starts, seconds } = again(order, { 'server.js': 2 });
+      return starts && seconds < 5;
+    });
+    assert.deepEqual(quick, [ids]);
+  });
+
+  test('npm ci stops without a package.json', () => {
+    const { stoppedAt, starts, steps } = docker.build(['base', 'packages', 'code'], first);
+    assert.deepEqual([stoppedAt, starts, steps.length], ['packages', false, 1]);
+  });
+
+  test('a container reads the upper of two files, and a deleted one is hidden but still there', () => {
+    assert.equal(docker.read(docker.IMAGE, 'menu.json'), 'Soup $6');
+    assert.equal(docker.layersWith(docker.IMAGE, 'menu.json').length, 2);
+    assert.equal(docker.read(docker.IMAGE, '.env'), null);
+    assert.equal(docker.layersWith(docker.IMAGE, '.env').length, 1);
+    assert.equal(docker.read(docker.IMAGE, 'nowhere'), null);
+  });
+
+  test('the final stage starts, and stays light, with two things and nothing big', () => {
+    assert.equal(docker.complaint(['dist', 'run']), null);
+    assert.ok(docker.weigh(['dist', 'run']) < docker.LIMIT);
+    assert.ok(docker.complaint(['dist']) && docker.complaint(['run']) && docker.complaint([]));
+    for (const big of ['tools', 'dev']) assert.ok(docker.weigh(['dist', 'run', big]) > docker.LIMIT, big);
+  });
+
+  test('what one container writes, neither the image nor another container has', () => {
+    const before = structuredClone(docker.IMAGE);
+    const [one, two] = [docker.writeIn(docker.start(docker.IMAGE), 'menu.json', 'Soup $8'), docker.start(docker.IMAGE)];
+    assert.deepEqual([one, two].map((box) => docker.readIn(box, 'menu.json')), ['Soup $8', 'Soup $6']);
+    assert.deepEqual([one, two].map(docker.hasWritten), [true, false]);
+    assert.deepEqual(docker.IMAGE, before);
+  });
+});
+
+describe('Colors in code', () => {
+  test('two slashes begin a comment in JavaScript, and not in YAML, a shell, or a Dockerfile', () => {
+    assert.match(highlightCode('a(); // note', 'js'), /tok-com">\/\/ note/);
+    for (const language of ['yaml', 'bash', 'dockerfile']) assert.doesNotMatch(highlightCode('x: postgres://db/orders', language), /tok-com/, language);
+    assert.match(highlightCode('a: 1 # note', 'yaml'), /tok-com"># note/);
+  });
+
+  test('in a Dockerfile, only its instructions are keywords', () => {
+    const code = highlightCode('FROM node AS build\nRUN rm default', 'dockerfile');
+    assert.deepEqual([...code.matchAll(/tok-kw">(\w+)/g)].map((match) => match[1]), ['FROM', 'AS', 'RUN']);
   });
 });

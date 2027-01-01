@@ -3481,12 +3481,338 @@
   stroke-width: 4;
 }
 
+/* ---------- Containers and Docker: an image, its layers, and containers ---------- */
+
+.pane-sheet {
+  fill: var(--r-parchment);
+  stroke: var(--r-wood-dark);
+  stroke-width: 3;
+}
+
+.pane-board {
+  fill: var(--r-wood);
+  stroke: var(--r-wood-dark);
+  stroke-width: 2;
+}
+
+.pane-row.is-unused {
+  opacity: 0.55;
+}
+
+.pane-row.is-lifted > .pane-board {
+  fill: var(--r-wood-dark);
+  stroke: var(--r-brass);
+}
+
+.pane-grip {
+  fill: none;
+  stroke: var(--r-ink);
+  stroke-width: 2;
+}
+
+.pane-code {
+  fill: var(--r-ink);
+  font: 600 12px/1 var(--font-mono);
+  pointer-events: none;
+
+  &.is-strong {
+    fill: var(--r-wax-dark);
+  }
+}
+
+.pane-row .pane-code {
+  fill: var(--r-light);
+}
+
+.pane-note.is-cached {
+  fill: oklch(86% 0.11 146);
+}
+
+.pane-note.is-late {
+  fill: var(--r-brass-lit);
+  font-weight: 700;
+}
+
+.pane-end {
+  pointer-events: none;
+
+  & > path {
+    fill: none;
+    stroke: var(--r-ink-soft);
+    stroke-width: 2;
+    stroke-dasharray: 6 5;
+  }
+
+  & > text {
+    fill: var(--r-ink-soft);
+  }
+}
+
+/* Every layer keeps its color, from the line that makes it to the sheet of glass. */
+:is(.pane-tone, .pane-plate).is-base {
+  --pane: oklch(68% 0.08 240);
+}
+
+:is(.pane-tone, .pane-plate).is-list {
+  --pane: oklch(80% 0.11 88);
+}
+
+:is(.pane-tone, .pane-plate).is-packages {
+  --pane: oklch(69% 0.12 40);
+}
+
+:is(.pane-tone, .pane-plate).is-code {
+  --pane: oklch(74% 0.1 150);
+}
+
+.pane-plate.is-own {
+  --pane: var(--r-parchment);
+}
+
+.pane-tone {
+  fill: var(--pane);
+}
+
+.pane-top {
+  fill: color-mix(in oklch, var(--pane) 72%, transparent);
+  stroke: var(--pane);
+  stroke-width: 1.5;
+}
+
+.pane-side {
+  fill: color-mix(in oklch, var(--pane) 55%, var(--r-night));
+}
+
+.pane-plate.is-own > .pane-top {
+  fill: color-mix(in oklch, var(--pane) 16%, transparent);
+}
+
+.pane-plate.is-own > .pane-side {
+  fill: color-mix(in oklch, var(--pane) 34%, transparent);
+}
+
+.pane-glass {
+  pointer-events: none;
+  fill: oklch(76% 0.075 215 / 0.13);
+  stroke: var(--r-glass);
+  stroke-width: 1.5;
+}
+
+.pane-glint {
+  pointer-events: none;
+  fill: none;
+  stroke: oklch(96% 0.02 215 / 0.28);
+  stroke-width: 3;
+}
+
+.pane-tile {
+  fill: var(--r-parchment);
+  stroke: var(--r-wood-dark);
+  stroke-width: 1.5;
+
+  &.is-gone {
+    fill: oklch(35% 0.13 26 / 0.75);
+    stroke: var(--r-wax-lit);
+    stroke-dasharray: 5 4;
+  }
+}
+
+.pane-file.is-picked > .pane-tile {
+  stroke: var(--r-brass-lit);
+  stroke-width: 4;
+}
+
+/* From the side a name is wider than its tile, so it brings some paper of its own. */
+.pane-name {
+  paint-order: stroke;
+  stroke: var(--r-parchment);
+  stroke-width: 4;
+  stroke-linejoin: round;
+
+  &.is-gone {
+    stroke: var(--r-wax-dark);
+  }
+}
+
+.pane-over {
+  paint-order: stroke;
+  stroke: var(--r-night);
+  stroke-width: 5;
+}
+
+.pane-beam {
+  fill: none;
+  stroke: var(--r-brass-lit);
+  stroke-width: 2.5;
+  stroke-dasharray: 3 5;
+  pointer-events: none;
+}
+
+.pane-eye {
+  fill: var(--r-night);
+  stroke: var(--r-brass-lit);
+  stroke-width: 2.5;
+  pointer-events: none;
+
+  & > circle {
+    fill: var(--r-brass-lit);
+    stroke: none;
+  }
+}
+
+.pane-bay {
+  fill: oklch(17% 0.022 48 / 0.6);
+  stroke: var(--r-wood);
+  stroke-width: 2;
+  stroke-dasharray: 7 5;
+}
+
+.pane-box {
+  fill: var(--r-wood);
+  stroke: var(--r-wood-lit);
+  stroke-width: 2;
+}
+
+.pane-crate.is-held > .pane-box {
+  stroke: var(--r-brass-lit);
+}
+
+.pane-nails {
+  fill: none;
+  stroke: var(--r-wood-dark);
+  stroke-width: 3;
+  stroke-dasharray: 3 7;
+}
+
+.pane-pan {
+  fill: var(--r-brass);
+  stroke: var(--r-brass-dark);
+  stroke-width: 2;
+}
+
+.pane-slab {
+  fill: var(--r-iron-dark);
+  stroke: var(--r-iron-lit);
+  stroke-width: 2;
+}
+
+.pane-gauge {
+  fill: var(--r-night);
+  stroke: var(--r-brass-dark);
+  stroke-width: 2;
+}
+
+.pane-good {
+  fill: var(--r-moss);
+}
+
+.pane-bad {
+  fill: var(--r-wax-lit);
+}
+
+.pane-mark {
+  stroke: var(--r-light);
+  stroke-width: 2.5;
+}
+
+.pane-frame {
+  fill: oklch(17% 0.022 48 / 0.55);
+  stroke: var(--r-wood);
+  stroke-width: 2;
+}
+
+.pane-run.is-chosen > .pane-frame {
+  stroke: var(--r-brass);
+  stroke-width: 3;
+}
+
+.pane-run.is-near > .pane-frame {
+  fill: oklch(76% 0.125 82 / 0.25);
+  stroke: var(--r-brass-lit);
+}
+
+.pane-run.is-off {
+  opacity: 0.35;
+}
+
+.pane-sign {
+  fill: var(--r-parchment);
+  stroke: var(--r-wood-lit);
+  stroke-width: 3;
+}
+
+.pane-hole {
+  fill: var(--r-wood-dark);
+}
+
+.pane-shelf {
+  fill: var(--r-counter);
+}
+
+.pane-ledge {
+  fill: var(--r-wood-lit);
+}
+
+.pane-hint {
+  fill: none;
+  stroke: var(--r-light-soft);
+  stroke-width: 2;
+}
+
+.pane-brick {
+  fill: oklch(40% 0.07 35);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.pane-mortar {
+  fill: none;
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.pane-mouth {
+  fill: var(--r-shadow);
+}
+
+.pane-log {
+  fill: none;
+  stroke: var(--r-wood-lit);
+  stroke-width: 7;
+}
+
+.pane-hearth.is-near > .pane-brick {
+  stroke: var(--r-brass-lit);
+  stroke-width: 4;
+}
+
+.pane-flame {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: hearth 1.4s steps(4) infinite alternate;
+
+  &:nth-of-type(odd) {
+    animation-duration: 1.9s;
+  }
+}
+
+@keyframes hearth {
+  from {
+    transform: scaleY(0.86);
+  }
+
+  to {
+    transform: scaleY(1.1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .door-leaf {
     transition: none;
   }
 
   .stage .s-glow,
+  .pane-flame,
   .ripple-part.is-hit > .ripple-ring {
     animation: none;
   }
