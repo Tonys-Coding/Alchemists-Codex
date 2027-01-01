@@ -14,6 +14,7 @@ import * as git from '../public/js/git-engine.mjs';
 import { ashore, isLand, projection } from '../public/js/lab-world.mjs';
 import * as mcp from '../public/js/mcp-engine.mjs';
 import * as pictures from '../public/js/picture-engine.mjs';
+import * as voice from '../public/js/voice-engine.mjs';
 import { highlightCode } from '../public/js/highlighter.mjs';
 import { renderMarkdown } from '../public/js/markdown.mjs';
 import { MOST_LESSONS, SHORT_COURSES, formOf, isShort, minutesOf, sizeOf, slateEntry, slateFront, smallSlate, unitOf } from '../public/js/slate.mjs';
@@ -33,7 +34,7 @@ describe('Short courses', async () => {
     return Promise.all(names.map((name) => fs.readFile(new URL(name, folder), 'utf8')));
   };
 
-  test('Chromium, Containers and Docker, MCP, CDNs, Git, and generated pictures are six of them', () => assert.ok(['chromium', 'containers-and-docker', 'mcp', 'cdn', 'git', 'pictures-and-videos'].every((name) => slugs.includes(name))));
+  test('Chromium, Containers and Docker, MCP, CDNs, Git, generated pictures, and voices are seven of them', () => assert.ok(['chromium', 'containers-and-docker', 'mcp', 'cdn', 'git', 'pictures-and-videos', 'listening-and-speaking'].every((name) => slugs.includes(name))));
 
   for (const { slug, form } of courses) {
     test(`${slug}: one to three short lessons, and one lab at most in the whole course`, async () => {
@@ -560,5 +561,69 @@ describe('The model behind the lab on generated pictures', () => {
     assert.equal(looks(play(all)), 1);
     const at = (x) => drawing({ thing: 'boat', tone: 0, sky: 'sunset', disc: 16, x });
     assert.deepEqual(play(all, { 0: at(26), 7: at(5) }).map(({ x }) => x), [26, 23, 20, 17, 14, 11, 8, 5]);
+  });
+});
+
+describe('The voice and the ear behind the lab on speech', () => {
+  const { MOST_GAP, PEGS, RATE, ROWS, VOWELS } = voice;
+  const likeliest = (shares) => Object.entries(shares).sort((a, b) => b[1] - a[1])[0];
+  const heard = ({ gap = 0, loud = 0, often, ...as }) => likeliest(voice.hearWord(voice.picture(voice.addNoise(voice.sayWord(gap, as), loud)), often));
+  const WITH_US = { say: 0.04, stay: 0.96, 's, day': 0.001 };
+  const WHAT = { say: 0.97, stay: 0.03, 's, day': 0.001 };
+
+  test('a second has as many numbers and columns as the lesson says', () => {
+    assert.equal(RATE, 16000);
+    const columns = voice.picture(new Float32Array(RATE));
+    assert.deepEqual([columns.length, columns[0].length], [100, ROWS]);
+  });
+
+  test('the ear knows each vowel, also from voices that it has never heard', () => {
+    for (const [name, { bands }] of Object.entries(VOWELS)) {
+      for (const pitch of [88, 130, 176, 195]) {
+        for (const size of [0.92, 1.08, 1.22]) assert.equal(voice.hearVowel(voice.vowelColumn(bands, { pitch, size })).name, name, `${name} at ${pitch}, ${size}`);
+      }
+    }
+  });
+
+  test('a mouth that is open, wide, or nearly closed makes “ah”, “ee”, and “oo”', () => {
+    const from = (open, wide) => voice.hearVowel(voice.vowelColumn(voice.shapeOf(open, wide), { pitch: 176, size: 0.95 })).name;
+    assert.deepEqual([from(0.9, 0.12), from(0.05, 0.95), from(0.05, 0.05)], ['ah', 'ee', 'oo']);
+  });
+
+  test('silence after the “s” makes a “t”, unless it gets too long', () => {
+    assert.equal(heard({ gap: 0 })[0], 'say');
+    for (const gap of [0.06, 0.1, 0.16]) assert.equal(heard({ gap })[0], 'stay', `${gap}`);
+    assert.equal(heard({ gap: MOST_GAP })[0], 's, day');
+    assert.equal(heard({ gap: 0.1, pitch: 170, size: 0.95 })[0], 'stay', 'another voice');
+    const gap = voice.sayWord(0.1).slice((voice.HISS_ENDS + 0.03) * RATE, (voice.HISS_ENDS + 0.09) * RATE);
+    assert.ok(gap.every((value) => Math.abs(value) < 0.002), 'there really is no sound in the gap');
+  });
+
+  test('a clear sound wins against the sentence, and the sentence wins under loud noise', () => {
+    for (const often of [WITH_US, WHAT]) assert.equal(heard({ often })[0], 'say');
+    assert.equal(heard({ gap: 0.1, often: WHAT })[0], 'stay');
+    const [word, share] = heard({ loud: 0.9, often: WITH_US });
+    assert.ok(word === 'stay' && share > 0.8, `${word}, ${share}`);
+    assert.equal(heard({ loud: 0.9, often: WHAT })[0], 'say');
+    assert.ok(heard({ loud: 1 })[1] < 0.7, 'without a sentence, it can only toss a coin');
+  });
+
+  test('the tune is in the sound, and it says what the letters don’t', () => {
+    const tunes = { flat: [110, 110, 110, 110, 110], plain: [124, 128, 118, 108, 86], question: [115, 112, 110, 125, 190], you: [190, 185, 105, 98, 84], stay: [108, 108, 180, 165, 90] };
+    for (const [name, pitches] of Object.entries(tunes)) {
+      assert.equal(voice.hearTune(pitches), name);
+      const sound = voice.sayTune(pitches);
+      for (const i of [1, 3]) {
+        const at = voice.pitchAt(sound, PEGS[i]);
+        assert.ok(Math.abs(at / pitches[i] - 1) < 0.08, `${name}: ${at} instead of ${pitches[i]}`);
+      }
+    }
+  });
+
+  test('by silence it always waits as long, and by the words only where a sentence can’t be over', () => {
+    const words = 'I’d like a room with a window to the yard'.split(' ');
+    const after = (count, options) => voice.waitFor(words.slice(0, count), options);
+    assert.deepEqual([after(5, { wait: 0.4 }), after(10, { wait: 0.4 })], [0.4, 0.4]);
+    assert.deepEqual([4, 5, 6, 7, 9, 10].map((count) => after(count, { wait: 0.4, isReading: true })), [0.3, 3, 3, 0.3, 3, 0.3]);
   });
 });

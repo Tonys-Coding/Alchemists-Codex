@@ -1,0 +1,44 @@
+{
+  "title": "How AI Listens and Speaks",
+  "category": "short-courses",
+  "categoryLabel": "Short Courses",
+  "familiarity": "new",
+  "scopeNote": "3 short lessons for beginners (🟢 New): how a model turns sound into text, how it gets a voice, and how it knows when it’s its turn.",
+  "createdAt": "2027-01-01T04:50:00.000Z",
+  "updatedAt": "2027-01-01T04:50:00.000Z",
+  "form": {
+    "kind": "slate",
+    "intro": "ChatGPT hears you, answers out loud, and stops when you cut in. See how sound becomes words, how words get a voice, and why it sometimes writes what nobody said.",
+    "sketch": "voice-world",
+    "lessons": [
+      {
+        "art": "bands",
+        "minutes": 6,
+        "teaches": "How sound becomes a picture, how words are read from it, and why names and silence go wrong.",
+        "takeaway": "A model reads a picture of the sound, and guesses from it and from the context. With no sound, only the context is left."
+      },
+      {
+        "art": "spoken",
+        "minutes": 6,
+        "teaches": "How a voice is made from scratch, how to tell it the right tune, and how little it takes to copy one.",
+        "takeaway": "Text goes on as sound tokens. A few seconds of a voice are enough to go on in that voice."
+      },
+      {
+        "art": "talk",
+        "minutes": 12,
+        "hasLab": true,
+        "teaches": "How a machine knows that you’re done, and what happens when you cut in.",
+        "takeaway": "Silence alone doesn’t tell whether you’re done. The words help, and your interruption cuts its memory, too."
+      }
+    ],
+    "ending": {
+      "file": "capstone/cheatsheet.md",
+      "name": "Cheat Sheet",
+      "line": "The whole course on one page.",
+      "ready": "All three lessons on one page, for when you need them."
+    },
+    "pages": {
+      "capstone/cheatsheet.md": "Cheat Sheet"
+    }
+  }
+}

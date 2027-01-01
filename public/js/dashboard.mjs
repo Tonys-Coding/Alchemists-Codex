@@ -1,10 +1,10 @@
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=22';
-import { renderMarkdown } from './markdown.mjs?v=22';
-import { mountReview } from './quiz.mjs?v=11';
-import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=13';
+import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=23';
+import { renderMarkdown } from './markdown.mjs?v=23';
+import { mountReview } from './quiz.mjs?v=12';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=14';
 import { buildReviewQueue, dayKey, describeDay, reviewAfterQuizMiss, reviewDay } from './review.mjs?v=1';
-import { SHORT_COURSES, isShort, smallSlate, unitOf } from './slate.mjs?v=6';
+import { SHORT_COURSES, isShort, smallSlate, unitOf } from './slate.mjs?v=7';
 
 const STORAGE_KEYS = {
   lastVisited: 'codex-last-visited',
@@ -1041,6 +1041,69 @@ const PICTURES_QUIZ_BANK = [
   },
 ];
 
+const VOICE_QUIZ_BANK = [
+  {
+    id: 'voice-q1',
+    category: SHORT_COURSES,
+    topicSlug: 'listening-and-speaking',
+    lessonNumber: 1,
+    question: 'What does a model such as Whisper look at, to read words from a recording?',
+    options: ['The numbers from the microphone, one by one', 'A picture of which pitches are in the sound', 'A list of recorded words to compare with', 'How loud each second is'],
+    correctIndex: 1,
+    explanation: 'The row of numbers becomes a spectrogram first. Vowels, an “s”, and a “t” have shapes in it that can be told apart.',
+  },
+  {
+    id: 'voice-q2',
+    category: SHORT_COURSES,
+    topicSlug: 'listening-and-speaking',
+    lessonNumber: 1,
+    question: 'Nobody speaks for a while, and the transcript has a sentence there. Where does it come from?',
+    options: ['From the next speaker', 'From a voice in the next room', 'From the context alone', 'From an older recording'],
+    correctIndex: 2,
+    explanation: 'The decoder goes by the sound and the words so far. With no sound, it writes what often stands in such a place.',
+  },
+  {
+    id: 'voice-q3',
+    category: SHORT_COURSES,
+    topicSlug: 'listening-and-speaking',
+    lessonNumber: 2,
+    question: 'What does a codec do for a voice model?',
+    options: ['It packs speech into a few tokens, and unpacks them', 'It takes the noise out of a recording', 'It checks how each word is spelled', 'It decides which words are stressed'],
+    correctIndex: 0,
+    explanation: 'With tokens for sound, a model can continue a text with a voice, one token after the other.',
+  },
+  {
+    id: 'voice-q4',
+    category: SHORT_COURSES,
+    topicSlug: 'listening-and-speaking',
+    lessonNumber: 2,
+    question: 'An app reads “You stay?” aloud, and it sounds like a statement. What did it get wrong?',
+    options: ['The order of the sounds', 'The voice', 'The number of tokens', 'The tune'],
+    correctIndex: 3,
+    explanation: 'Tune, rhythm, and stress are called prosody. The letters are the same, and the model has to guess the rest.',
+  },
+  {
+    id: 'voice-q5',
+    category: SHORT_COURSES,
+    topicSlug: 'listening-and-speaking',
+    lessonNumber: 3,
+    question: 'An assistant takes its turn after 0.3 seconds of silence. What goes wrong?',
+    options: ['Every answer feels slow', 'It cuts in when you stop to think', 'It hears its own voice', 'It forgets how the talk began'],
+    correctIndex: 1,
+    explanation: 'Silence alone doesn’t tell whether you’re done. Going by the words as well helps.',
+  },
+  {
+    id: 'voice-q6',
+    category: SHORT_COURSES,
+    topicSlug: 'listening-and-speaking',
+    lessonNumber: 3,
+    question: 'You interrupt an assistant in the middle of its answer. What should its memory keep of that answer?',
+    options: ['All of it, since it was finished', 'Nothing, since you didn’t want it', 'Only what you heard', 'Only the first sentence'],
+    correctIndex: 2,
+    explanation: 'What was made but never played is thrown away. Otherwise, the model thinks it told you things that you never heard.',
+  },
+];
+
 export const QUIZ_BANKS = {
   encryption: {
     id: 'encryption',
@@ -1112,6 +1175,13 @@ export const QUIZ_BANKS = {
     topicSlug: 'pictures-and-videos',
     questions: PICTURES_QUIZ_BANK,
   },
+  voice: {
+    id: 'voice',
+    title: 'How AI Listens and Speaks',
+    category: SHORT_COURSES,
+    topicSlug: 'listening-and-speaking',
+    questions: VOICE_QUIZ_BANK,
+  },
 };
 
 function activeQuizBank() {
@@ -1136,7 +1206,7 @@ const FUTURE_ROADMAP = [
     statusLabel: 'Live · Expanding',
     pillar: 'Hands-On Mastery',
     icon: 'bolt',
-    summary: 'Many scrolls have a door that leads into a lab of its own: ciphers and handshakes in Encryption, a network you train and a map of words in Modern AI, indexes, locks, and crashes in How Databases Work, tests, merges, and gradual releases in Shipping Code Safely, a page you take apart in Chromium, an image you look through in Containers and Docker, messages you carry yourself in MCP, a world map of copies in What a CDN Does, commits lit by lanterns in What Git Stores, and mirrors full of noise in How AI Generates Pictures and Videos.',
+    summary: 'Many scrolls have a door that leads into a lab of its own: ciphers and handshakes in Encryption, a network you train and a map of words in Modern AI, indexes, locks, and crashes in How Databases Work, tests, merges, and gradual releases in Shipping Code Safely, a page you take apart in Chromium, an image you look through in Containers and Docker, messages you carry yourself in MCP, a world map of copies in What a CDN Does, commits lit by lanterns in What Git Stores, mirrors full of noise in How AI Generates Pictures and Videos, and a mask that talks in How AI Listens and Speaks.',
     impact: 'Lets you try an idea with your own hands and come back to the same line.',
   },
   {

@@ -397,6 +397,92 @@ const WALKS = {
     await v.carry([306, 104], [268, 104]);
     await v.done(6);
   }],
+  'How AI Listens and Speaks, a mask that talks': ['listening-and-speaking/lesson/3', async (v) => {
+    const shows = async (words) => {
+      for (let i = 0; i < 60; i += 1) {
+        if (await v.says(words)) return;
+        await wait(100);
+      }
+      assert.fail(`never said “${words}”`);
+    };
+    const holdMouth = () => v.drag([[90, 160]], { hold: 650 });
+    await v.press('Turn the voice off');
+    assert.ok(await v.says('Turn the voice on'));
+    await v.carry([90, 162], [59, 187]);
+    await holdMouth();
+    await shows('That’s an “ah”');
+    await v.carry([90, 150], [138, 111]);
+    await holdMouth();
+    await shows('it’s an “ee”');
+    await notYet(v, 0, 'the “oo” is missing');
+    await v.carry([130, 150], [74, 150]);
+    await holdMouth();
+    await shows('Three mouths, three pictures');
+    await v.done(1);
+
+    await v.carry([116, 308], [36, 308]);
+    await shows('your throat is too short');
+    await v.carry([90, 150], [138, 111]);
+    await notYet(v, 1, 'an “ee”, but not in the voice of the guest');
+    await v.carry([226, 308], [307, 308]);
+    await v.done(2);
+
+    await v.carry([150, 80], [156, 80]);
+    await shows('too short to notice');
+    await v.carry([150, 80], [265, 80]);
+    await shows('the word falls apart');
+    await notYet(v, 2, 'that gap is too long for a “t”');
+    await v.carry([265, 80], [180, 80]);
+    await v.done(3);
+
+    await v.touch(259, 281);
+    await shows('the ear believes it');
+    await v.touch(259, 320);
+    await v.carry([24, 303], [138, 303]);
+    await shows('it fits this sentence, too');
+    await notYet(v, 3, 'that sentence expects “say”');
+    await v.touch(259, 281);
+    await v.done(4);
+
+    await v.carry([42, 120], [300, 120]);
+    await shows('on the same pitch');
+    await notYet(v, 4, 'a flat line asks nothing');
+    await v.carry([296, 120], [296, 50]);
+    await v.done(5);
+
+    /** Speak until so many words are out, by the Enter key. */
+    const speakTo = (count) =>
+      v.page.evaluate(async (wanted) => {
+        const horn = document.querySelector('dialog.room[open] .mask-tube');
+        const enter = () => horn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        enter();
+        const said = () => horn.parentNode.querySelector('.mask-script').parentNode.querySelectorAll('.mask-said-word').length;
+        while (said() < wanted) await new Promise((resolve) => setTimeout(resolve, 10));
+        if (wanted < 10) enter();
+      }, count);
+    await v.drag([[240, 297]], { hold: 1400 });
+    await shows('all it goes by. So it cut in');
+    await v.slide(1.6);
+    await speakTo(5);
+    await wait(1100);
+    await speakTo(10);
+    await shows('With silence alone, you get one or the other');
+    await notYet(v, 5, 'that answer took too long');
+    await v.press('The words, too', '.room-choice button');
+    await speakTo(4);
+    await shows('sounds like a whole sentence');
+    await v.press('Start over');
+    await speakTo(5);
+    await wait(1100);
+    await speakTo(10);
+    await v.done(6);
+
+    await v.drag([[240, 297]], { hold: 3700 });
+    await shows('It’s talking now');
+    await v.touch(240, 297);
+    await shows('hasn’t told you the price yet');
+    await v.done(7);
+  }],
 };
 
 walkRooms('The labs of the short courses', 'short-courses', WALKS);

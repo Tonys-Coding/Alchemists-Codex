@@ -5110,6 +5110,317 @@
   stroke-width: 2.5;
 }
 
+/* ---------- The Talking Mask: sounds, and the pictures of them ---------- */
+
+.mask-frame {
+  fill: var(--r-brass-dark);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.mask-inner {
+  fill: var(--r-night);
+  stroke: var(--r-brass-lit);
+  stroke-width: 1.5;
+}
+
+.mask-roll.is-dim > image {
+  opacity: 0.5;
+}
+
+.mask-green {
+  fill: oklch(47% 0.075 142);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.mask-leaf {
+  fill: oklch(54% 0.085 140);
+  stroke: oklch(29% 0.045 146);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+
+  &.is-back {
+    fill: oklch(40% 0.07 146);
+  }
+
+  &.is-nose {
+    fill: oklch(61% 0.09 136);
+  }
+}
+
+.mask-socket {
+  fill: var(--r-night);
+}
+
+.mask-eye {
+  fill: var(--r-brass-lit);
+}
+
+.mask-ring {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.mask-mouth {
+  fill: var(--r-shadow);
+}
+
+.mask-corner {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.mask-jaw {
+  cursor: grab;
+
+  &:is(.is-held, :focus-visible) > .mask-corner {
+    fill: var(--r-brass-lit);
+    stroke: var(--r-light);
+  }
+}
+
+.mask-note {
+  fill: var(--r-parchment);
+  stroke: var(--r-parchment-dark);
+  stroke-width: 2;
+}
+
+.mask-note-head {
+  fill: var(--r-ink-soft);
+}
+
+.mask-said {
+  fill: var(--r-ink);
+  font: 600 19px var(--font-display, serif);
+  text-anchor: middle;
+}
+
+.mask-guess {
+  fill: var(--r-wax-dark);
+  text-decoration: underline;
+}
+
+.mask-seam {
+  fill: none;
+  stroke: var(--r-brass-lit);
+  stroke-width: 1.5;
+}
+
+.mask-board {
+  fill: var(--r-wood);
+  stroke: var(--r-wood-lit);
+  stroke-width: 1.5;
+}
+
+.mask-tag {
+  & > .mask-word {
+    fill: var(--r-light);
+  }
+
+  &.is-lit > .mask-board {
+    fill: var(--r-brass);
+    stroke: var(--r-brass-lit);
+  }
+
+  &.is-lit > .mask-word {
+    fill: var(--r-ink);
+  }
+
+  &:focus-visible > .mask-board {
+    stroke: var(--r-light);
+    stroke-width: 2.5;
+  }
+}
+
+.mask-rail {
+  fill: none;
+  stroke: var(--r-iron);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.mask-knob {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.mask-ridge {
+  fill: none;
+  stroke: var(--r-brass-dark);
+  stroke-width: 1.5;
+}
+
+.mask-grip,
+.mask-peg {
+  cursor: grab;
+
+  &:is(.is-held, :focus-visible) > .mask-knob {
+    fill: var(--r-brass-lit);
+    stroke: var(--r-light);
+    stroke-width: 2.5;
+  }
+}
+
+.mask-head {
+  fill: none;
+  stroke: var(--r-light);
+  stroke-width: 2;
+
+  &.is-now {
+    stroke: var(--r-wax-lit);
+  }
+}
+
+.mask-part {
+  cursor: grab;
+}
+
+.mask-part-edge {
+  fill: transparent;
+  stroke: var(--r-glass);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.mask-part:is(.is-held, :focus-visible) > .mask-part-edge {
+  stroke: var(--r-light);
+  stroke-width: 2.5;
+}
+
+.mask-pull,
+.mask-bracket {
+  fill: none;
+  stroke: var(--r-glass);
+  stroke-width: 2;
+}
+
+.mask-meter {
+  fill: var(--r-night);
+  stroke: var(--r-iron);
+  stroke-width: 1;
+}
+
+.mask-fill {
+  fill: var(--r-brass);
+}
+
+.mask-staff {
+  fill: none;
+  stroke: var(--r-light-soft);
+  stroke-width: 1;
+  opacity: 0.25;
+}
+
+.mask-tune {
+  fill: none;
+  stroke: var(--r-brass-lit);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.mask-script {
+  font: 500 14px var(--font-body, serif);
+}
+
+.mask-plate {
+  fill: var(--r-night);
+  opacity: 0.62;
+}
+
+.mask-later {
+  fill: var(--r-light-soft);
+  opacity: 0.78;
+}
+
+.mask-said-word {
+  fill: var(--r-light);
+}
+
+.mask-gone {
+  fill: oklch(77% 0.11 32);
+  text-decoration: line-through;
+}
+
+.mask-speech {
+  fill: var(--r-glass);
+
+  &.is-mask {
+    fill: var(--r-brass);
+  }
+}
+
+.mask-made {
+  fill: none;
+  stroke: var(--r-brass);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.mask-lost {
+  fill: none;
+  stroke: var(--r-wax-lit);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.mask-sand {
+  fill: none;
+  stroke: var(--r-brass-lit);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.mask-tube {
+  cursor: pointer;
+
+  &.is-lit > .mask-tube-edge {
+    fill: var(--r-wax-lit);
+  }
+
+  &:focus-visible > .mask-tube-edge {
+    stroke: var(--r-light);
+    stroke-width: 3;
+  }
+}
+
+.mask-tube-edge {
+  fill: var(--r-wax);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.mask-horn {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+
+  &.is-mouth {
+    fill: var(--r-night);
+    stroke: var(--r-brass-lit);
+    stroke-width: 2.5;
+  }
+}
+
+.mask-wire {
+  fill: none;
+  stroke: var(--r-glass);
+  stroke-width: 1;
+}
+
+.mask-beside {
+  fill: var(--r-ink-soft);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.room-field.is-off {
+  opacity: 0.45;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .door-leaf,
   .git-cord,

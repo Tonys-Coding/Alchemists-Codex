@@ -173,8 +173,7 @@ const WALKS = {
     await pressUntil(v, 'Run the test', 2, 40, 60);
     await v.done(2);
     await v.slide(6);
-    await v.press('ten');
-    await wait(400);
+    await pressUntil(v, 'ten', 3, 12, 400); // chance decides, and now and then one of the ten lands outside
     await v.done(3);
   }],
   'three pipes': [13, async (v) => {

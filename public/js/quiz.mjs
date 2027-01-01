@@ -1,6 +1,6 @@
 /** Sage's scrolls on the page: one question at a time, an answer you can't take back, and why it was right. */
 import { escapeHtml } from './lab-log.mjs?v=2';
-import { renderInline } from './markdown.mjs?v=22';
+import { renderInline } from './markdown.mjs?v=23';
 import { isClose, parseQuiz, questionsForReview, ratingFor } from './quiz-text.mjs?v=1';
 
 const SAVED_PREFIX = 'codex-scroll-quiz:';

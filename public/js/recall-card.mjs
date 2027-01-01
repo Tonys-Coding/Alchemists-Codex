@@ -1,4 +1,4 @@
-import { renderMarkdown } from './markdown.mjs?v=22';
+import { renderMarkdown } from './markdown.mjs?v=23';
 import { RATINGS, dayKey, describeDay, rateReview } from './review.mjs?v=1';
 
 /** What the learner compares their own answer with. Shown only once they ask for it. */
