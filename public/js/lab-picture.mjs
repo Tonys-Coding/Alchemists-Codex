@@ -1,6 +1,6 @@
 /** Modern AI, lesson 10: decide how much of a photo is sent, and see exactly what is left of it. */
 import { pictureTokens } from './ai-engine.mjs?v=1';
-import { redraw } from './lab-pieces.mjs?v=3';
+import { redraw } from './lab-pieces.mjs?v=4';
 import { backRoom, clamp, group, label, makeStage, onDrag, set, shape } from './lab-scene.mjs?v=2';
 
 const PHOTO = { width: 1400, height: 1900 };

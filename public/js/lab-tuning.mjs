@@ -1,7 +1,7 @@
 /** Modern AI, lesson 11: train a finished network further on eight names, too far, and back to the best moment. */
 import { LetterNet, describeWriting, examplesFrom, unpackWeights } from './ai-engine.mjs?v=1';
 import { OTHER_STARS, PLANTS, PLANT_NET, STARS } from './ai-numbers.mjs?v=1';
-import { redraw } from './lab-pieces.mjs?v=3';
+import { redraw } from './lab-pieces.mjs?v=4';
 import { asSlider, backRoom, clamp, group, label, makeStage, onDrag, shape } from './lab-scene.mjs?v=2';
 
 const RATE = 0.05;

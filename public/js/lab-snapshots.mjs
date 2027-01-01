@@ -1,6 +1,6 @@
 /** Databases, lesson 11: move a commit along a timeline and see what each isolation level sees. */
 import { leaveCall, LEVELS, ON_CALL, READS_AT, readTwice } from './database-engine.mjs?v=2';
-import { redraw, showIf } from './lab-pieces.mjs?v=3';
+import { redraw, showIf } from './lab-pieces.mjs?v=4';
 import { asSlider, backRoom, clamp, group, label, makeStage, onDrag, shape } from './lab-scene.mjs?v=2';
 
 const xAt = (time) => 24 + time * 3.12;

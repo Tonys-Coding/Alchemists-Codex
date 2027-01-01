@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { projection } from '../public/js/lab-world.mjs';
 import { wait, walkRooms } from './room-visitor.mjs';
 
 const stop = (index) => 36 + index * 72;
@@ -207,6 +208,76 @@ const WALKS = {
 
     await v.press('The round', '.room-choice button');
     assert.ok(await v.says('carry the messages again'));
+  }],
+  'What a CDN Does, copies on a map, a timeline, and a key': ['cdn/lesson/2', async (v) => {
+    const { toPoint } = projection({ left: 6, top: 6, width: 348 });
+    const head = (place) => {
+      const [x, y] = toPoint(place);
+      return [x, y - 17]; // a server is held by its head, above the place it stands on
+    };
+    const home = (i) => [22 + i * 30, 143];
+    const sendFrom = async (index) => {
+      await v.touch(200, 214 + index * 29);
+      await wait(2600);
+    };
+    await v.touch(200, 214);
+    await wait(2600);
+    assert.ok(await v.says('three times over: 617 ms'));
+    await v.carry(home(0), head([120, -25]));
+    assert.ok(await v.says('so go closer'));
+    await v.carry(head([120, -25]), head([147, -32]));
+    assert.ok(await v.says('no copy yet'));
+    await sendFrom(0);
+    assert.ok(await v.says('A miss'));
+    await notYet(v, 0, 'the first page still came from Virginia');
+    await sendFrom(0);
+    await v.done(1);
+
+    await v.carry(home(1), head([100, 28]));
+    assert.ok(await v.says('places are still over the line'));
+    await v.carry(home(2), head([-38, -8]));
+    assert.ok(await v.says('need copies'));
+    await notYet(v, 1, 'the new servers have no copies');
+    await v.press('Send everyone');
+    await v.done(2);
+
+    const x = (time) => 24 + time * 1.04;
+    const age = (seconds) => [x(3 + seconds), 137];
+    const stale = (seconds) => [x(3 + seconds), 189];
+    await v.carry(age(20), age(150));
+    assert.ok(await v.says('can be 150 seconds old'));
+    await notYet(v, 2, 'few requests, but old prices');
+    await v.carry(age(150), age(55));
+    await v.done(3);
+
+    await v.carry(stale(55), stale(150));
+    assert.ok(await v.says('After a quiet time'));
+    await v.carry(stale(150), stale(88));
+    await v.done(4);
+
+    const spot = (time) => [x(time), 163];
+    await v.carry([134, 356], spot(78));
+    assert.ok(await v.says('Too early'));
+    await v.carry(spot(78), spot(96));
+    await v.carry([226, 356], spot(213));
+    assert.ok(await v.says('that took 6 requests'));
+    await notYet(v, 4, 'the copies still run out by themselves');
+    await v.carry(age(55), age(150));
+    await v.done(5);
+
+    const tear = (at) => v.carry([at, 39], [at, 95]);
+    await tear(300); // the cookie
+    assert.ok(await v.says('Gwen opened the account page, and saw Finn’s'));
+    await tear(130); // the campaign
+    await tear(44); // the path
+    assert.ok(await v.says('wanted the opening hours, and got the menu'));
+    await v.carry([44, 95], [44, 39]);
+    await notYet(v, 5, 'Gwen still sees another account');
+    await v.carry([306, 369], [60, 230]);
+    await v.done(6);
+
+    await v.press('Map', '.room-choice button');
+    assert.ok(await v.says('Move the servers'));
   }],
 };
 

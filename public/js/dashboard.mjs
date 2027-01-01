@@ -1,10 +1,10 @@
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=19';
-import { renderMarkdown } from './markdown.mjs?v=19';
-import { mountReview } from './quiz.mjs?v=8';
-import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=10';
+import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=20';
+import { renderMarkdown } from './markdown.mjs?v=20';
+import { mountReview } from './quiz.mjs?v=9';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=11';
 import { buildReviewQueue, dayKey, describeDay, reviewAfterQuizMiss, reviewDay } from './review.mjs?v=1';
-import { SHORT_COURSES, isShort, smallSlate, unitOf } from './slate.mjs?v=3';
+import { SHORT_COURSES, isShort, smallSlate, unitOf } from './slate.mjs?v=4';
 
 const STORAGE_KEYS = {
   lastVisited: 'codex-last-visited',
@@ -26,8 +26,8 @@ const CURATED_REALMS = [
     label: 'Short Courses',
     tagline: 'One to three short lessons each, on something you already use.',
     blueprints: [
-      { title: 'What a CDN Does', familiarity: 'new', scope: 'Copies close to the reader, how long they stay fresh, and what runs at the edge.' },
       { title: 'What Git Stores', familiarity: 'new', scope: 'Commits, trees, and branches as files you can open, and what a merge really does with them.' },
+      { title: 'What WebAssembly Is', familiarity: 'new', scope: 'Programs from Rust and C++ in the browser, as in Figma, and when that beats JavaScript.' },
     ],
   },
   {
@@ -852,6 +852,69 @@ const MCP_QUIZ_BANK = [
   },
 ];
 
+const CDN_QUIZ_BANK = [
+  {
+    id: 'cdn-q1',
+    category: SHORT_COURSES,
+    topicSlug: 'cdn',
+    lessonNumber: 1,
+    question: 'In Sydney, a page takes 600 milliseconds to begin. Why is a faster server no help?',
+    options: ['The browser in Sydney is too slow for it', 'Most of the time goes into the distance', 'It would need a new domain name first', 'The page has too many pictures'],
+    correctIndex: 1,
+    explanation: 'Connecting, encrypting, and asking are three round trips. Only a server that’s closer makes them shorter.',
+  },
+  {
+    id: 'cdn-q2',
+    category: SHORT_COURSES,
+    topicSlug: 'cdn',
+    lessonNumber: 1,
+    question: 'The edge has no copy of a page, and asks your server for it. What is that called?',
+    options: ['A purge', 'A round trip', 'A miss', 'An anycast'],
+    correctIndex: 2,
+    explanation: 'The reader waits for one long trip more, and the edge keeps a copy for the next one.',
+  },
+  {
+    id: 'cdn-q3',
+    category: SHORT_COURSES,
+    topicSlug: 'cdn',
+    lessonNumber: 2,
+    question: 'A page comes with max-age=60, stale-while-revalidate=30. A reader opens it 70 seconds after the edge got its copy. What happens?',
+    options: ['They get the old copy at once, and the edge gets a new one', 'They wait until your server has sent a new page', 'They see an error until the copy is fresh again', 'They get a page without any styles'],
+    correctIndex: 0,
+    explanation: 'The copy is stale, but it may still be used for 30 seconds. The new one is fetched in the background.',
+  },
+  {
+    id: 'cdn-q4',
+    category: SHORT_COURSES,
+    topicSlug: 'cdn',
+    lessonNumber: 2,
+    question: 'Why may a file such as main-B7f2kQ9x.js stay in every browser for a year?',
+    options: ['Browsers check its content once a day', 'JavaScript never changes after a build', 'The edge purges it from the browsers', 'A new version gets a new name'],
+    correctIndex: 3,
+    explanation: 'The end of the name is a fingerprint of the content. The HTML points to the new name, so nobody asks for the old one.',
+  },
+  {
+    id: 'cdn-q5',
+    category: SHORT_COURSES,
+    topicSlug: 'cdn',
+    lessonNumber: 3,
+    question: 'Which header keeps a page with somebody’s orders out of every cache?',
+    options: ['Cache-Control: no-cache', 'Cache-Control: no-store', 'Cache-Control: immutable', 'Cache-Control: max-age=60'],
+    correctIndex: 1,
+    explanation: 'With no-store, nobody keeps it. In spite of its name, no-cache lets a copy be kept, as long as it’s checked before each use.',
+  },
+  {
+    id: 'cdn-q6',
+    category: SHORT_COURSES,
+    topicSlug: 'cdn',
+    lessonNumber: 3,
+    question: 'A function asks a database in Frankfurt five times for each page. Where should it run?',
+    options: ['In the city closest to each reader', 'In the reader’s own browser', 'Close to Frankfurt', 'In every city at the same time'],
+    correctIndex: 2,
+    explanation: 'Then one trip is long, and five are short. Code belongs close to its data, and copies close to the reader.',
+  },
+];
+
 export const QUIZ_BANKS = {
   encryption: {
     id: 'encryption',
@@ -902,6 +965,13 @@ export const QUIZ_BANKS = {
     topicSlug: 'mcp',
     questions: MCP_QUIZ_BANK,
   },
+  cdn: {
+    id: 'cdn',
+    title: 'What a CDN Does',
+    category: SHORT_COURSES,
+    topicSlug: 'cdn',
+    questions: CDN_QUIZ_BANK,
+  },
 };
 
 function activeQuizBank() {
@@ -926,7 +996,7 @@ const FUTURE_ROADMAP = [
     statusLabel: 'Live · Expanding',
     pillar: 'Hands-On Mastery',
     icon: 'bolt',
-    summary: 'Many scrolls have a door that leads into a lab of its own: ciphers and handshakes in Encryption, a network you train and a map of words in Modern AI, indexes, locks, and crashes in How Databases Work, tests, merges, and gradual releases in Shipping Code Safely, a page you take apart in Chromium, an image you look through in Containers and Docker, and messages you carry yourself in MCP.',
+    summary: 'Many scrolls have a door that leads into a lab of its own: ciphers and handshakes in Encryption, a network you train and a map of words in Modern AI, indexes, locks, and crashes in How Databases Work, tests, merges, and gradual releases in Shipping Code Safely, a page you take apart in Chromium, an image you look through in Containers and Docker, messages you carry yourself in MCP, and a world map of copies in What a CDN Does.',
     impact: 'Lets you try an idea with your own hands and come back to the same line.',
   },
   {

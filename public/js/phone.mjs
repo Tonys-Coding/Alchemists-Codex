@@ -3,11 +3,11 @@
  * Its screens are its own. What is saved, and how, is shared with the desktop version.
  */
 import { escapeHtml } from './lab-log.mjs?v=2';
-import { api } from './api.mjs?v=6';
-import { QUIZ_BANKS, saveLastVisited, scoreQuizAnswer } from './dashboard.mjs?v=22';
+import { api } from './api.mjs?v=7';
+import { QUIZ_BANKS, saveLastVisited, scoreQuizAnswer } from './dashboard.mjs?v=23';
 import { openForVisitors, visit } from './lab-room.mjs?v=5';
-import { comparePart, fileScreen, finishPart, finishedSheet, lessonScreen, liftTitle, listSections, tidyHeadings } from './phone-lesson.mjs?v=11';
-import { lessonCard, numberStops } from './course-form.mjs?v=6';
+import { comparePart, fileScreen, finishPart, finishedSheet, lessonScreen, liftTitle, listSections, tidyHeadings } from './phone-lesson.mjs?v=12';
+import { lessonCard, numberStops } from './course-form.mjs?v=7';
 import { ICONS, plainSubject, row } from './phone-parts.mjs?v=6';
 import {
   cardPath,
@@ -29,8 +29,8 @@ import {
   searchScreen,
   todayScreen,
   youScreen,
-} from './phone-screens.mjs?v=11';
-import { mountQuestions, mountReview } from './quiz.mjs?v=8';
+} from './phone-screens.mjs?v=12';
+import { mountQuestions, mountReview } from './quiz.mjs?v=9';
 import { closeSheet, dropSheets, makeDraggable, openSheet } from './phone-sheet.mjs?v=4';
 import {
   bindTypeScaleControls,
@@ -40,7 +40,7 @@ import {
   stepTypeScale,
 } from './reader.mjs?v=12';
 import { buildReviewQueue, dayKey } from './review.mjs?v=1';
-import { isShort } from './slate.mjs?v=3';
+import { isShort } from './slate.mjs?v=4';
 import { chooseScheme, getRenderedScheme, readStoredScheme } from './theme.mjs?v=2';
 
 const TABS = [

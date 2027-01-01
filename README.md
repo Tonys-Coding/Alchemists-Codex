@@ -119,7 +119,7 @@ Lessons are written with a few set pieces, each a fenced block:
 
 ## Short Courses
 
-Everything in the `short-courses` category is a short course: one to three lessons of up to 800 words, quiz included, and one lab at most in the whole course. What it explains is tied to tools, software, and ideas people use today, all the way through and never in a section of their own. So far there are three: Chromium, Containers and Docker, and MCP.
+Everything in the `short-courses` category is a short course: one to three lessons of up to 800 words, quiz included, and one lab at most in the whole course. What it explains is tied to tools, software, and ideas people use today, all the way through and never in a section of their own. So far there are four: Chromium, Containers and Docker, MCP, and What a CDN Does.
 
 A regular course is written on parchment, and a short one in chalk, on a slate in a wooden frame. `public/js/slate.mjs` and `public/styles/slate.css` give every course in the category that look, including the ones learners add. `form.lessons` in `meta.json` says for each lesson what it teaches, how many minutes it takes, and whether it has the lab.
 
@@ -144,6 +144,7 @@ A scroll has a lab when working with something by hand explains it better than t
 - **Chromium (1 lab):** `chromium-page` in lesson 2. One page is pulled from text to screen, turned, and kept moving while it’s busy. Its small browser engine is `public/js/chromium-engine.mjs`, with no page code.
 - **Containers and Docker (1 lab):** `containers-layers` in lesson 2. An image is built with a cache, tilted to see between its layers, packed in two stages, and run as three containers. The model behind it is `public/js/container-engine.mjs`, with no page code.
 - **MCP: How AI Uses Tools (1 lab):** `mcp-messenger` in lesson 3. The learner is the app: they carry every message between a guest, a model, and two servers, read hidden orders in tool descriptions through a lens, and close one of three taps for each job, so that nothing can be stolen. The model behind it is `public/js/mcp-engine.mjs`, with no page code.
+- **What a CDN Does (1 lab):** `cdn-keeper` in lesson 2. The learner puts servers on a map of the world while every reader's waiting time changes under their finger, pulls on a copy to say how long it stays, and tears parts off a cache key until the right readers share one. The rules behind it are in `public/js/cdn-engine.mjs`, with no page code.
 
 ### Labs With a Room
 

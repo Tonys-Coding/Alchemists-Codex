@@ -1,6 +1,6 @@
 /** Databases, lesson 4: join two tables by hand, then add the parts of a query and watch the rows. */
 import { CUSTOMERS, ORDERS, runQuery, writeQuery } from './database-engine.mjs?v=2';
-import { redraw, showIf, sprite, thread } from './lab-pieces.mjs?v=3';
+import { redraw, showIf, sprite, thread } from './lab-pieces.mjs?v=4';
 import { asButton, backRoom, group, label, makeStage, onDrag, onTap, pause, shape } from './lab-scene.mjs?v=2';
 
 const customerAt = (i) => [76, 62 + i * 66];

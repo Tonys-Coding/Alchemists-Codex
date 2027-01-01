@@ -4222,6 +4222,404 @@
   stroke: var(--r-light);
 }
 
+/* ---------- CDN: a map, a timeline, and a key ---------- */
+
+.cdn-sea {
+  fill: oklch(83% 0.045 205);
+}
+
+.cdn-grid {
+  fill: none;
+  stroke: oklch(62% 0.05 215);
+  stroke-width: 0.6;
+  opacity: 0.6;
+}
+
+.cdn-land {
+  fill: var(--r-parchment);
+  stroke: var(--r-wood);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.cdn-frame {
+  fill: none;
+  stroke: var(--r-wood-dark);
+  stroke-width: 4;
+}
+
+.cdn-place {
+  fill: var(--r-ink);
+  font: 700 9.5px/1 var(--font-ui);
+  paint-order: stroke;
+  stroke: oklch(91% 0.045 84 / 0.75);
+  stroke-width: 2.5px;
+  pointer-events: none;
+}
+
+.cdn-origin {
+  fill: var(--r-wax);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+
+  & > .cdn-origin-door {
+    fill: var(--r-brass-lit);
+    stroke: none;
+  }
+
+  & > .cdn-place {
+    fill: var(--r-ink);
+    stroke: oklch(91% 0.045 84 / 0.75);
+    stroke-width: 2.5px;
+  }
+}
+
+.cdn-dot {
+  fill: var(--r-moss-dark);
+  stroke: var(--r-light);
+  stroke-width: 1.5;
+}
+
+.cdn-reader.is-late > .cdn-dot {
+  fill: var(--r-wax);
+}
+
+.cdn-reader:hover > .cdn-dot {
+  stroke: var(--r-shadow);
+  stroke-width: 2.5;
+}
+
+.cdn-link {
+  fill: none;
+  stroke: var(--r-moss-dark);
+  stroke-width: 1.8;
+
+  &.is-late {
+    stroke: var(--r-wax);
+    stroke-dasharray: 5 3;
+  }
+}
+
+.cdn-pulse {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+
+  &.is-asking {
+    fill: var(--r-wax-lit);
+  }
+
+  &.is-page {
+    fill: var(--r-light);
+  }
+}
+
+.cdn-landing {
+  fill: none;
+  stroke: var(--r-wax-dark);
+  stroke-width: 2;
+}
+
+.cdn-extra {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 1;
+}
+
+.cdn-pin {
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+/* What a finger can take hold of is larger than what it sees. */
+.cdn-grasp {
+  fill: transparent;
+  stroke: none;
+}
+
+.cdn-pin-tip,
+.cdn-pin-head {
+  fill: var(--r-iron-lit);
+}
+
+.cdn-pin-mark {
+  fill: none;
+  stroke: var(--r-iron-dark);
+}
+
+.cdn-pin.has-copy > :is(.cdn-pin-tip, .cdn-pin-head),
+.cdn-emblem .cdn-pin > :is(.cdn-pin-tip, .cdn-pin-head) {
+  fill: var(--r-brass);
+}
+
+.cdn-pin.has-copy > .cdn-pin-mark,
+.cdn-emblem .cdn-pin-mark {
+  fill: var(--r-light);
+  stroke: var(--r-shadow);
+}
+
+.cdn-pin.is-held > .cdn-pin-head {
+  stroke: var(--r-light);
+  stroke-width: 2.5;
+}
+
+.cdn-bar {
+  stroke: var(--r-shadow);
+  stroke-width: 0.8;
+
+  &.is-connect {
+    fill: var(--r-glass);
+  }
+
+  &.is-encrypt {
+    fill: var(--r-brass);
+  }
+
+  &.is-ask {
+    fill: var(--r-moss);
+  }
+
+  &.is-fetch {
+    fill: var(--r-wax-lit);
+  }
+}
+
+.cdn-row.is-idle {
+  opacity: 0.5;
+}
+
+.cdn-row.is-late > .s-small:last-child {
+  fill: oklch(78% 0.13 32);
+}
+
+.cdn-limit {
+  fill: none;
+  stroke: var(--r-brass-lit);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.cdn-stand {
+  fill: none;
+  stroke: var(--r-brass-dark);
+  stroke-width: 5;
+}
+
+.cdn-globe {
+  fill: var(--r-glass);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.cdn-sheet {
+  fill: var(--r-parchment);
+  stroke: var(--r-wood-dark);
+  stroke-width: 2;
+}
+
+.cdn-code {
+  fill: var(--r-ink);
+  font: 700 12px/1 var(--font-mono);
+  pointer-events: none;
+
+  &.is-soft {
+    fill: var(--r-ink-soft);
+  }
+
+  &.is-tiny {
+    font-size: 10.5px;
+  }
+
+  &.is-wax {
+    fill: var(--r-wax-dark);
+  }
+}
+
+.cdn-price,
+.cdn-visit {
+  stroke: var(--r-shadow);
+  stroke-width: 1;
+
+  &.is-0 {
+    fill: var(--r-brass);
+  }
+
+  &.is-1 {
+    fill: var(--r-glass);
+  }
+
+  &.is-2 {
+    fill: var(--r-moss);
+  }
+
+  &.is-stale {
+    opacity: 0.45;
+    stroke-dasharray: 3 2;
+  }
+}
+
+.cdn-visit.is-old {
+  stroke: var(--r-wax-lit);
+  stroke-width: 2.4;
+}
+
+.cdn-shelf {
+  fill: var(--r-night);
+  stroke: var(--r-wood-lit);
+  stroke-width: 1.5;
+}
+
+.cdn-ask {
+  fill: none;
+  stroke: var(--r-wax-lit);
+  stroke-width: 2.2;
+
+  &.is-quiet {
+    stroke: var(--r-brass-lit);
+    stroke-width: 1.6;
+    stroke-dasharray: 3 3;
+  }
+}
+
+.cdn-axis {
+  fill: none;
+  stroke: var(--r-light-soft);
+  stroke-width: 1;
+}
+
+.cdn-plaque {
+  fill: var(--r-wood-dark);
+  stroke: var(--r-wood-lit);
+  stroke-width: 1.5;
+}
+
+.cdn-counter.is-over > .cdn-plaque {
+  fill: var(--r-wax-dark);
+  stroke: var(--r-wax-lit);
+}
+
+.cdn-counter.is-fine > .cdn-plaque {
+  stroke: var(--r-moss);
+  stroke-width: 2.5;
+}
+
+.cdn-stem {
+  fill: none;
+  stroke: var(--r-light);
+  stroke-width: 2.5;
+}
+
+.cdn-knob-head {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.cdn-knob-mark {
+  fill: none;
+  stroke: var(--r-shadow);
+  stroke-width: 1.2;
+}
+
+.cdn-knob.is-held > .cdn-knob-head {
+  fill: var(--r-brass-lit);
+}
+
+.cdn-over,
+.cdn-knob > .s-tiny {
+  paint-order: stroke;
+  stroke: var(--r-night);
+  stroke-width: 3px;
+}
+
+.cdn-cut {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 2.5;
+
+  .cdn-purge.is-placed > & {
+    stroke: var(--r-wax-lit);
+  }
+}
+
+.cdn-purge-head {
+  fill: var(--r-wax);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.cdn-purge-mark {
+  fill: none;
+  stroke: var(--r-light);
+  stroke-width: 2.5;
+}
+
+.cdn-slot {
+  fill: oklch(10% 0.02 48 / 0.35);
+  stroke: var(--r-brass-dark);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.cdn-tag.is-out {
+  opacity: 0.75;
+}
+
+.cdn-tag.is-held > .cdn-sheet {
+  stroke: var(--r-brass-lit);
+}
+
+.cdn-card {
+  fill: var(--r-parchment);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+
+  &.is-under {
+    fill: var(--r-parchment-dark);
+  }
+
+  .cdn-pile.is-unkept > & {
+    fill: var(--r-parchment-dark);
+    stroke: var(--r-wax);
+    stroke-dasharray: 5 3;
+  }
+
+  .cdn-pile.is-near > & {
+    stroke: var(--r-wax-lit);
+    stroke-width: 3;
+  }
+}
+
+.cdn-face {
+  fill: var(--r-moss-dark);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+  pointer-events: none;
+
+  &.is-wrong {
+    fill: var(--r-wax);
+    stroke: var(--r-wax-lit);
+    stroke-width: 2.5;
+  }
+}
+
+.cdn-initial {
+  fill: var(--r-light);
+  stroke: none;
+  font: 700 11px/1 var(--font-ui);
+}
+
+.cdn-stamp-face {
+  fill: var(--r-wax);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.cdn-stamp:is(.is-ready, .is-held) > .cdn-stamp-face {
+  stroke: var(--r-brass-lit);
+  stroke-width: 3;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .door-leaf {
     transition: none;

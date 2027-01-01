@@ -3,8 +3,8 @@
  * read what tool descriptions hide, and turn taps until nothing can be stolen. The last two are in lab-taps.mjs.
  */
 import { QUESTION_NAMES, SERVERS, begin, deliver } from './mcp-engine.mjs?v=1';
-import { inkScene, tapsScene } from './lab-taps.mjs?v=1';
-import { redraw, showIf, sprite } from './lab-pieces.mjs?v=3';
+import { inkScene, tapsScene } from './lab-taps.mjs?v=2';
+import { inScenes, redraw, showIf, sprite } from './lab-pieces.mjs?v=4';
 import { asButton, backRoom, clamp, group, label, makeStage, onDrag, pause, set, shape } from './lab-scene.mjs?v=2';
 
 const HEIGHT = 392;
@@ -136,7 +136,7 @@ function roundScene(room, stage) {
       atLeft(head, 12 - width / 2, 14 - height / 2, 's-tiny mcp-from'),
       ...lines.map(([text, look], i) => atLeft(text, 12 - width / 2, 30 - height / 2 + i * 15, look))
     );
-    const me = { ...sprite(el, 180, TRAY.middle), letter };
+    const me = Object.assign(sprite(el, 180, TRAY.middle), { letter });
     asButton(el, `${head}: ${lines.map(([text]) => text).join(' ')}. Arrow up takes it to the model, left to the guest, down to stock, right to calendar.`, () => room.say(HINTS[letter.kind]));
     el.addEventListener('keydown', (event) => {
       if (!KEYS[event.key]) return;
@@ -276,36 +276,7 @@ function buildLab(room) {
   const stage = makeStage({ height: HEIGHT, name: 'You, the app, between a guest, a model, and its tools' });
   stage.append(backRoom({ height: HEIGHT, light: [180, 170, 250] }));
   room.stage.append(stage);
-  const scenes = [];
-  let open = null;
-
-  function enter(index, task) {
-    if (open !== null && open !== index) scenes[open].hide();
-    scenes[index] ||= SCENES[index][1](room, stage);
-    open = index;
-    scenes[index].show(task);
-    addWays();
-  }
-
-  /** Once everything is done, the way back to each part of the lab stands under it. */
-  function addWays() {
-    if (!SCENE_OF.every((_, goal) => room.isMet(goal))) return;
-    room.bench.choice({
-      name: 'Go back to',
-      options: SCENES.map(([name], i) => [String(i), name]),
-      value: String(open),
-      pick: (index) => enter(Number(index), SCENE_OF.lastIndexOf(Number(index))),
-    });
-  }
-
-  const { reach } = room;
-  room.reach = (goal) => {
-    const isNew = !room.isMet(goal);
-    reach(goal);
-    if (isNew) addWays();
-  };
-  room.onTask = (task) => enter(SCENE_OF[task], task);
-  enter(0, 0);
+  inScenes(room, stage, SCENES, SCENE_OF);
 }
 
 export const messengerLab = {

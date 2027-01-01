@@ -1,6 +1,6 @@
 /** Databases, lesson 3: repeat a fact in one big table, then give each fact the table it belongs to. */
 import { FACTS } from './database-engine.mjs?v=2';
-import { drawTable, redraw, showIf, sprite } from './lab-pieces.mjs?v=3';
+import { drawTable, redraw, showIf, sprite } from './lab-pieces.mjs?v=4';
 import { asButton, backRoom, group, keyShape, label, makeStage, onDrag, onTap, shape } from './lab-scene.mjs?v=2';
 
 const OLD = 'ana@old.test';

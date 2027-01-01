@@ -1,6 +1,6 @@
 /** Modern AI, lesson 12: tie each statement to its source, then see how much a test with few cases swings. */
 import { runTests } from './ai-engine.mjs?v=1';
-import { redraw } from './lab-pieces.mjs?v=3';
+import { redraw } from './lab-pieces.mjs?v=4';
 import { asButton, backRoom, group, label, makeStage, onDrag, pause, shape } from './lab-scene.mjs?v=2';
 
 const HEIGHT = 322;

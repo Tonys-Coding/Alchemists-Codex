@@ -1,6 +1,6 @@
 /** Modern AI, lesson 2: join pairs of letters into tokens, try them on new words, then pack a context window. */
 import { TOKEN_WORDS, countPairs, joinPair, tokenize } from './ai-engine.mjs?v=1';
-import { redraw, sprite } from './lab-pieces.mjs?v=3';
+import { redraw, sprite } from './lab-pieces.mjs?v=4';
 import { backRoom, group, label, makeStage, onDrag, onTap, pause, shape } from './lab-scene.mjs?v=2';
 
 const JOINS = 4;

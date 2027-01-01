@@ -1,5 +1,5 @@
 /** Shipping Code Safely, lesson 7: follow a value back to where it began, change it on the way, and guard the line. */
-import { redraw, sprite } from './lab-pieces.mjs?v=3';
+import { redraw, sprite } from './lab-pieces.mjs?v=4';
 import { asButton, asSlider, backRoom, clamp, group, label, makeStage, onDrag, onTap, pause, set, shape } from './lab-scene.mjs?v=2';
 import { money, placeOrder } from './shipping-engine.mjs?v=1';
 

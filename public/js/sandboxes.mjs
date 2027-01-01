@@ -1,11 +1,11 @@
 /** Every lab in the library, and what puts them into a lesson. */
-import { AI_LABS } from './ai-labs.mjs?v=2';
-import { DATABASE_LABS } from './database-labs.mjs?v=3';
+import { AI_LABS } from './ai-labs.mjs?v=3';
+import { DATABASE_LABS } from './database-labs.mjs?v=4';
 import { ENCRYPTION_LABS } from './encryption-labs.mjs?v=5';
 import { getCompletedLabs } from './lab-log.mjs?v=2';
 import { hangDoor } from './lab-room.mjs?v=5';
-import { SHIPPING_LABS } from './shipping-labs.mjs?v=2';
-import { SHORT_LABS } from './short-labs.mjs?v=3';
+import { SHIPPING_LABS } from './shipping-labs.mjs?v=3';
+import { SHORT_LABS } from './short-labs.mjs?v=4';
 
 const LABS = { ...AI_LABS, ...DATABASE_LABS, ...ENCRYPTION_LABS, ...SHIPPING_LABS, ...SHORT_LABS };
 

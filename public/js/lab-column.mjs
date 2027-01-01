@@ -1,5 +1,5 @@
 /** Shipping Code Safely, lesson 11: rename a column that is in use, first in one go, and then in steps that can be taken back. */
-import { drawTable, redraw, sprite } from './lab-pieces.mjs?v=3';
+import { drawTable, redraw, sprite } from './lab-pieces.mjs?v=4';
 import { asSlider, backRoom, clamp, group, label, makeStage, onDrag, pause, set, shape } from './lab-scene.mjs?v=2';
 import { COLUMN_STEPS, GOOD_ORDER, RENAME, changeColumn } from './shipping-engine.mjs?v=1';
 

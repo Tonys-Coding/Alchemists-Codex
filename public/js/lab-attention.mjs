@@ -1,6 +1,6 @@
 /** Modern AI, lesson 3: aim a query, see where a word’s attention goes, and find out why position matters. */
 import { LOOKED_AT, attend, readLine } from './ai-engine.mjs?v=1';
-import { redraw, sprite } from './lab-pieces.mjs?v=3';
+import { redraw, sprite } from './lab-pieces.mjs?v=4';
 import { asSlider, backRoom, clamp, glide, group, label, makeStage, onDrag, rgb, set, shape } from './lab-scene.mjs?v=2';
 
 const HEIGHT = 322;

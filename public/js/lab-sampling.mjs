@@ -1,6 +1,6 @@
 /** Modern AI, lesson 4: change the temperature, draw words, and cut off the unlikely ones. */
 import { NEXT_WORDS, keepTop, pickFrom, softmax } from './ai-engine.mjs?v=1';
-import { redraw } from './lab-pieces.mjs?v=3';
+import { redraw } from './lab-pieces.mjs?v=4';
 import { asSlider, backRoom, clamp, group, label, makeStage, onDrag, pause, set, shape } from './lab-scene.mjs?v=2';
 
 const BASE = 200;

@@ -3,7 +3,7 @@
  * taps, of which one has to be closed for each job. The first part, and the lab itself, are in lab-messenger.mjs.
  */
 import { DAYS, JOBS, TAPS, work } from './mcp-engine.mjs?v=1';
-import { fireplace, showIf, sprite } from './lab-pieces.mjs?v=3';
+import { fireplace, showIf, sprite } from './lab-pieces.mjs?v=4';
 import { asButton, between, clamp, easeInOut, glide, group, hoodedFigure, label, newId, onDrag, pause, set, shape, shuffled } from './lab-scene.mjs?v=2';
 
 const atLeft = (text, x, y, look = 's-small is-inked') => label(text, x, y, { class: look, 'text-anchor': 'start' });
