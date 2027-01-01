@@ -1,6 +1,6 @@
 /** Modern AI, lesson 8: tool requests on a belt, the gates that check them, and one full round trip. */
 import { CHECKS, SHOP_ORDERS, passChecks } from './ai-engine.mjs?v=1';
-import { redraw, sprite } from './lab-pieces.mjs?v=3';
+import { redraw, sprite } from './lab-pieces.mjs?v=4';
 import { backRoom, group, label, makeStage, onDrag, pause, shape } from './lab-scene.mjs?v=2';
 
 const HEIGHT = 322;

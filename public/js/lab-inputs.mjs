@@ -1,5 +1,5 @@
 /** Shipping Code Safely, lesson 2: put pins into a price line, down to a single cent, and see which broken versions they catch. */
-import { redraw } from './lab-pieces.mjs?v=3';
+import { redraw } from './lab-pieces.mjs?v=4';
 import { asSlider, backRoom, clamp, group, label, makeStage, onDrag, set, shape } from './lab-scene.mjs?v=2';
 import { BROKEN_PRICES, caughtBy, money, priceAfterCode } from './shipping-engine.mjs?v=1';
 

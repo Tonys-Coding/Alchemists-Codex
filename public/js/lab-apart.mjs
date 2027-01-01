@@ -3,8 +3,8 @@
  * and then keeps it moving while it has far too much to do. The second half is in lab-frames.mjs.
  */
 import { PAGE, RULES, layout, paint, parse, styleOf } from './chromium-engine.mjs?v=1';
-import { busyScene, framesScene } from './lab-frames.mjs?v=2';
-import { showIf } from './lab-pieces.mjs?v=3';
+import { busyScene, framesScene } from './lab-frames.mjs?v=3';
+import { showIf } from './lab-pieces.mjs?v=4';
 import { asButton, asSlider, backRoom, between, clamp, easeInOut, glide, group, label, makeStage, onDrag, set, shape } from './lab-scene.mjs?v=2';
 
 const HEIGHT = 392;

@@ -1,5 +1,5 @@
 /** Shipping Code Safely, lesson 9: a lever decides how many people get the new version. When have you seen enough? */
-import { redraw } from './lab-pieces.mjs?v=3';
+import { redraw } from './lab-pieces.mjs?v=4';
 import { asSlider, backRoom, clamp, glide, group, label, makeStage, onDrag, set, shape } from './lab-scene.mjs?v=2';
 import { Rollout } from './shipping-engine.mjs?v=1';
 

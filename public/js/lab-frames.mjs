@@ -3,7 +3,7 @@
  * of elements, and two lanterns that have to keep moving while JavaScript is busy.
  */
 import { REFRESH, costOf, frameTime, movesWhileBusy, picturesPerSecond, picturesWhileBusy, refreshesFor, waitFor } from './chromium-engine.mjs?v=1';
-import { showIf } from './lab-pieces.mjs?v=3';
+import { showIf } from './lab-pieces.mjs?v=4';
 import { asSlider, clamp, group, isCalm, label, onDrag, onTap, set, shape } from './lab-scene.mjs?v=2';
 
 const number = (value) => Math.round(value).toLocaleString('en-US');

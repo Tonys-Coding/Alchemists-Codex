@@ -3,7 +3,7 @@
  * share one image. The first half, and the lab itself, are in lab-image.mjs.
  */
 import { GOODS, IMAGE, LIMIT, SLIM, complaint, hasWritten, readIn, start, weigh, writeIn } from './container-engine.mjs?v=1';
-import { fireplace, showIf, sprite } from './lab-pieces.mjs?v=3';
+import { fireplace, showIf, sprite } from './lab-pieces.mjs?v=4';
 import { asButton, clamp, easeInOut, glide, group, label, onDrag, pause, set, shape } from './lab-scene.mjs?v=2';
 
 const atLeft = (text, x, y, look = 's-small') => label(text, x, y, { class: look, 'text-anchor': 'start' });

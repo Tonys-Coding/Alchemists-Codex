@@ -1,12 +1,12 @@
-import { api } from './api.mjs?v=6';
-import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=22';
-import { courseFront, howItWorks, lessonCard, numberStops } from './course-form.mjs?v=6';
-import { readingMinutes, renderMarkdown } from './markdown.mjs?v=19';
+import { api } from './api.mjs?v=7';
+import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=23';
+import { courseFront, howItWorks, lessonCard, numberStops } from './course-form.mjs?v=7';
+import { readingMinutes, renderMarkdown } from './markdown.mjs?v=20';
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { mountSandboxes } from './sandboxes.mjs?v=19';
+import { mountSandboxes } from './sandboxes.mjs?v=20';
 import { openForVisitors, visit } from './lab-room.mjs?v=5';
 import { isHomeScreenApp, openUpdate, startOfflineCopy } from './offline.mjs?v=1';
-import { createPhoneUi } from './phone.mjs?v=12';
+import { createPhoneUi } from './phone.mjs?v=13';
 import { initThemeControls } from './theme.mjs?v=2';
 import {
   animateCount,
@@ -19,9 +19,9 @@ import {
   unmountReader,
 } from './reader.mjs?v=12';
 import { partsSidebar } from './parts.mjs?v=4';
-import { mountQuestions } from './quiz.mjs?v=8';
-import { isShort, minutesOf, sizeOf, unitOf } from './slate.mjs?v=3';
-import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=10';
+import { mountQuestions } from './quiz.mjs?v=9';
+import { isShort, minutesOf, sizeOf, unitOf } from './slate.mjs?v=4';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=11';
 import { dayKey, describeDay, firstReview, rateReview, reviewDay } from './review.mjs?v=1';
 
 const TOME_COLORS = [

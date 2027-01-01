@@ -3,8 +3,8 @@
  * cache, and tilts a stack of glass to see what its layers hide. The second half is in lab-running.mjs.
  */
 import { IMAGE, LINES, build, layerOf, read } from './container-engine.mjs?v=1';
-import { runningScene, stagesScene } from './lab-running.mjs?v=2';
-import { showIf } from './lab-pieces.mjs?v=3';
+import { runningScene, stagesScene } from './lab-running.mjs?v=3';
+import { inScenes, showIf } from './lab-pieces.mjs?v=4';
 import { asButton, backRoom, between, clamp, easeInOut, glide, group, label, makeStage, onDrag, set, shape } from './lab-scene.mjs?v=2';
 
 const HEIGHT = 392;
@@ -432,36 +432,7 @@ function buildLab(room) {
   const stage = makeStage({ height: HEIGHT, name: 'An image, its layers, and the containers made from it' });
   stage.append(backRoom({ height: HEIGHT, light: [180, 170, 250] }));
   room.stage.append(stage);
-  const scenes = [];
-  let open = null;
-
-  function enter(index, task) {
-    if (open !== null && open !== index) scenes[open].hide();
-    scenes[index] ||= SCENES[index][1](room, stage);
-    open = index;
-    scenes[index].show(task);
-    addWays();
-  }
-
-  /** Once everything is done, the way back to each part of the lab stands under it. */
-  function addWays() {
-    if (!SCENE_OF.every((_, goal) => room.isMet(goal))) return;
-    room.bench.choice({
-      name: 'Go back to',
-      options: SCENES.map(([name], i) => [String(i), name]),
-      value: String(open),
-      pick: (index) => enter(Number(index), SCENE_OF.lastIndexOf(Number(index))),
-    });
-  }
-
-  const { reach } = room;
-  room.reach = (goal) => {
-    const isNew = !room.isMet(goal);
-    reach(goal);
-    if (isNew) addWays();
-  };
-  room.onTask = (task) => enter(SCENE_OF[task], task);
-  enter(0, 0);
+  inScenes(room, stage, SCENES, SCENE_OF);
 }
 
 export const imageLab = {

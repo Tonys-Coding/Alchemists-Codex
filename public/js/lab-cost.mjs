@@ -1,6 +1,6 @@
 /** Modern AI, lesson 14: put a prompt in order, let steps run side by side, and choose who answers what. */
 import { PROMPT_BLOCKS, makeRequests, priceSecondCall, route } from './ai-engine.mjs?v=1';
-import { redraw, sprite } from './lab-pieces.mjs?v=3';
+import { redraw, sprite } from './lab-pieces.mjs?v=4';
 import { asSlider, backRoom, clamp, group, label, makeStage, onDrag, shape } from './lab-scene.mjs?v=2';
 
 const HEIGHT = 320;

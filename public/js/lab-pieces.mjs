@@ -1,7 +1,10 @@
 /** More pieces for drawing labs: cards, tables, and things that move. Used by the rooms of the Databases course. */
 import { between, glide, group, label, onTap, set, shape } from './lab-scene.mjs?v=2';
 
-/** Something with a place of its own. A newer move takes over from one that is still going on. */
+/**
+ * Something with a place of its own. A newer move takes over from one that is still going on. To add to it, use
+ * Object.assign(sprite(…), {…}): a copy made with { ...sprite(…) } would never hear of its later places.
+ */
 export function sprite(el, x = 0, y = 0) {
   let turn = 0;
   const me = { el };
@@ -81,3 +84,40 @@ export const fireplace = (x, y) =>
     flame(0, 36),
     shape('path', { d: 'M-28 24h56', class: 'hearth-log' })
   );
+
+/**
+ * A lab in several parts, which share one picture. `scenes` holds [name, make] pairs, where `make(room, stage)` returns
+ * { show(task), hide() }. `sceneOf` says for each goal which part it belongs to. Each part is made when it's first needed,
+ * and once everything is done, the way back to each of them stands under the picture.
+ */
+export function inScenes(room, stage, scenes, sceneOf) {
+  const made = [];
+  let open = null;
+
+  function enter(index, task) {
+    if (open !== null && open !== index) made[open].hide();
+    made[index] ||= scenes[index][1](room, stage);
+    open = index;
+    made[index].show(task);
+    addWays();
+  }
+
+  function addWays() {
+    if (!sceneOf.every((_, goal) => room.isMet(goal))) return;
+    room.bench.choice({
+      name: 'Go back to',
+      options: scenes.map(([name], i) => [String(i), name]),
+      value: String(open),
+      pick: (index) => enter(Number(index), sceneOf.lastIndexOf(Number(index))),
+    });
+  }
+
+  const { reach } = room;
+  room.reach = (goal) => {
+    const isNew = !room.isMet(goal);
+    reach(goal);
+    if (isNew) addWays();
+  };
+  room.onTask = (task) => enter(sceneOf[task], task);
+  enter(0, 0);
+}

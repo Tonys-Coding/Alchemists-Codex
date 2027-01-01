@@ -1,7 +1,7 @@
 /** Modern AI, lesson 1: train a small neural network by turning a wheel, then use it one letter at a time. */
 import { LetterNet, examplesFrom, toLetter, trainer } from './ai-engine.mjs?v=1';
 import { PLANTS } from './ai-numbers.mjs?v=1';
-import { redraw } from './lab-pieces.mjs?v=3';
+import { redraw } from './lab-pieces.mjs?v=4';
 import { asSlider, backRoom, gearPath, group, label, makeStage, onDrag, onTap, pickOne, set, shape } from './lab-scene.mjs?v=2';
 
 const WHEEL = { x: 282, y: 86 };

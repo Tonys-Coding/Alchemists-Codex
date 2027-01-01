@@ -1,6 +1,6 @@
 /** Databases, lesson 7: be an LSM engine. Write, flush, look things up, delete, and merge. */
 import { LsmStore, TOMBSTONE } from './database-engine.mjs?v=2';
-import { redraw, showIf, sprite } from './lab-pieces.mjs?v=3';
+import { redraw, showIf, sprite } from './lab-pieces.mjs?v=4';
 import { backRoom, group, label, makeStage, onTap, pause, shape } from './lab-scene.mjs?v=2';
 
 const SCRIPT = [[1003, 'paid'], [1001, 'paid'], [1002, 'paid'], [1002, 'sent'], [1005, 'paid'], [1004, 'paid'], [1001, 'sent']];

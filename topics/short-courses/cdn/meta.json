@@ -1,0 +1,44 @@
+{
+  "title": "What a CDN Does",
+  "category": "short-courses",
+  "categoryLabel": "Short Courses",
+  "familiarity": "new",
+  "scopeNote": "3 short lessons for beginners (🟢 New): why a close server beats a fast one, how long copies stay and who may share them, and what else happens between your readers and your server.",
+  "createdAt": "2026-12-31T23:45:00.000Z",
+  "updatedAt": "2026-12-31T23:45:00.000Z",
+  "form": {
+    "kind": "slate",
+    "intro": "A page from Vercel, a package from npm, and this site all reach you from a server close by. Here’s how copies get there, how long they stay, and what should never be one.",
+    "sketch": "cdn-world",
+    "lessons": [
+      {
+        "art": "pin",
+        "minutes": 5,
+        "teaches": "Why distance costs time, what the edge and the origin do, and how to see which of them answered.",
+        "takeaway": "Three round trips come before the first byte. A copy close by makes all three short."
+      },
+      {
+        "art": "hourglass",
+        "minutes": 12,
+        "hasLab": true,
+        "teaches": "How long a copy is fresh, how to take it back, and which readers may share one.",
+        "takeaway": "Short times for pages, a year for files with a fingerprint, and a key with only what changes the page."
+      },
+      {
+        "art": "gate",
+        "minutes": 6,
+        "teaches": "Which pages must never be kept, what code at the edge is good for, and how the edge protects your server.",
+        "takeaway": "Never keep what’s private, run code close to its data, and let nobody go around the edge."
+      }
+    ],
+    "ending": {
+      "file": "capstone/cheatsheet.md",
+      "name": "Cheat Sheet",
+      "line": "The whole course on one page.",
+      "ready": "All three lessons on one page, for when you need them."
+    },
+    "pages": {
+      "capstone/cheatsheet.md": "Cheat Sheet"
+    }
+  }
+}

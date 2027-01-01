@@ -6,6 +6,8 @@ import { parseSyllabusMarkdown, scanWorkspace } from '../lib/curriculum.mjs';
 import { DRAWING_NAMES, drawing } from '../public/js/chalk.mjs';
 import * as engine from '../public/js/chromium-engine.mjs';
 import * as docker from '../public/js/container-engine.mjs';
+import * as cdn from '../public/js/cdn-engine.mjs';
+import { ashore, isLand, projection } from '../public/js/lab-world.mjs';
 import * as mcp from '../public/js/mcp-engine.mjs';
 import { highlightCode } from '../public/js/highlighter.mjs';
 import { renderMarkdown } from '../public/js/markdown.mjs';
@@ -26,7 +28,7 @@ describe('Short courses', async () => {
     return Promise.all(names.map((name) => fs.readFile(new URL(name, folder), 'utf8')));
   };
 
-  test('Chromium, Containers and Docker, and MCP are three of them', () => assert.ok(['chromium', 'containers-and-docker', 'mcp'].every((name) => slugs.includes(name))));
+  test('Chromium, Containers and Docker, MCP, and CDNs are four of them', () => assert.ok(['chromium', 'containers-and-docker', 'mcp', 'cdn'].every((name) => slugs.includes(name))));
 
   for (const { slug, form } of courses) {
     test(`${slug}: one to three short lessons, and one lab at most in the whole course`, async () => {
@@ -298,5 +300,77 @@ describe('The messages, tools, and taps behind the MCP lab', () => {
       return mcp.TAPS.find((tap) => !good[0].includes(tap));
     });
     assert.deepEqual([...closed].sort(), [...mcp.TAPS].sort());
+  });
+});
+
+describe('The distances, copies, and keys behind the CDN lab', () => {
+  const edgesAt = (...places) => places.map((at) => ({ at, hasCopy: true }));
+  const slowest = (edges) => Math.max(...cdn.READERS.map(({ at }) => cdn.visit(at, edges).total));
+  const sydney = cdn.READERS.find(({ name }) => name === 'Sydney').at;
+
+  test('a first visit makes three round trips, and a miss adds only one', () => {
+    const far = cdn.visit(sydney, []);
+    assert.equal(far.server, cdn.ORIGIN);
+    assert.ok(Math.abs(far.total - 3 * cdn.roundTrip(sydney, cdn.ORIGIN.at)) < 1e-9);
+    const near = [[151, -33.6]];
+    const [miss, hit] = [false, true].map((hasCopy) => cdn.visit(sydney, [{ at: near[0], hasCopy }]));
+    assert.ok(hit.total < 50 && miss.total > 150 && miss.total < far.total / 2);
+    assert.ok(Math.abs(miss.total - hit.total - cdn.roundTrip(near[0], cdn.ORIGIN.at)) < 1e-9);
+  });
+
+  test('three servers are enough, but not in any three places, and one is never enough', () => {
+    assert.ok(slowest(edgesAt([145, -30], [100, 28], [-38, -8])) <= 250);
+    assert.ok(slowest(edgesAt([151, -33.6], [139.8, 36], [-46.8, -23.3])) > 250, 'three big cities leave some too far away');
+    for (let lon = -120; lon <= 150; lon += 5) for (let lat = -40; lat <= 60; lat += 5) assert.ok(slowest(edgesAt([lon, lat])) > 250, `${lon}, ${lat}`);
+    assert.ok(slowest(cdn.MORE.map((at) => ({ at, hasCopy: true }))) < 50);
+  });
+
+  test('a server dropped into the sea lands on the nearest coast, and the map can find every place again', () => {
+    for (const place of [[-30, 30], [-150, 0], [80, -30], [170, 20]]) {
+      assert.ok(!isLand(place), `${place} is at sea`);
+      const [lon, lat] = ashore(place); // right on the coast, so there is ground on one side of it
+      assert.ok([[0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1]].some(([x, y]) => isLand([lon + x, lat + y])), `${place} came ashore`);
+    }
+    assert.deepEqual(ashore([10, 20]), [10, 20]);
+    const { toPoint, toPlace } = projection({ left: 6, top: 6, width: 348 });
+    for (const { at } of cdn.READERS) toPlace(toPoint(at)).forEach((n, i) => assert.ok(Math.abs(n - at[i]) < 1e-6));
+  });
+
+  test('a longer max-age means fewer requests, and older prices', () => {
+    const [short, long] = [20, 150].map((maxAge) => cdn.watch({ maxAge }));
+    assert.ok(short.asked > long.asked && short.old < long.old);
+    for (const { asked, waited } of [short, long]) assert.equal(asked, waited, 'each request made somebody wait');
+    const fits = [20, 40, 45, 55, 60, 65].filter((maxAge) => {
+      const { asked, worst } = cdn.watch({ maxAge });
+      return asked <= 6 && worst <= 60;
+    });
+    assert.deepEqual(fits, [45, 55, 60]);
+  });
+
+  test('with a stale copy at hand, only the very first reader waits', () => {
+    const { waited, fetches, asked } = cdn.watch({ maxAge: 50, stale: 40 });
+    assert.equal(waited, 1);
+    assert.deepEqual(fetches.map(({ isQuiet }) => isQuiet), [false, ...Array(asked - 1).fill(true)]);
+  });
+
+  test('a purge right when the price changes leaves nothing old, and one that is too early does', () => {
+    const [, second, third] = cdn.CHANGES;
+    const good = cdn.watch({ maxAge: 150, purges: [third, second] });
+    assert.deepEqual([good.asked, good.old, good.copies.map(({ version }) => version)], [3, 0, [0, 1, 2]]);
+    assert.ok(cdn.watch({ maxAge: 150, purges: [second - 10, third] }).old > 0);
+  });
+
+  test('one key only, with one path that is never kept, gives everyone the right page with five requests', () => {
+    const keys = Array.from({ length: 16 }, (_, bits) => cdn.PARTS.filter((_part, i) => (bits >> i) & 1));
+    const good = [];
+    for (const key of keys) {
+      for (const unkept of [[], ['/menu'], ['/hours'], ['/account']]) {
+        const { asked, wrong } = cdn.pile(key, unkept);
+        if (!wrong.length && asked <= 5) good.push([key.join(' '), ...unkept]);
+      }
+    }
+    assert.deepEqual(good, [['path language', '/account']]);
+    assert.equal(cdn.pile(cdn.PARTS).asked, cdn.REQUESTS.length);
+    assert.equal(cdn.pile(['path', 'language']).leak.request.reader, 'Gwen');
   });
 });

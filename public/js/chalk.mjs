@@ -93,6 +93,9 @@ const SIGNS = {
   ],
   letters: () => [box(-21, -17, 26, 17, 'is-blue'), line([[-21, -17], [-8, -7], [5, -17]], 'is-blue'), box(-4, 3, 26, 16, 'is-yellow'), line([[-4, 3], [9, 12], [22, 3]], 'is-yellow')],
   taps: () => [...[[-16, 'is-pink'], [0, 'is-yellow'], [16, 'is-blue']].flatMap(([x, look]) => [line([[x - 6, -14], [x + 6, -14]], look), line([[x, -14], [x, -4]], look), line([[x, -4], [x, 3]])]), line([[-21, 9], [-16, 19], [16, 19], [21, 9]])],
+  pin: () => [line([[-10, -3], [0, 18], [10, -3]], 'is-yellow'), ring(0, -9, 11, 'is-yellow'), ring(0, -9, 4), ring(0, 19, 15, 'is-blue', 0.25)],
+  hourglass: () => [line([[-14, -20], [14, -20]]), line([[-14, 20], [14, 20]]), line([[-11, -20], [-11, -12], [11, 12], [11, 20]], 'is-blue'), line([[11, -20], [11, -12], [-11, 12], [-11, 20]], 'is-blue'), line([[-6, -9], [6, -9]], 'is-yellow'), line([[0, 0], [0, 11]], 'is-yellow'), line([[-8, 16], [8, 16]], 'is-yellow')],
+  gate: () => [line([[-20, 19], [-20, -8], [-10, -18], [10, -18], [20, -8], [20, 19]], 'is-blue'), ...[-11, 0, 11].map((x) => line([[x, -17], [x, 19]])), line([[-20, 2], [20, 2]], 'is-yellow')],
   board: () => [box(-19, -15, 38, 28), line([[-11, -5], [9, -5]], 'is-yellow'), line([[-11, 3], [2, 3]])],
 };
 const signParts = (name) => (SIGNS[name] || SIGNS.board)().join('');
@@ -336,6 +339,93 @@ function threeThings() {
   ]);
 }
 
+function manyCopies() {
+  const edges = [['Tokyo', 52, 40], ['London', 165, 26], ['São Paulo', 278, 40], ['Sydney', 52, 172], ['Mumbai', 165, 188], ['Lagos', 278, 172]];
+  return board(330, 214, 'In the middle is your server, with the original. Around it are six places with a copy: Tokyo, London, São Paulo, Sydney, Mumbai, and Lagos.', [
+    ...edges.flatMap(([name, x, y]) => [
+      line([[165 + Math.sign(x - 165) * 54, 106 + Math.sign(y - 106) * (x === 165 ? 22 : 12)], [x - Math.sign(x - 165) * 22, y + (y < 106 ? 19 : -19)]], 'is-soft'),
+      box(x - 46, y - 17, 92, 34, 'is-blue'),
+      words(x, y + 6, name),
+    ]),
+    box(112, 84, 106, 44, 'is-yellow'),
+    words(165, 112, 'your server', 'is-yellow is-bold'),
+  ]);
+}
+
+function threeTrips() {
+  const long = ['connect', 'encrypt', 'ask'];
+  return board(330, 178, 'Two bars that show how long a first visit takes. From Sydney to Virginia, it is three long parts, to connect, to encrypt, and to ask: 600 milliseconds. From Sydney to a server in Sydney, the same three parts are tiny: 15 milliseconds.', [
+    words(8, 22, 'From Sydney to Virginia', 'is-start is-bold'),
+    ...long.flatMap((text, i) => [box(8 + i * 104, 34, 102, 36, 'is-pink'), words(59 + i * 104, 57, text, 'is-pink')]),
+    words(318, 92, '600 ms', 'is-end is-pink is-bold'),
+    words(8, 122, 'From Sydney to Sydney', 'is-start is-bold'),
+    ...long.map((_, i) => box(8 + i * 4, 134, 3, 36, 'is-green')),
+    words(30, 158, '15 ms', 'is-start is-green is-bold'),
+  ]);
+}
+
+function hitAndMiss() {
+  const others = [124, 158, 192];
+  return board(330, 232, 'On the left are four readers, close to them the edge, and far away on the right the origin. The first reader’s request goes through the edge to the origin and back: a miss. The edge keeps a copy, and the three readers after that get it from there: hits.', [
+    words(24, 26, 'readers', 'is-soft'),
+    words(132, 26, 'the edge', 'is-blue is-bold'),
+    words(278, 26, 'the origin', 'is-yellow is-bold'),
+    ring(24, 66, 9, 'is-pink'),
+    arrow([38, 62], [96, 62], 'is-pink'),
+    line([[168, 62], [234, 62]], 'is-pink'),
+    arrow([236, 76], [170, 76], 'is-pink'),
+    words(204, 52, 'a miss', 'is-pink'),
+    ...barrel(132, 58, 32, 130, 'is-blue'),
+    box(112, 120, 40, 46),
+    line([[120, 132], [144, 132]]),
+    line([[120, 143], [144, 143]]),
+    words(132, 186, 'copy', 'is-soft'),
+    ...barrel(278, 58, 38, 130, 'is-yellow'),
+    words(278, 118, 'original', 'is-soft'),
+    ...others.flatMap((y) => [ring(24, y, 9, 'is-green'), line([[40, y - 4], [94, y - 4]], 'is-green'), arrow([94, y + 5], [40, y + 5], 'is-green')]),
+    words(24, 224, 'hits, from now on', 'is-start is-green'),
+  ]);
+}
+
+function freshAndStale() {
+  const rows = [
+    ['0 s', 'fresh', 'is-green', ['handed out', 'without asking you']],
+    ['60 s', 'stale', 'is-yellow', ['handed out, while a', 'new one is fetched']],
+    ['660 s', 'too old', 'is-pink', ['the reader waits', 'for a new one']],
+  ];
+  return board(330, 238, 'What happens to a copy over time, with max-age=60 and stale-while-revalidate=600. From 0 to 60 seconds it is fresh, and handed out without asking you. From 60 to 660 seconds it is stale, and handed out while a new one is fetched. After that it is too old, and the reader waits for a new one.', [
+    ...rows.flatMap(([time, name, look, text], i) => {
+      const y = 18 + i * 72;
+      return [
+        words(52, y + 6, time, 'is-end'),
+        line([[58, y], [70, y]]),
+        box(72, y, 92, 68, look),
+        words(118, y + 40, name, `is-bold ${look}`),
+        ...text.map((part, n) => words(178, y + 31 + n * 20, part, 'is-start')),
+      ];
+    }),
+  ]);
+}
+
+function farFromData() {
+  const ends = (y, left) => [ring(20, y, 9), box(left, y - 20, 58, 40, 'is-blue'), words(left + 29, y + 6, 'code', 'is-blue is-bold'), ...barrel(292, y - 14, 26, 30, 'is-yellow')];
+  return board(330, 262, 'Two ways to run the same code for a reader in Sydney, with the database in Frankfurt. With the code in Sydney, five long lines lead to the database: 1,250 milliseconds. With the code in Frankfurt, one long line leads from the reader to the code, and five short ones from there to the database: 255 milliseconds.', [
+    words(8, 22, 'Code in Sydney', 'is-start is-bold'),
+    words(322, 22, '5 long trips', 'is-end is-pink is-bold'),
+    ...ends(74, 42),
+    ...[-20, -10, 0, 10, 20].map((by) => line([[104, 74 + by], [262, 74 + by]], 'is-pink')),
+    words(292, 122, 'database', 'is-soft'),
+    words(182, 122, '1,250 ms', 'is-pink'),
+    words(8, 160, 'Code in Frankfurt', 'is-start is-bold'),
+    words(322, 160, '1 long trip', 'is-end is-green is-bold'),
+    ...ends(208, 186),
+    line([[34, 208], [182, 208]], 'is-green'),
+    ...[-16, -8, 0, 8, 16].map((by) => line([[247, 208 + by], [263, 208 + by]], 'is-green')),
+    words(292, 256, 'database', 'is-soft'),
+    words(108, 240, '255 ms', 'is-green'),
+  ]);
+}
+
 const DRAWINGS = {
   'chromium-everywhere': everywhere,
   'chromium-layers': layers,
@@ -349,6 +439,11 @@ const DRAWINGS = {
   'mcp-parts': hostParts,
   'mcp-call': oneCall,
   'mcp-three': threeThings,
+  'cdn-world': manyCopies,
+  'cdn-trips': threeTrips,
+  'cdn-parts': hitAndMiss,
+  'cdn-fresh': freshAndStale,
+  'cdn-far': farFromData,
 };
 export const DRAWING_NAMES = Object.keys(DRAWINGS);
 
