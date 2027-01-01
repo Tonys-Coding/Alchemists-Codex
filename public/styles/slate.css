@@ -94,6 +94,7 @@
   text-anchor: middle;
 
   &.is-start { text-anchor: start; }
+  &.is-end { text-anchor: end; }
   &.is-yellow { fill: var(--sl-yellow); }
   &.is-blue { fill: var(--sl-blue); }
   &.is-pink { fill: var(--sl-pink); }

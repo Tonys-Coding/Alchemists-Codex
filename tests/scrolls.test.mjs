@@ -127,7 +127,7 @@ describe('Courses with a form of their own', async () => {
     test(`${slug}: every lesson teaches: it defines its terms, shows them in a table or in code, and has one lab at most`, () => {
       for (const { name, text } of lessons) {
         assert.ok(text.match(/\*\*[^*\n]+\*\*/g).length >= 5, `${name} defines too little`);
-        assert.match(text, /^```js$|^\|[-| ]+\|$/m, name);
+        assert.match(text, /^```(js|dockerfile|yaml)$|^\|[-| ]+\|$/m, name);
         assert.ok((text.match(/^```sandbox$/gm) || []).length <= 1, name);
       }
     });

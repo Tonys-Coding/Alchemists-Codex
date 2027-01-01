@@ -1,0 +1,44 @@
+{
+  "title": "Containers and Docker",
+  "category": "short-courses",
+  "categoryLabel": "Short Courses",
+  "familiarity": "new",
+  "scopeNote": "3 short lessons for beginners (🟢 New): what a container is and what it shares with your computer, how images are built from layers, and how several containers work together.",
+  "createdAt": "2026-12-31T21:00:00.000Z",
+  "updatedAt": "2026-12-31T21:00:00.000Z",
+  "form": {
+    "kind": "slate",
+    "intro": "Pack a program with everything it needs, and it runs the same on your laptop, in GitHub Actions, and in the cloud. Here’s what the package is, and what it isn’t.",
+    "sketch": "containers-everywhere",
+    "lessons": [
+      {
+        "art": "walls",
+        "minutes": 5,
+        "teaches": "What a container sees, what it shares with your computer, and why it isn’t a small virtual machine.",
+        "takeaway": "A container is an ordinary program with a private view. It brings its own files, and uses the kernel that’s already there."
+      },
+      {
+        "art": "glass",
+        "minutes": 11,
+        "hasLab": true,
+        "teaches": "How a Dockerfile becomes a stack of layers, and what that means for speed, size, and secrets.",
+        "takeaway": "Every line adds a layer, and no layer ever changes. The first change ends the cache, and deleting only hides."
+      },
+      {
+        "art": "joined",
+        "minutes": 5,
+        "teaches": "How an app and its database find each other, who can reach them, and what stays when they’re gone.",
+        "takeaway": "Containers find each other by name, let others in through published ports, and keep what matters in volumes."
+      }
+    ],
+    "ending": {
+      "file": "capstone/cheatsheet.md",
+      "name": "Cheat Sheet",
+      "line": "The whole course on one page.",
+      "ready": "All three lessons on one page, for when you need them."
+    },
+    "pages": {
+      "capstone/cheatsheet.md": "Cheat Sheet"
+    }
+  }
+}

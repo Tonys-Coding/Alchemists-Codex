@@ -1,4 +1,4 @@
-import { drawing } from './chalk.mjs?v=1';
+import { drawing } from './chalk.mjs?v=2';
 import { highlightCode } from './highlighter.mjs';
 import { pxIcon, replaceNativeEmojis } from './pixel-icons.mjs';
 
