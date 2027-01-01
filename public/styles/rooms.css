@@ -4889,6 +4889,227 @@
   }
 }
 
+/* ---------- The Clouded Mirror: pictures that come out of noise ---------- */
+
+.fog-frame {
+  fill: var(--r-brass-dark);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.fog-inner {
+  fill: var(--r-night);
+  stroke: var(--r-brass-lit);
+  stroke-width: 1.5;
+}
+
+.fog-mirror {
+  &.is-small > .fog-frame {
+    fill: var(--r-wood-lit);
+  }
+
+  &.is-small > .fog-inner {
+    stroke: var(--r-wood-dark);
+  }
+
+  &.is-now > .fog-frame,
+  &:is(:focus-visible, .is-held) > .fog-frame {
+    fill: var(--r-brass-lit);
+  }
+
+  &.is-empty > image {
+    display: none;
+  }
+
+  &.is-empty {
+    opacity: 0.45;
+  }
+
+  &.is-given {
+    cursor: grab;
+  }
+}
+
+.fog-brush {
+  fill: none;
+  stroke: var(--r-light);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+  opacity: 0;
+}
+
+.fog-mirror:is(.is-held, :focus-visible) > .fog-brush {
+  opacity: 1;
+}
+
+.fog-spot {
+  fill: none;
+  stroke: var(--r-brass-lit);
+  stroke-width: 2;
+  stroke-dasharray: 3 4;
+}
+
+.fog-lamp {
+  cursor: grab;
+
+  &:focus-visible .git-lantern-metal {
+    stroke: var(--r-light);
+    stroke-width: 2;
+  }
+}
+
+.fog-leftover {
+  fill: none;
+  stroke: var(--r-wax-lit);
+  stroke-width: 2;
+}
+
+.fog-crank,
+.fog-lever,
+.fog-hook {
+  cursor: grab;
+}
+
+.fog-wheel {
+  fill: var(--r-wood);
+  stroke: var(--r-brass);
+  stroke-width: 5;
+}
+
+.fog-notch {
+  fill: none;
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.fog-arm {
+  fill: none;
+  stroke: var(--r-iron-lit);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.fog-knob {
+  fill: var(--r-wax);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.fog-hub {
+  fill: var(--r-brass-lit);
+  stroke: var(--r-shadow);
+  stroke-width: 1;
+}
+
+:is(.fog-crank, .fog-hook):is(.is-held, :focus-visible) .fog-knob {
+  fill: var(--r-wax-lit);
+  stroke: var(--r-light);
+}
+
+.fog-chain,
+.fog-tick {
+  fill: none;
+  stroke: var(--r-iron-lit);
+  stroke-width: 1.5;
+}
+
+.fog-board {
+  fill: var(--r-wood);
+  stroke: var(--r-wood-lit);
+  stroke-width: 1.5;
+}
+
+.fog-sign {
+  &.is-lit > .fog-board {
+    fill: var(--r-brass);
+    stroke: var(--r-brass-lit);
+  }
+
+  &.is-lit > .fog-word {
+    fill: var(--r-ink);
+  }
+
+  &:focus-visible > .fog-board {
+    stroke: var(--r-light);
+    stroke-width: 2.5;
+  }
+}
+
+.fog-rail {
+  fill: none;
+  stroke: var(--r-iron);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.fog-grip {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.fog-lever:is(.is-held, :focus-visible) > .fog-grip {
+  fill: var(--r-brass-lit);
+  stroke: var(--r-light);
+}
+
+.fog-cord {
+  fill: none;
+  stroke: var(--r-brass-lit);
+  stroke-width: 4;
+  stroke-linecap: round;
+
+  &.is-loose {
+    stroke: var(--r-iron);
+    stroke-width: 2;
+    stroke-dasharray: 2 6;
+  }
+}
+
+.fog-string {
+  fill: none;
+  stroke: var(--r-iron);
+  stroke-width: 1.5;
+}
+
+.fog-knot {
+  fill: var(--r-iron);
+}
+
+.is-tied {
+  > .fog-string {
+    stroke: var(--r-brass-lit);
+  }
+
+  > .fog-knot {
+    fill: var(--r-brass-lit);
+  }
+}
+
+.fog-mark {
+  fill: none;
+  stroke: var(--r-light);
+  stroke-width: 1.8;
+}
+
+.fog-night {
+  fill: oklch(27% 0.07 270);
+}
+
+.fog-moon {
+  fill: oklch(94% 0.05 95);
+}
+
+.fog-hill {
+  fill: oklch(38% 0.05 160);
+}
+
+.fog-specks {
+  fill: none;
+  stroke: var(--r-light-soft);
+  stroke-width: 2.5;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .door-leaf,
   .git-cord,

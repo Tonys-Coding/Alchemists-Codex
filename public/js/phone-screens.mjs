@@ -9,14 +9,14 @@ import {
   formatRelativeDate,
   getLastVisited,
   resolveContinueTarget,
-} from './dashboard.mjs?v=24';
-import { courseFront } from './course-form.mjs?v=8';
-import { renderMarkdown } from './markdown.mjs?v=21';
+} from './dashboard.mjs?v=25';
+import { courseFront } from './course-form.mjs?v=9';
+import { renderMarkdown } from './markdown.mjs?v=22';
 import { DONE_SEAL, EMBLEM, ICONS, WAX_SEAL, bar, beads, group, row, tile, titleHtml } from './phone-parts.mjs?v=6';
-import { renderRatings } from './recall-card.mjs?v=12';
+import { renderRatings } from './recall-card.mjs?v=13';
 import { buildReviewQueue, dayKey, describeDay, reviewDay } from './review.mjs?v=1';
-import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=21';
-import { isShort, minutesOf, sizeOf, smallSlate } from './slate.mjs?v=5';
+import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=22';
+import { isShort, minutesOf, sizeOf, smallSlate } from './slate.mjs?v=6';
 
 export const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export const courseHref = ({ category, slug }) => `#/${category}/${slug}`;

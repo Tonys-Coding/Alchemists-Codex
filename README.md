@@ -119,7 +119,7 @@ Lessons are written with a few set pieces, each a fenced block:
 
 ## Short Courses
 
-Everything in the `short-courses` category is a short course: one to three lessons of up to 800 words, quiz included, and one lab at most in the whole course. What it explains is tied to tools, software, and ideas people use today, all the way through and never in a section of their own. So far there are five: Chromium, Containers and Docker, MCP, What a CDN Does, and What Git Stores.
+Everything in the `short-courses` category is a short course: one to three lessons of up to 800 words, quiz included, and one lab at most in the whole course. What it explains is tied to tools, software, and ideas people use today, all the way through and never in a section of their own. So far there are six: Chromium, Containers and Docker, MCP, What a CDN Does, What Git Stores, and How AI Generates Pictures and Videos.
 
 A regular course is written on parchment, and a short one in chalk, on a slate in a wooden frame. `public/js/slate.mjs` and `public/styles/slate.css` give every course in the category that look, including the ones learners add. `form.lessons` in `meta.json` says for each lesson what it teaches, how many minutes it takes, and whether it has the lab.
 
@@ -146,6 +146,7 @@ A scroll has a lab when working with something by hand explains it better than t
 - **MCP: How AI Uses Tools (1 lab):** `mcp-messenger` in lesson 3. The learner is the app: they carry every message between a guest, a model, and two servers, read hidden orders in tool descriptions through a lens, and close one of three taps for each job, so that nothing can be stolen. The model behind it is `public/js/mcp-engine.mjs`, with no page code.
 - **What a CDN Does (1 lab):** `cdn-keeper` in lesson 2. The learner puts servers on a map of the world while every reader's waiting time changes under their finger, pulls on a copy to say how long it stays, and tears parts off a cache key until the right readers share one. The rules behind it are in `public/js/cdn-engine.mjs`, with no page code.
 - **What Git Stores (1 lab):** `git-lanterns` in lesson 3. The learner turns the words of a file until it has the right name, carries a new name from a file up to its commit, and hangs lanterns on commits: a branch lights everything it leads to, and what stays dark can be swept up. `public/js/git-engine.mjs` makes the same objects as Git, with the same hashes, and has no page code.
+- **How AI Generates Pictures and Videos (1 lab):** `pictures-noise` in lesson 3. The learner turns a crank until a picture comes out of the noise, moves its moon with a lamp, pulls four pictures toward the same words, repaints one part, and ties eight frames into a clip. `public/js/picture-engine.mjs` is a diffusion model that really runs: it knows few enough drawings of 32 by 32 pixels to calculate the best guess at each step, and it has no page code.
 
 ### Labs With a Room
 

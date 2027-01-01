@@ -5,7 +5,7 @@ import { ENCRYPTION_LABS } from './encryption-labs.mjs?v=5';
 import { getCompletedLabs } from './lab-log.mjs?v=2';
 import { hangDoor } from './lab-room.mjs?v=5';
 import { SHIPPING_LABS } from './shipping-labs.mjs?v=3';
-import { SHORT_LABS } from './short-labs.mjs?v=5';
+import { SHORT_LABS } from './short-labs.mjs?v=6';
 
 const LABS = { ...AI_LABS, ...DATABASE_LABS, ...ENCRYPTION_LABS, ...SHIPPING_LABS, ...SHORT_LABS };
 
