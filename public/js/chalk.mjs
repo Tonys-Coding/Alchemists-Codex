@@ -102,6 +102,9 @@ const SIGNS = {
   static: () => [box(-20, -18, 40, 36), ...[[-14, -11], [-6, -13], [-11, -3], [-15, 6], [-4, -5], [-8, 11], [-2, 5]].map(([x, y]) => line([[x, y], [x + 2, y + 2]])), line([[2, 18], [2, -18]], 'is-blue'), ring(12, -8, 5, 'is-yellow'), line([[3, 10], [10, 3], [20, 12]], 'is-green')],
   mask: () => [box(-20, -18, 40, 36), ring(4, 2, 11, 'is-pink'), ...[[-1, -3], [5, -5], [9, 1], [1, 4], [7, 7]].map(([x, y]) => line([[x, y], [x + 2, y + 1]], 'is-pink')), line([[-20, 10], [-12, 4], [-7, 8]], 'is-green')],
   film: () => [box(-21, -14, 42, 28), line([[-7, -14], [-7, 14]]), line([[7, -14], [7, 14]]), ring(-14, 4, 3, 'is-yellow'), ring(0, 1, 3, 'is-yellow'), ring(14, -2, 3, 'is-yellow'), ...[-16, -8, 0, 8, 16].flatMap((x) => [line([[x - 1, -18], [x + 1, -18]]), line([[x - 1, 18], [x + 1, 18]])])],
+  bands: () => [line([[-20, 18], [-20, -19]]), line([[-20, 18], [21, 18]]), line([[-13, 9], [-3, 5], [8, 9], [18, 8]], 'is-yellow'), line([[-13, -4], [-3, -9], [8, -14], [18, -13]], 'is-yellow'), ...[-12, -4, 4, 12].map((x) => line([[x, 1], [x + 4, 0]], 'is-blue'))],
+  spoken: () => [line([[-21, 12], [-14, -12], [-7, 12]]), line([[-18, 3], [-10, 3]]), ...[[2, 5], [8, 13], [14, 8], [20, 4]].map(([x, tall], i) => line([[x, -tall], [x, tall]], i % 2 ? 'is-blue' : 'is-yellow'))],
+  talk: () => [line([[-21, -18], [6, -18], [6, -3], [-9, -3], [-15, 4], [-15, -3], [-21, -3], [-21, -18]], 'is-blue'), line([[21, 0], [-3, 0], [-3, 14], [10, 14], [16, 21], [16, 14], [21, 14], [21, 0]], 'is-yellow'), line([[-15, -11], [0, -11]]), line([[3, 7], [15, 7]])],
   board: () => [box(-19, -15, 38, 28), line([[-11, -5], [9, -5]], 'is-yellow'), line([[-11, 3], [2, 3]])],
 };
 const signParts = (name) => (SIGNS[name] || SIGNS.board)().join('');
@@ -641,6 +644,95 @@ function framesTogether() {
   ]);
 }
 
+/** A cloud of hiss: short strokes, evenly spread. */
+const hiss = (left, top, width, height, count, look) =>
+  Array.from({ length: count }, (_, i) => {
+    const [x, y] = [left + ((i * 0.618 * width) % width), top + ((i + 0.5) / count) * height];
+    return line([[x, y], [x + 2, y + (i % 3) - 1]], look);
+  });
+
+/** Sound as it comes from a microphone: up and down around `y`. `tall` says how far, for each stroke. */
+const wave = (x, y, tall, look = '', step = 4) => line([[x, y], ...tall.map((reach, i) => [x + (i + 1) * step, y + (i % 2 ? reach : -reach)]), [x + (tall.length + 1) * step, y]], look);
+
+function soundAndWords() {
+  return board(330, 132, 'Sound waves on the left, a picture of bands in the middle, and the word hello on the right. One arrow goes from the sound through the picture to the word, and another one goes back from the word to the sound.', [
+    wave(8, 56, [6, 16, 24, 14, 20, 27, 18, 24, 12, 18, 8, 12, 5], 'is-blue'),
+    words(36, 106, 'sound', 'is-soft'),
+    arrow([74, 46], [112, 46]),
+    box(122, 20, 86, 68),
+    line([[130, 72], [150, 62], [170, 66], [200, 70]], 'is-yellow'),
+    line([[130, 50], [150, 44], [170, 34], [200, 30]], 'is-yellow'),
+    ...hiss(126, 25, 20, 15, 12, 'is-soft'),
+    arrow([216, 46], [250, 46]),
+    words(292, 62, 'hello', 'is-yellow is-big'),
+    words(292, 106, 'words', 'is-soft'),
+    line([[292, 114], [292, 122], [36, 122], [36, 114]], 'is-pink'),
+    arrow([36, 122], [36, 112], 'is-pink'),
+  ]);
+}
+
+function soundPicture() {
+  const parts = [[78, 's'], [136, 't'], [228, 'ay']];
+  return board(330, 250, 'The word stay, first as a row of numbers, and below it as a picture. The picture has pitch from low to high, and time from left to right. The s is a cloud at the top. The t is an empty gap. The ay is two bright bands that move apart.', [
+    wave(44, 30, [5, 7, 5, 8, 6, 8, 5, 7, 6, 7, 5, 8, 6, 7, 5, 4], 'is-blue'),
+    line([[112, 30], [160, 30]], 'is-blue'),
+    wave(160, 30, [14, 22, 17, 24, 18, 25, 20, 24, 18, 22, 18, 23, 17, 21, 16, 20, 15, 19, 13, 17, 12, 15, 10, 12, 8, 10, 6, 7, 4], 'is-blue', 4.4),
+    arrow([24, 218], [24, 66]),
+    words(24, 236, 'low', 'is-soft'),
+    words(24, 58, 'high', 'is-soft'),
+    arrow([40, 220], [318, 220]),
+    words(300, 240, 'time', 'is-soft'),
+    ...hiss(46, 76, 62, 48, 54, 'is-blue'),
+    line([[162, 192], [184, 176], [228, 180], [290, 194]], 'is-yellow is-big'),
+    line([[162, 148], [184, 142], [228, 126], [290, 116]], 'is-yellow is-big'),
+    line([[166, 106], [200, 102], [284, 92]], 'is-yellow'),
+    line([[118, 84], [118, 208]], 'is-soft'),
+    line([[154, 84], [154, 208]], 'is-soft'),
+    ...parts.map(([x, text]) => words(x, 242, text, 'is-yellow is-bold')),
+  ]);
+}
+
+function soundTokens() {
+  const text = [['You', 10, 46], ['stay', 62, 50], ['.', 118, 24]];
+  return board(330, 214, 'A row of tokens. First come the three tokens of the text, You, stay, and a full stop. Then come tokens of sound, and the model is adding the next one. Below, a codec turns the sound tokens into a sound wave.', [
+    words(76, 22, 'the text', 'is-soft'),
+    ...text.flatMap(([word, x, width]) => [box(x, 34, width, 34), words(x + width / 2, 57, word)]),
+    words(228, 22, 'goes on as sound', 'is-blue'),
+    ...[0, 1, 2, 3].flatMap((i) => [box(158 + i * 32, 34, 26, 34, 'is-blue'), wave(162 + i * 32, 51, [[5, 9, 6], [9, 5, 8], [4, 8, 10], [8, 10, 5]][i], 'is-blue', 4.5)]),
+    box(286, 34, 34, 34, 'is-yellow'),
+    words(303, 58, '?', 'is-yellow is-bold'),
+    ...[171, 203, 235, 267].map((x) => line([[x, 74], [x, 88]], 'is-blue')),
+    line([[171, 88], [267, 88]], 'is-blue'),
+    arrow([219, 88], [219, 108], 'is-blue'),
+    box(172, 114, 94, 34, 'is-pink'),
+    words(219, 137, 'codec', 'is-pink is-bold'),
+    arrow([164, 131], [136, 131], 'is-pink'),
+    wave(12, 131, [6, 14, 20, 24, 16, 22, 12, 4, 3, 10, 7, 12, 18, 25, 20, 24, 18, 22, 14, 17, 10, 12, 6, 4], '', 4.6),
+    words(70, 182, 'what you hear', 'is-soft'),
+  ]);
+}
+
+function chainOrOne() {
+  const ear = (x, y) => wave(x, y, [7, 14, 10, 16, 8, 5], 'is-blue');
+  const mouth = (x, y) => wave(x, y, [7, 14, 10, 16, 8, 5], 'is-green');
+  return board(330, 244, 'Two ways to answer. In the chain, sound goes into a first model that writes text, a second one writes the answer, and a third one speaks it. Below, sound goes into one model, and sound comes out of it.', [
+    words(10, 20, 'a chain', 'is-start is-soft'),
+    ear(6, 66),
+    ...[['hears', 52], ['answers', 142], ['speaks', 232]].flatMap(([name, x]) => [box(x, 46, 62, 40, 'is-yellow'), words(x + 31, 71, name)]),
+    arrow([116, 66], [139, 66]),
+    arrow([206, 66], [229, 66]),
+    words(128, 106, 'text', 'is-soft'),
+    words(218, 106, 'text', 'is-soft'),
+    mouth(299, 66),
+    line([[10, 126], [320, 126]], 'is-soft'),
+    words(10, 152, 'speech-to-speech', 'is-start is-soft'),
+    ear(6, 198),
+    box(52, 174, 242, 48, 'is-yellow'),
+    words(173, 204, 'one model for everything', 'is-yellow is-bold'),
+    mouth(299, 198),
+  ]);
+}
+
 const DRAWINGS = {
   'chromium-everywhere': everywhere,
   'chromium-layers': layers,
@@ -668,6 +760,10 @@ const DRAWINGS = {
   'pictures-training': howItLearns,
   'pictures-guidance': pushedGuess,
   'pictures-frames': framesTogether,
+  'voice-world': soundAndWords,
+  'voice-picture': soundPicture,
+  'voice-tokens': soundTokens,
+  'voice-turns': chainOrOne,
 };
 export const DRAWING_NAMES = Object.keys(DRAWINGS);
 
