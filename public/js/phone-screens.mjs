@@ -9,13 +9,14 @@ import {
   formatRelativeDate,
   getLastVisited,
   resolveContinueTarget,
-} from './dashboard.mjs?v=19';
-import { courseFront } from './course-form.mjs?v=3';
-import { renderMarkdown } from './markdown.mjs?v=16';
-import { DONE_SEAL, EMBLEM, ICONS, WAX_SEAL, bar, beads, group, row, tile, titleHtml } from './phone-parts.mjs?v=5';
-import { renderRatings } from './recall-card.mjs?v=7';
+} from './dashboard.mjs?v=20';
+import { courseFront } from './course-form.mjs?v=4';
+import { renderMarkdown } from './markdown.mjs?v=17';
+import { DONE_SEAL, EMBLEM, ICONS, WAX_SEAL, bar, beads, group, row, tile, titleHtml } from './phone-parts.mjs?v=6';
+import { renderRatings } from './recall-card.mjs?v=8';
 import { buildReviewQueue, dayKey, describeDay, reviewDay } from './review.mjs?v=1';
-import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=16';
+import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=17';
+import { isShort, minutesOf, sizeOf, smallSlate } from './slate.mjs?v=1';
 
 export const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export const courseHref = ({ category, slug }) => `#/${category}/${slug}`;
@@ -74,7 +75,7 @@ function findUpNext(workspace) {
 function upNextCard({ topic, lesson }, buttonText) {
   const position = topic.lessons.indexOf(lesson);
   return `
-    <section class="ph-card ph-next">
+    <section class="ph-card ph-next ${isShort(topic) ? 'is-slate' : ''}">
       <p class="ph-ribbon">Your next quest</p>
       <p class="ph-next-course">${tile(topic.category)}<span>${escapeHtml(topic.title)}</span></p>
       <div class="ph-stack">
@@ -140,8 +141,18 @@ const courseRow = (topic) =>
       })
     : row({ href: courseHref(topic), lead: tile(topic.category), title: topic.title, detail: count(topic.lessons.length, 'lesson') });
 
+const shortCourses = (topics) =>
+  topics.length
+    ? `
+      <section class="ph-group">
+        <h2 class="ph-group-title">Short courses</h2>
+        <p class="ph-small">One to three short lessons each</p>
+        ${topics.map((topic) => smallSlate(topic, 'a', `href="${escapeHtml(courseHref(topic))}"`)).join('')}
+      </section>`
+    : '';
+
 export function coursesScreen(workspace) {
-  const topics = allTopics(workspace);
+  const topics = allTopics(workspace).filter((topic) => !isShort(topic));
   const actions = `
     <div class="ph-head-actions">
       <a class="ph-top-button" href="#/search" aria-label="Search lessons">${ICONS.search}</a>
@@ -152,6 +163,7 @@ export function coursesScreen(workspace) {
       ${tabHead('Courses', { actions })}
       ${group('In progress', topics.filter((topic) => isStarted(topic) && !isFinished(topic)).map(courseRow))}
       ${group('Not started', topics.filter((topic) => !isStarted(topic)).map(courseRow))}
+      ${shortCourses(allTopics(workspace).filter(isShort))}
       ${group('Finished', topics.filter(isFinished).map(courseRow))}
       <div class="ph-list">${row({ href: '#/ideas', title: 'Ideas for your next course' })}</div>
     </div>`;
@@ -191,20 +203,21 @@ export function courseScreen(detail) {
     ? `
       <div class="ph-stack">
         ${beads(detail.lessons.map((lesson) => lesson.completed), detail.lessons.indexOf(upNext))}
-        <p class="ph-small">${started ? `${detail.progress.completed} of ${count(detail.progress.total, 'lesson')} done` : count(detail.lessons.length, 'lesson')}</p>
+        <p class="ph-small">${started ? `${detail.progress.completed} of ${count(detail.progress.total, 'lesson')} done` : isShort(detail) ? sizeOf(detail.lessons.length, minutesOf(form)) : count(detail.lessons.length, 'lesson')}</p>
         ${upNext ? `<a class="ph-button is-primary" href="${escapeHtml(lessonHref(detail, upNext))}">${started ? `Continue lesson ${upNext.number}` : `Start lesson ${upNext.number}`}</a>` : ''}
       </div>`
     : '';
-  const addRow = row({ action: 'paste-into-course', title: 'Paste lessons from an AI chat', detail: 'They go into this course' });
-  return `
-    ${topBar('#/courses')}
-    <div class="ph-page is-under-bar">
+  const head = `
       <header class="ph-stack">
         <h1 class="ph-heading" tabindex="-1">${escapeHtml(detail.title)}</h1>
         ${form ? '' : `<p class="ph-muted">${escapeHtml(describeCourse(detail.scopeNote))}</p>`}
       </header>
-      ${progress}
-      ${form ? courseFront(detail, ({ lesson, filePath }) => `href="${escapeHtml(lesson ? lessonHref(detail, lesson) : fileHref(detail, filePath))}"`) : lessons.join('')}
+      ${progress}`;
+  const addRow = row({ action: 'paste-into-course', title: 'Paste lessons from an AI chat', detail: 'They go into this course' });
+  return `
+    ${topBar('#/courses')}
+    <div class="ph-page is-under-bar">
+      ${form ? courseFront(detail, ({ lesson, filePath }) => `href="${escapeHtml(lesson ? lessonHref(detail, lesson) : fileHref(detail, filePath))}"`, head) : head + lessons.join('')}
       ${group('Keep handy', files)}
       ${isUnfinished ? `<div class="ph-list">${addRow}</div>` : ''}
     </div>`;

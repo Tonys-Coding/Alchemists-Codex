@@ -1,9 +1,10 @@
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=16';
-import { renderMarkdown } from './markdown.mjs?v=16';
-import { mountReview } from './quiz.mjs?v=5';
-import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=7';
+import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=17';
+import { renderMarkdown } from './markdown.mjs?v=17';
+import { mountReview } from './quiz.mjs?v=6';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=8';
 import { buildReviewQueue, dayKey, describeDay, reviewAfterQuizMiss, reviewDay } from './review.mjs?v=1';
+import { SHORT_COURSES, isShort, smallSlate, unitOf } from './slate.mjs?v=1';
 
 const STORAGE_KEYS = {
   lastVisited: 'codex-last-visited',
@@ -20,6 +21,16 @@ const TOME_ACCENTS = [
 ];
 
 const CURATED_REALMS = [
+  {
+    slug: SHORT_COURSES,
+    label: 'Short Courses',
+    tagline: 'One to three short lessons each, on something you already use.',
+    blueprints: [
+      { title: 'Containers and Docker', familiarity: 'new', scope: 'Images and layers, what a container shares with the computer it runs on, and why it isn’t a small virtual machine.' },
+      { title: 'What a CDN Does', familiarity: 'new', scope: 'Copies close to the reader, how long they stay fresh, and what runs at the edge.' },
+      { title: 'MCP: How AI Uses Tools', familiarity: 'new', scope: 'Servers, tools, and resources, what the model gets to see, and what to allow.' },
+    ],
+  },
   {
     slug: 'artificial-intelligence',
     label: 'Artificial Intelligence',
@@ -653,6 +664,69 @@ const SHIPPING_QUIZ_BANK = [
   },
 ];
 
+const CHROMIUM_QUIZ_BANK = [
+  {
+    id: 'chromium-q1',
+    category: SHORT_COURSES,
+    topicSlug: 'chromium',
+    lessonNumber: 1,
+    question: 'A video plays in Chrome, but stays black when Playwright runs the same page in the Chromium it installed. What’s missing?',
+    options: ['The Blink rendering engine', 'The H.264 and AAC codecs', 'The V8 JavaScript engine', 'A signed-in Google account'],
+    correctIndex: 1,
+    explanation: 'Chromium is built without these codecs. Chrome and Edge bring them along.',
+  },
+  {
+    id: 'chromium-q2',
+    category: SHORT_COURSES,
+    topicSlug: 'chromium',
+    lessonNumber: 1,
+    question: 'Why is there a document object in Slack’s desktop app, and none in Node.js?',
+    options: ['Slack installs it as a package', 'Node.js blocks it for security', 'Electron includes Blink, and Node.js only took V8', 'Node.js runs an older version of JavaScript'],
+    correctIndex: 2,
+    explanation: 'Blink adds document and everything else about pages. V8 alone only knows JavaScript itself.',
+  },
+  {
+    id: 'chromium-q3',
+    category: SHORT_COURSES,
+    topicSlug: 'chromium',
+    lessonNumber: 2,
+    question: 'An element has display: none. Which step is the first to leave it out?',
+    options: ['Parse', 'Style', 'Layout', 'Paint'],
+    correctIndex: 2,
+    explanation: 'It’s in the tree and has a style, but layout gives it no box. So there is nothing to paint.',
+  },
+  {
+    id: 'chromium-q4',
+    category: SHORT_COURSES,
+    topicSlug: 'chromium',
+    lessonNumber: 2,
+    question: 'A spinner made with transform keeps turning, but the buttons don’t react. What’s going on?',
+    options: ['The compositor has stopped', 'JavaScript is busy on the main thread', 'The page is still being parsed', 'Layout is repeated for every picture'],
+    correctIndex: 1,
+    explanation: 'Compositing has a thread of its own, so the spinner turns. A tap needs the main thread, and that is taken.',
+  },
+  {
+    id: 'chromium-q5',
+    category: SHORT_COURSES,
+    topicSlug: 'chromium',
+    lessonNumber: 3,
+    question: 'Which two addresses belong to the same site?',
+    options: ['example.com and example.org', 'ana.github.io and ben.github.io', 'mail.example.com and docs.example.com', 'http://example.com and https://example.com'],
+    correctIndex: 2,
+    explanation: 'A site is the scheme plus the name someone registered. Names under github.io belong to different people, so each one counts as a site.',
+  },
+  {
+    id: 'chromium-q6',
+    category: SHORT_COURSES,
+    topicSlug: 'chromium',
+    lessonNumber: 3,
+    question: 'On a computer, an ad from another site finds a hole in V8. Why can’t it read the mail in your next tab?',
+    options: ['Mail is encrypted in memory', 'It runs in a sandboxed process of its own', 'Ads aren’t allowed to run JavaScript', 'V8 deletes its memory after a crash'],
+    correctIndex: 1,
+    explanation: 'Every site gets a process of its own. Breaking out of V8 still leaves the ad alone in that process, with almost no rights.',
+  },
+];
+
 export const QUIZ_BANKS = {
   encryption: {
     id: 'encryption',
@@ -682,6 +756,13 @@ export const QUIZ_BANKS = {
     topicSlug: 'shipping-code-safely',
     questions: SHIPPING_QUIZ_BANK,
   },
+  chromium: {
+    id: 'chromium',
+    title: 'Chromium',
+    category: SHORT_COURSES,
+    topicSlug: 'chromium',
+    questions: CHROMIUM_QUIZ_BANK,
+  },
 };
 
 function activeQuizBank() {
@@ -706,7 +787,7 @@ const FUTURE_ROADMAP = [
     statusLabel: 'Live · Expanding',
     pillar: 'Hands-On Mastery',
     icon: 'bolt',
-    summary: 'Many scrolls have a door that leads into a lab of its own: ciphers and handshakes in Encryption, a network you train and a map of words in Modern AI, indexes, locks, and crashes in How Databases Work, and tests, merges, and gradual releases in Shipping Code Safely.',
+    summary: 'Many scrolls have a door that leads into a lab of its own: ciphers and handshakes in Encryption, a network you train and a map of words in Modern AI, indexes, locks, and crashes in How Databases Work, tests, merges, and gradual releases in Shipping Code Safely, and a page you take apart in Chromium.',
     impact: 'Lets you try an idea with your own hands and come back to the same line.',
   },
   {
@@ -1034,7 +1115,9 @@ const dashUiState = {
 export function renderDashboard({ container, workspace, handlers }) {
   const telemetry = computeTelemetry(workspace);
   const continueTarget = resolveContinueTarget(workspace);
-  const realms = buildRealmCatalog(workspace);
+  const catalog = buildRealmCatalog(workspace);
+  const realms = catalog.filter((realm) => realm.slug !== SHORT_COURSES);
+  const shortRealm = catalog.find((realm) => realm.slug === SHORT_COURSES);
   const roadmapPins = getRoadmapPins();
 
   const allTopics = (workspace.categories || []).flatMap((c) => c.topics || []);
@@ -1071,7 +1154,7 @@ export function renderDashboard({ container, workspace, handlers }) {
           <p class="dash-hero-sub">
             ${
               continueTarget.lesson
-                ? `<strong>Scroll ${continueTarget.lesson.number} of ${continueTarget.topic.progress.total}: ${escapeHtml(continueTarget.lesson.title)}</strong> — ${replaceNativeEmojis(escapeHtml(continueTarget.lesson.covers || continueTarget.topic.scopeNote))}`
+                ? `<strong>${unitOf(continueTarget.topic)} ${continueTarget.lesson.number} of ${continueTarget.topic.progress.total}: ${escapeHtml(continueTarget.lesson.title)}</strong> — ${replaceNativeEmojis(escapeHtml(continueTarget.lesson.covers || continueTarget.topic.scopeNote))}`
                 : replaceNativeEmojis(escapeHtml(continueTarget.topic.scopeNote || 'Open the syllabus to begin inscribing your scrolls.'))
             }
           </p>
@@ -1079,7 +1162,7 @@ export function renderDashboard({ container, workspace, handlers }) {
           <div class="dash-hero-progress">
             <div class="dash-progress-meta">
               <span>${pxGemForLevel(continueTarget.topic.familiarity?.key)} ${escapeHtml(continueTarget.topic.familiarity?.label || 'New')} Track</span>
-              <span><strong>${continueTarget.topic.progress.completed}/${continueTarget.topic.progress.total}</strong> Scrolls Sealed (${continueTarget.topic.progress.percent}%)</span>
+              <span><strong>${continueTarget.topic.progress.completed}/${continueTarget.topic.progress.total}</strong> ${unitOf(continueTarget.topic)}s Sealed (${continueTarget.topic.progress.percent}%)</span>
             </div>
             <div class="dash-progress-track" role="progressbar" aria-valuenow="${continueTarget.topic.progress.percent}" aria-valuemin="0" aria-valuemax="100" aria-label="Active course progress">
               <div class="dash-progress-fill" style="width: ${continueTarget.topic.progress.percent}%;"></div>
@@ -1090,7 +1173,7 @@ export function renderDashboard({ container, workspace, handlers }) {
             ${
               continueTarget.lesson
                 ? `<button type="button" class="btn btn-crimson" data-dash-open-lesson="${escapeHtml(continueTarget.topic.category)}/${escapeHtml(continueTarget.topic.slug)}/${continueTarget.lesson.number}">
-                     ${pxIcon('scroll')} Unfurl Scroll ${continueTarget.lesson.number}
+                     ${pxIcon('scroll')} ${isShort(continueTarget.topic) ? 'Open Lesson' : 'Unfurl Scroll'} ${continueTarget.lesson.number}
                    </button>`
                 : ''
             }
@@ -1291,7 +1374,7 @@ export function renderDashboard({ container, workspace, handlers }) {
 
       <div class="dash-realm-tabs" role="tablist" aria-label="Filter courses by major topic realm">
         <button type="button" class="dash-realm-tab" role="tab" aria-selected="${dashUiState.selectedRealm === 'all'}" data-select-realm="all">
-          All Realms <span class="tab-count">${allTopics.length}</span>
+          All Realms <span class="tab-count">${allTopics.filter((topic) => !isShort(topic)).length}</span>
         </button>
         ${realms
           .map(
@@ -1391,6 +1474,32 @@ export function renderDashboard({ container, workspace, handlers }) {
       </div>
     </section>
   `;
+
+  // Short courses have a section and a look of their own.
+  const shortHtml = `
+    <section class="dash-section" aria-labelledby="dash-short-heading">
+      <div class="dash-section-head">
+        <div>
+          <h2 id="dash-short-heading" class="dash-section-title">${pxIcon('bolt')} Short Courses</h2>
+          <p class="dash-section-sub">${escapeHtml(shortRealm.tagline)}</p>
+        </div>
+        <button type="button" class="btn btn-crimson" data-dash-new-tome="${SHORT_COURSES}">${pxIcon('plus')} New Short Course</button>
+      </div>
+      <div class="slate-shelf">
+        ${shortRealm.topics.map((topic) => smallSlate(topic, 'button', `type="button" data-dash-open-syllabus="${escapeHtml(topic.category)}/${escapeHtml(topic.slug)}"`)).join('')}
+        ${shortRealm.blueprints
+          .filter(({ title }) => !shortRealm.topics.some((topic) => topic.title === title))
+          .map(
+            ({ title, scope, familiarity }) => `
+              <button type="button" class="small-slate is-slate is-idea" data-blueprint-bind="${SHORT_COURSES}" data-blueprint-title="${escapeHtml(title)}" data-blueprint-scope="${escapeHtml(scope)}" data-blueprint-fam="${familiarity}">
+                <span class="slate-facts">An idea for the next one</span>
+                <span class="slate-name">${escapeHtml(title)}</span>
+                <span>${escapeHtml(scope)}</span>
+              </button>`
+          )
+          .join('')}
+      </div>
+    </section>`;
 
   // Build Interactive Quiz & Spaced Recall Arena
   const arenaHtml = renderArenaSection(workspace, cards);
@@ -1539,6 +1648,7 @@ export function renderDashboard({ container, workspace, handlers }) {
       ${heroHtml}
       ${allTopics.length ? renderDueSection(cards, reviewQueue) : ''}
       ${realmsHtml}
+      ${shortHtml}
       ${analyticsHtml}
       ${arenaHtml}
       ${ledgerHtml}
@@ -1585,13 +1695,13 @@ function renderRecallCard(cards, deck) {
   const skip = total > 1 ? '<button type="button" class="btn btn-parchment" data-skip-card>Skip Card &rarr;</button>' : '';
   const openScroll = `
     <button type="button" class="btn btn-parchment" data-dash-open-lesson="${escapeHtml(lessonPath(card))}">
-      ${pxIcon('scroll')} Open Scroll ${lesson.number}
+      ${pxIcon('scroll')} Open ${unitOf(topic)} ${lesson.number}
     </button>`;
   if (lesson.quiz) {
     return `
       <div class="flashcard-stage" data-recall-deck="${deck}">
         <div class="quiz-top-meta">
-          <span class="quiz-topic-pill">${pxGemForLevel(lesson.level?.key)} ${escapeHtml(topic.title)} &middot; Scroll ${lesson.number}</span>
+          <span class="quiz-topic-pill">${pxGemForLevel(lesson.level?.key)} ${escapeHtml(topic.title)} &middot; ${unitOf(topic)} ${lesson.number}</span>
           <span class="quiz-counter">Card ${(dashUiState.cardIndex[deck] % total) + 1} of ${total}</span>
         </div>
         <div data-review-quiz></div>
@@ -1603,7 +1713,7 @@ function renderRecallCard(cards, deck) {
   return `
     <div class="flashcard-stage" data-recall-deck="${deck}">
       <div class="quiz-top-meta">
-        <span class="quiz-topic-pill">${pxGemForLevel(lesson.level?.key)} ${escapeHtml(topic.title)} &middot; Scroll ${lesson.number}</span>
+        <span class="quiz-topic-pill">${pxGemForLevel(lesson.level?.key)} ${escapeHtml(topic.title)} &middot; ${unitOf(topic)} ${lesson.number}</span>
         <span class="quiz-counter">Card ${(dashUiState.cardIndex[deck] % total) + 1} of ${total}</span>
       </div>
 
@@ -1693,7 +1803,7 @@ function renderArenaSection(workspace, cards) {
           `).join('')}
         </div>
         <div class="quiz-top-meta">
-          <span class="quiz-topic-pill">${pxIcon('bolt')} ${escapeHtml(bank.title)} &middot; Scroll ${q.lessonNumber}</span>
+          <span class="quiz-topic-pill">${pxIcon('bolt')} ${escapeHtml(bank.title)} &middot; ${unitOf(q)} ${q.lessonNumber}</span>
           <span class="quiz-counter">Question ${dashUiState.quizIndex + 1} of ${totalQ} &middot; Score ${dashUiState.quizScore}</span>
         </div>
 
@@ -1735,11 +1845,11 @@ function renderArenaSection(workspace, cards) {
               <div class="quiz-feedback-head">
                 <strong>${isRight ? `${pxStatusIcon(true)} Correct! +20 XP` : `${pxIcon('warning')} Not quite — here is the mental model:`}</strong>
                 <button type="button" class="quiz-review-link" data-dash-open-lesson="${escapeHtml(reviewPath)}">
-                  Review Scroll ${q.lessonNumber} &rarr;
+                  Review ${unitOf(q)} ${q.lessonNumber} &rarr;
                 </button>
               </div>
               <p>${escapeHtml(q.explanation)}</p>
-              ${missedDay ? `<p class="quiz-review-note">${pxIcon('flame')} Scroll ${q.lessonNumber} comes back for review ${describeDay(missedDay, today)}.</p>` : ''}
+              ${missedDay ? `<p class="quiz-review-note">${pxIcon('flame')} ${unitOf(q)} ${q.lessonNumber} comes back for review ${describeDay(missedDay, today)}.</p>` : ''}
               <div class="quiz-next-wrap">
                 <button type="button" class="btn btn-crimson" id="btn-quiz-next">
                   ${dashUiState.quizIndex + 1 < totalQ ? 'Next Question &rarr;' : 'Finish Trial &amp; Claim Rank XP'}

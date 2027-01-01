@@ -1,9 +1,9 @@
 /** The phone screens for reading: a lesson, and a course's cheat sheet, self-test, and guides. */
 import { escapeHtml } from './lab-log.mjs?v=2';
-import { lessonCard, lessonEnd } from './course-form.mjs?v=3';
-import { renderMarkdown } from './markdown.mjs?v=16';
-import { DONE_SEAL, ICONS, WAX_SEAL, titleHtml } from './phone-parts.mjs?v=5';
-import { courseHref, fileHref, lessonHref, modelAnswer, ratingButtons, topBar } from './phone-screens.mjs?v=8';
+import { lessonCard, lessonEnd } from './course-form.mjs?v=4';
+import { renderMarkdown } from './markdown.mjs?v=17';
+import { DONE_SEAL, ICONS, WAX_SEAL, titleHtml } from './phone-parts.mjs?v=6';
+import { courseHref, fileHref, lessonHref, modelAnswer, ratingButtons, topBar } from './phone-screens.mjs?v=9';
 import { dayKey, describeDay, reviewDay } from './review.mjs?v=1';
 
 /** Shorter names for the sections every lesson has. */
@@ -90,7 +90,7 @@ export function finishedSheet(detail, lesson, review) {
   const isLast = detail.lessons.every((item) => item.completed);
   const end = lessonEnd(detail, lesson);
   const title = end ? `Lesson ${lesson.number} is done` : isLast ? `${detail.title}, finished` : `${lesson.title}, sealed`;
-  const text = `${end ? `${end.takeaway} ` : ''}${isLast ? `That was the last of ${detail.lessons.length} lessons. ` : ''}${review ? `You’ll review it ${describeDay(review.due, dayKey())}.` : 'It’s in today’s reviews.'}`;
+  const text = `${end?.takeaway ? `${end.takeaway} ` : ''}${isLast ? `That was the last of ${detail.lessons.length} lessons. ` : ''}${review ? `You’ll review it ${describeDay(review.due, dayKey())}.` : 'It’s in today’s reviews.'}`;
   return {
     title,
     html: `

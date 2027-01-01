@@ -15,11 +15,11 @@ function readFolded() {
 }
 
 /** The sidebar, still without its list. `mountParts` fills that in once the page is drawn. */
-export function partsSidebar({ minutes, isFocused }) {
+export function partsSidebar({ minutes, isFocused, unit = 'Scroll' }) {
   return `
-    <nav class="parts" id="parts" aria-label="Parts of this scroll">
+    <nav class="parts" id="parts" aria-label="Parts of this ${unit.toLowerCase()}">
       <div class="parts-head">
-        <p class="parts-title">In this scroll</p>
+        <p class="parts-title">${unit === 'Page' ? 'On' : 'In'} this ${unit.toLowerCase()}</p>
         <p class="parts-now" aria-hidden="true"></p>
         <button type="button" class="sidebar-toggle-btn" id="btn-toggle-parts" aria-controls="parts-body">${pxIcon('sidebar-hide')}</button>
       </div>

@@ -9,6 +9,7 @@ import { pxIcon } from './pixel-icons.mjs';
 
 const PAINT = {
   '#': 'currentColor',
+  n: '#26403f', c: '#f0eee2', // slate and chalk
   k: '#1e120a',
   w: '#6b3d1c', W: '#a8652f', l: '#c98a4a', // wood
   i: '#57524b', I: '#8f8a82', h: '#d0cbc0', // iron
@@ -108,6 +109,24 @@ export const ICONS = {
 };
 
 const SUBJECT_ICONS = {
+  'short-courses': paint([
+    '................',
+    '.wwwwwwwwwwwwww.',
+    '.wlWWWWWWWWWWlw.',
+    '.wWnnnnnnnnnnWw.',
+    '.wWnnnnnnnncnWw.',
+    '.wWnnnnnnncnnWw.',
+    '.wWncnnnncnnnWw.',
+    '.wWnncnncnnnnWw.',
+    '.wWnnnccnnnnnWw.',
+    '.wWnnnnnnnnnnWw.',
+    '.wWnnnnnnnnnnWw.',
+    '.wlWWWWWWWWWWlw.',
+    '.wwwwwwwwwwwwww.',
+    '...ccccc..yyy...',
+    'wllllllllllllllw',
+    'wwwwwwwwwwwwwwww',
+  ]),
   databases: paint([
     '....wwwwwwww....',
     '...wWWwWWwWWw...',

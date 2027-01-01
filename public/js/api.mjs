@@ -1,4 +1,5 @@
 import { isReview } from './review.mjs?v=1';
+import { formOf, minutesOf } from './slate.mjs?v=1';
 
 const STATIC_OVERLAY_KEY = 'codex-static-overlay-v1';
 // Found from this file, not from the page, because the prototype gallery sits in a folder of its own.
@@ -188,6 +189,7 @@ async function buildStaticWorkspace() {
       lessons: detail.lessons,
       capstoneCount: (detail.capstone || []).length,
       referenceCount: (detail.references || []).length,
+      minutes: minutesOf(detail.form),
       updatedAt: detail.updatedAt,
     });
   }
@@ -273,6 +275,7 @@ export const api = {
       title: payload.title || titleFromSlug(topicSlug),
       familiarity: famMap[payload.familiarity] || famMap.new,
       scopeNote: payload.scopeNote || '',
+      form: formOf(catSlug),
       updatedAt: new Date().toISOString(),
       hasSyllabus: false,
       syllabusRaw: '',
@@ -315,6 +318,7 @@ export const api = {
       title: titleFromSlug(topicSlug),
       familiarity: { key: 'new', badge: '🟢', label: 'New' },
       scopeNote: 'Saved locally in browser storage.',
+      form: formOf(catSlug),
       updatedAt: new Date().toISOString(),
       hasSyllabus: false,
       syllabusRaw: '',

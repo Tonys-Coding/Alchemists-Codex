@@ -1,3 +1,4 @@
+import { drawing } from './chalk.mjs?v=1';
 import { highlightCode } from './highlighter.mjs';
 import { pxIcon, replaceNativeEmojis } from './pixel-icons.mjs';
 
@@ -242,6 +243,10 @@ function renderCodeBlock(lang, code, assetBaseUrl = '') {
   }
   if (cleanLang === 'bet') {
     return `<aside class="bet" data-bet="${escapeHtml(code)}"></aside>`;
+  }
+  if (cleanLang === 'chalk') {
+    const picture = drawing(code.trim());
+    return picture && `<figure class="chalk-figure">${picture}</figure>`;
   }
   if (cleanLang === 'timeline') {
     return renderTimeline(code);
