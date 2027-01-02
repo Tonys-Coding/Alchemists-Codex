@@ -1,6 +1,6 @@
 /** The Shipping Code Safely course's own shape: a sea chart. Each lesson is an island on one long route, and your ship lies at the next one. */
-import { escapeHtml } from './lab-log.mjs?v=2';
-import { titleHtml } from './locks.mjs?v=5';
+import { escapeHtml } from './lab-log.mjs?v=3';
+import { titleHtml } from './locks.mjs?v=6';
 
 /** The drawing on each island, in a box of 48 by 48 around the middle. */
 const INK = {

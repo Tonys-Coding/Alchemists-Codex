@@ -1,6 +1,6 @@
 /** The Databases course's own shape: a filing cabinet, one drawer for each lesson. A finished lesson's drawer stands open. */
-import { escapeHtml } from './lab-log.mjs?v=2';
-import { titleHtml } from './locks.mjs?v=5';
+import { escapeHtml } from './lab-log.mjs?v=3';
+import { titleHtml } from './locks.mjs?v=6';
 
 /** The drawing on each drawer's label, in ink, in a box of 48 by 48 around the middle. */
 const INK = {

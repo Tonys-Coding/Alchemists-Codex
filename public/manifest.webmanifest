@@ -1,7 +1,7 @@
 {
   "name": "Alchemist's Codex",
   "short_name": "Codex",
-  "description": "Illuminated Engineering Grimoire — organized AI learning scrolls, interactive WebCrypto labs, and active recall mastery.",
+  "description": "Short lessons on how software works, with labs to try it yourself and reviews that make it stick.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -20,6 +20,52 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Today’s plan",
+      "url": "./#/session",
+      "icons": [
+        {
+          "src": "icons/shortcut-plan.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Review",
+      "url": "./#/reviews",
+      "icons": [
+        {
+          "src": "icons/shortcut-review.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Mixed quiz",
+      "url": "./#/mixed",
+      "icons": [
+        {
+          "src": "icons/shortcut-quiz.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Labs",
+      "url": "./#/labs",
+      "icons": [
+        {
+          "src": "icons/shortcut-labs.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

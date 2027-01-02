@@ -1,5 +1,5 @@
 /** Chalk drawings for the short courses. Every line wavers a little and is drawn twice, as by hand, and looks the same each time. */
-import { escapeHtml } from './lab-log.mjs?v=2';
+import { escapeHtml } from './lab-log.mjs?v=3';
 
 const fixed = (n) => n.toFixed(1);
 

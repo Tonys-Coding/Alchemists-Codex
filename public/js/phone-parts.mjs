@@ -2,35 +2,16 @@
  * Small pieces that every phone screen is built from: icons, seals, progress beads, and list rows.
  * Each one returns HTML.
  */
-import { escapeHtml } from './lab-log.mjs?v=2';
+import { escapeHtml } from './lab-log.mjs?v=3';
 import { pxIcon } from './pixel-icons.mjs';
+import { paint, subjectIcon } from './sprites.mjs?v=1';
 
 /* ---------- Pixel pictures ---------- */
-
-const PAINT = {
-  '#': 'currentColor',
-  n: '#26403f', c: '#f0eee2', // slate and chalk
-  k: '#1e120a',
-  w: '#6b3d1c', W: '#a8652f', l: '#c98a4a', // wood
-  i: '#57524b', I: '#8f8a82', h: '#d0cbc0', // iron
-  g: '#8a5a10', G: '#e5a832', y: '#fff0a8', // brass
-  b: '#2b6377', B: '#4f9fb5', s: '#d3f3f7', // glass
-};
-
-/** Draw a picture from rows of letters. Each letter is one square of paint, and a dot is empty. */
-function paint(rows, className = '') {
-  const squares = rows.flatMap((row, y) =>
-    [...row.matchAll(/([^.])\1*/g)].map(
-      ({ 0: run, 1: letter, index }) => `<rect x="${index}" y="${y}" width="${run.length}" height="1" fill="${PAINT[letter]}"/>`
-    )
-  );
-  return `<svg class="px-icon ${className}" viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges" aria-hidden="true">${squares.join('')}</svg>`;
-}
 
 export const ICONS = {
   today: pxIcon('castle'),
   courses: pxIcon('shelf'),
-  review: pxIcon('scroll'),
+  practice: pxIcon('scroll'),
   you: pxIcon('capstone'),
   plus: pxIcon('plus'),
   back: paint([
@@ -108,101 +89,8 @@ export const ICONS = {
   chevron: paint(['##....', '.##...', '..##..', '...##.', '....##', '...##.', '..##..', '.##...', '##....'], 'ph-chevron'),
 };
 
-const SUBJECT_ICONS = {
-  'short-courses': paint([
-    '................',
-    '.wwwwwwwwwwwwww.',
-    '.wlWWWWWWWWWWlw.',
-    '.wWnnnnnnnnnnWw.',
-    '.wWnnnnnnnncnWw.',
-    '.wWnnnnnnncnnWw.',
-    '.wWncnnnncnnnWw.',
-    '.wWnncnncnnnnWw.',
-    '.wWnnnccnnnnnWw.',
-    '.wWnnnnnnnnnnWw.',
-    '.wWnnnnnnnnnnWw.',
-    '.wlWWWWWWWWWWlw.',
-    '.wwwwwwwwwwwwww.',
-    '...ccccc..yyy...',
-    'wllllllllllllllw',
-    'wwwwwwwwwwwwwwww',
-  ]),
-  databases: paint([
-    '....wwwwwwww....',
-    '...wWWwWWwWWw...',
-    '...hhIIIIIIIi...',
-    '..wWWWwWWwWWWw..',
-    '..wlWWwWWwWWWw..',
-    '..hhIIIIIIIIIi..',
-    '.wlWWWwWWwWWWWw.',
-    '.wlWWWwWWwWWWWw.',
-    '.wlWWWwWWwWWWWw.',
-    '.wlWWWwWWwWWWWw.',
-    '..hhIIIIIIIIIi..',
-    '..wlWWwWWwWWWw..',
-    '..wWWWwWWwWWWw..',
-    '...hhIIIIIIIi...',
-    '...wWWwWWwWWw...',
-    '....wwwwwwww....',
-  ]),
-  'artificial-intelligence': paint([
-    '.....bbbbbb.....',
-    '...bbBBBBBBbb...',
-    '..bBBssBBBBBBb..',
-    '..bBssBBBBBBBb..',
-    '.bBBsBBBBBBBBBb.',
-    '.bBBBBBBBByBBBb.',
-    '.bBBBBBBByyyBBb.',
-    '.bBBBBBBBByBBBb.',
-    '.bBBBByBBBBBBBb.',
-    '..bBBBBBBBBBBb..',
-    '..bBBBBBBBBBBb..',
-    '...bbBBBBBBbb...',
-    '...ggbbbbbbgg...',
-    '..gyGGGGGGGGGg..',
-    '..gGGGGGGGGGGg..',
-    '.gggggggggggggg.',
-  ]),
-  'software-engineering': paint([
-    '.....y....y.....',
-    '..y.....y....y..',
-    '................',
-    'hhhhhhhhhhhhhh..',
-    'IIIIIIIIIIIIIIhh',
-    '.IIIIIIIIIIIIII.',
-    '...iIIIIIIIIi...',
-    '.....iIIIIi.....',
-    '......iIIi......',
-    '......iIIi......',
-    '.....iIIIIi.....',
-    '...iIIIIIIIIi...',
-    '...iiiiiiiiii...',
-    '..wllWWWWWWWWw..',
-    '..wWWWWWWWWWWw..',
-    '..wwwwwwwwwwww..',
-  ]),
-  security: paint([
-    '................',
-    '.....hhhhhh.....',
-    '....hIIIIIIi....',
-    '....hI....Ii....',
-    '....hI....Ii....',
-    '....hI....Ii....',
-    '..gggggggggggg..',
-    '..gyyGGGGGGGGg..',
-    '..gyGGGkkGGGGg..',
-    '..gGGGkkkkGGGg..',
-    '..gGGGkkkkGGGg..',
-    '..gGGGGkkGGGGg..',
-    '..gGGGGkkGGGGg..',
-    '..gGGGGGGGGGGg..',
-    '..gggggggggggg..',
-    '................',
-  ]),
-};
-
 /** The square picture that stands for a course's subject. */
-export const tile = (category) => `<span class="ph-tile">${SUBJECT_ICONS[category] || pxIcon('books')}</span>`;
+export const tile = (category) => `<span class="ph-tile">${subjectIcon(category)}</span>`;
 
 /** The mark on a finished lesson. */
 export const DONE_SEAL = `<span class="ph-done-seal">${pxIcon('seal-done')}</span>`;
@@ -219,9 +107,6 @@ function sealEdge(center, radius, wave, waves) {
 
 /** The big wax seal that marks a finished lesson, and a day with nothing left to review. */
 export const WAX_SEAL = `<svg class="ph-wax-seal" viewBox="0 0 100 100" aria-hidden="true"><path d="${sealEdge(50, 45, 2.6, 13)}"/><circle cx="50" cy="50" r="33"/><text x="50" y="66" text-anchor="middle">§</text></svg>`;
-
-/** The mark of the guild, from the sign over the door. */
-export const EMBLEM = '<span class="ph-emblem" aria-hidden="true">§</span>';
 
 /** A title as HTML. Names like "B-Tree" and "LSM-Tree" stay on one line. */
 export const titleHtml = (text) => escapeHtml(text).replace(/\b\w{1,6}-\w+/g, '<span class="ph-keep">$&</span>');

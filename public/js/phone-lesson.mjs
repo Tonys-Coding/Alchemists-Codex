@@ -1,9 +1,10 @@
 /** The phone screens for reading: a lesson, and a course's cheat sheet, self-test, and guides. */
-import { escapeHtml } from './lab-log.mjs?v=2';
-import { lessonCard, lessonEnd } from './course-form.mjs?v=11';
-import { renderMarkdown } from './markdown.mjs?v=24';
-import { DONE_SEAL, ICONS, WAX_SEAL, titleHtml } from './phone-parts.mjs?v=6';
-import { courseHref, fileHref, lessonHref, modelAnswer, ratingButtons, topBar } from './phone-screens.mjs?v=16';
+import { escapeHtml } from './lab-log.mjs?v=3';
+import { lessonCard, lessonEnd } from './course-form.mjs?v=12';
+import { renderMarkdown } from './markdown.mjs?v=25';
+import { DONE_SEAL, ICONS, WAX_SEAL, titleHtml } from './phone-parts.mjs?v=7';
+import { courseHref, fileHref, lessonHref, modelAnswer, ratingButtons, topBar } from './phone-screens.mjs?v=17';
+import { extraWords, ownXp } from './panels.mjs?v=1';
 import { dayKey, describeDay, reviewDay } from './review.mjs?v=1';
 
 /** Shorter names for the sections every lesson has. */
@@ -86,7 +87,8 @@ export function finishPart(detail, lesson) {
     <button type="button" class="ph-button is-quiet" data-act="reopen">Mark as not done</button>`;
 }
 
-export function finishedSheet(detail, lesson, review) {
+/** `result` is what the journal made of it: the XP, and anything else it brought. A planned lesson leads to the end of the plan. */
+export function finishedSheet(detail, lesson, review, result, { isPlanned = false } = {}) {
   const isLast = detail.lessons.every((item) => item.completed);
   const end = lessonEnd(detail, lesson);
   const title = end ? `Lesson ${lesson.number} is done` : isLast ? `${detail.title}, finished` : `${lesson.title}, sealed`;
@@ -98,10 +100,13 @@ export function finishedSheet(detail, lesson, review) {
         ${end ? end.art : WAX_SEAL}
         <h2 class="ph-notice-title">${titleHtml(title)}</h2>
         <p class="ph-muted">${escapeHtml(text)}</p>
+        ${ownXp(result) ? `<p class="gh-earned">+${ownXp(result)} XP</p>` : ''}
+        ${extraWords(result) ? `<p>${escapeHtml(extraWords(result))}</p>` : ''}
       </div>
       <div class="ph-stack">
-        ${followUpLink(detail, lesson)}
-        <a class="ph-button" href="${escapeHtml(courseHref(detail))}" data-act="up">Back to the course</a>
+        ${isPlanned ? '<a class="ph-button is-primary" href="#/session" data-act="swap">See what you earned</a>' : ''}
+        ${followUpLink(detail, lesson, isPlanned ? '' : 'is-primary')}
+        ${isPlanned ? '' : `<a class="ph-button" href="${escapeHtml(courseHref(detail))}" data-act="up">Back to the course</a>`}
       </div>`,
   };
 }

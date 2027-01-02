@@ -19,10 +19,11 @@ export function getCompletedLabs() {
   }
 }
 
-/** Mark a lab as finished, and tell `hooks` whether that is new. */
+/** Mark a lab as finished. `hooks.onLabCompleted` hears about it every time, and the sound says whether it is the first. */
 export function finishExperiment(labId, hooks) {
   const set = getCompletedLabs();
   if (set.has(labId)) {
+    hooks.onLabCompleted(labId);
     hooks.playSfx('confirm');
     return;
   }

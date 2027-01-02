@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { test } from 'node:test';
-import { QUIZ_BANKS } from '../public/js/dashboard.mjs';
+import { QUIZ_BANKS } from '../public/js/quiz-banks.mjs';
 
 test('every quiz question is answerable and points at a lesson that exists', async () => {
   const ids = new Set();

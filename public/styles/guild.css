@@ -1,0 +1,2108 @@
+/* ==========================================================================
+   THE GUILD
+   What belongs to the learner rather than to a course: the room, levels, weeks,
+   the day's plan, practice, trophies. The phone and the computer share all of it,
+   so nothing here depends on which of the two is showing. Classes start with "gh-".
+
+   Timber is the room. Parchment is what you read. Crimson means "do this",
+   brass means "you earned this", and green means "you know this".
+   ========================================================================== */
+
+:root,
+.gh-sheet,
+.ph-list,
+.ph-sheet {
+  --gh-ink: var(--ink-page);
+  --gh-soft: light-dark(oklch(41% 0.035 55), oklch(76% 0.025 78));
+  --gh-label: var(--ink-heading);
+  --gh-line: var(--border-parchment);
+  --gh-edge: var(--border-parchment-strong);
+  --gh-sunken: var(--page-inset);
+}
+
+.gh-timber,
+.ph-page {
+  --gh-ink: var(--ink-lantern);
+  --gh-soft: var(--ink-timber-muted);
+  --gh-label: oklch(80% 0.115 80);
+  --gh-line: var(--border-oak);
+  --gh-edge: var(--border-oak);
+  --gh-sunken: oklch(38% 0.05 52);
+}
+
+:root {
+  --gh-gold: oklch(75% 0.125 80);
+  --gh-green: oklch(62% 0.12 148);
+  --gh-hollow: oklch(17% 0.022 50);
+  /* How well a lesson is known, from starting to solid: one green that gets brighter on the dark rod. Hazy is fog, not a color. */
+  --gh-learning: oklch(49% 0.095 150);
+  --gh-steady: oklch(64% 0.125 148);
+  --gh-solid: oklch(80% 0.14 146);
+  --gh-fog: repeating-linear-gradient(135deg, oklch(76% 0.03 80) 0 2px, oklch(40% 0.025 60) 2px 5px);
+  /* How busy a day was. More always stands out more, so it gets darker on parchment and brighter in the dark. */
+  --gh-heat-0: light-dark(oklch(88% 0.035 80), oklch(25% 0.025 50));
+  --gh-heat-1: light-dark(oklch(71% 0.11 78), oklch(43% 0.07 70));
+  --gh-heat-2: light-dark(oklch(60% 0.115 72), oklch(56% 0.1 74));
+  --gh-heat-3: light-dark(oklch(48% 0.1 64), oklch(69% 0.12 78));
+  --gh-heat-4: light-dark(oklch(36% 0.07 54), oklch(82% 0.125 84));
+  --gh-shadow: oklch(12% 0.02 48);
+}
+
+:where([class*='gh-']) :where(h1, h2, h3, h4, p, ol, ul, dl, dd) {
+  margin: 0;
+}
+
+/* ---------- Progress ---------- */
+
+/* A notched rod that fills with brass where it counts XP, and with green where it counts what you know. */
+.gh-rod {
+  display: block;
+  block-size: 0.875rem;
+  background-color: var(--gh-hollow);
+  border: 2px solid var(--border-oak);
+}
+
+.gh-rod > i {
+  display: block;
+  block-size: 100%;
+  background-color: var(--gh-gold);
+}
+
+.gh-rod.is-green > i {
+  background-color: var(--gh-green);
+}
+
+/* How well a set of lessons is known. Dark between the pieces keeps them apart without color. */
+.gh-stack {
+  display: flex;
+  gap: 2px;
+  block-size: 0.875rem;
+  background-color: var(--gh-hollow);
+  border: 2px solid var(--border-oak);
+}
+
+.gh-stack.is-tall {
+  block-size: 1.75rem;
+}
+
+.gh-stack > i {
+  flex: 1 1 0;
+  min-inline-size: 3px;
+}
+
+.is-solid {
+  background: var(--gh-solid);
+}
+
+.is-steady {
+  background: var(--gh-steady);
+}
+
+.is-learning {
+  background: var(--gh-learning);
+}
+
+.is-hazy {
+  background: var(--gh-fog);
+}
+
+.gh-level {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0.375rem 0.75rem;
+  color: var(--gh-ink);
+}
+
+.gh-level-words strong {
+  font: 700 1.375rem/1.25 var(--font-display);
+}
+
+.gh-level-words span,
+.gh-level-xp {
+  font-size: 1rem;
+  line-height: 1.35;
+  color: var(--gh-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.gh-level .gh-rod {
+  grid-column: 1 / -1;
+}
+
+/* ---------- The week ---------- */
+
+.gh-week {
+  display: grid;
+  gap: 0.5rem;
+  color: var(--gh-ink);
+}
+
+.gh-candles {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  font: 600 0.8125rem/1.3 var(--font-ui);
+  text-align: center;
+  color: var(--gh-soft);
+}
+
+.gh-candle {
+  padding-block: 0.25rem;
+  border: 2px solid transparent;
+}
+
+.gh-candle.is-today {
+  color: var(--gh-ink);
+  background-color: var(--gh-sunken);
+  border-color: var(--gh-edge);
+}
+
+/* A wax candle on a brass foot, 10 by 14 squares. */
+.gh-candle i {
+  --wax: oklch(88% 0.045 84);
+
+  display: block;
+  inline-size: 1.25rem;
+  block-size: 1.75rem;
+  margin: 0 auto 0.25rem;
+  background:
+    linear-gradient(oklch(52% 0.09 72) 0 0) 50% 100% / 1rem 0.25rem no-repeat,
+    linear-gradient(90deg, var(--wax) 0 75%, oklch(74% 0.06 78) 0) 50% calc(100% - 0.25rem) / 0.5rem 0.75rem no-repeat,
+    linear-gradient(oklch(30% 0.03 50) 0 0) 50% 0.5625rem / 0.125rem 0.1875rem no-repeat;
+}
+
+.gh-candle.is-lit i {
+  background:
+    linear-gradient(oklch(52% 0.09 72) 0 0) 50% 100% / 1rem 0.25rem no-repeat,
+    linear-gradient(90deg, var(--wax) 0 75%, oklch(74% 0.06 78) 0) 50% calc(100% - 0.25rem) / 0.5rem 0.75rem no-repeat,
+    linear-gradient(oklch(95% 0.1 98) 0 0) 50% 0.4375rem / 0.125rem 0.25rem no-repeat,
+    linear-gradient(oklch(80% 0.16 75) 0 0) 50% 0.1875rem / 0.375rem 0.5rem no-repeat,
+    linear-gradient(oklch(67% 0.19 45) 0 0) 50% 0 / 0.125rem 0.25rem no-repeat;
+}
+
+.gh-candle.is-ahead i {
+  opacity: 0.5;
+}
+
+.gh-week-words {
+  font-size: 1rem;
+  line-height: 1.4;
+  color: var(--gh-soft);
+}
+
+/* ---------- Sheets, rows, and buttons ---------- */
+
+.gh-sheet {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem 1.125rem;
+  color: var(--gh-ink);
+  background-color: var(--page-right);
+  border: 3px solid var(--border-oak);
+  box-shadow: inset 0 0 0 2px var(--border-brass), 0 5px 0 var(--gh-shadow);
+}
+
+.gh-sheet :is(h2, h3) {
+  font: 700 1.375rem/1.25 var(--font-display);
+  color: var(--ink-heading);
+  text-wrap: balance;
+}
+
+.gh-sheet h3 {
+  font-size: 1.125rem;
+}
+
+.gh-soft {
+  color: var(--gh-soft);
+}
+
+.gh-good {
+  font: 600 0.9375rem/1.4 var(--font-ui);
+  color: light-dark(oklch(41% 0.1 148), oklch(77% 0.12 148));
+}
+
+.gh-split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.gh-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 3rem;
+  block-size: 3rem;
+  color: var(--ink-lantern);
+  background-color: var(--bg-timber);
+  border: 2px solid var(--border-brass);
+}
+
+.gh-tile > .px-icon {
+  inline-size: 2rem;
+  block-size: 2rem;
+}
+
+.gh-tile.is-big {
+  inline-size: 4.5rem;
+  block-size: 4.5rem;
+}
+
+.gh-tile.is-big > .px-icon {
+  inline-size: 3rem;
+  block-size: 3rem;
+}
+
+.gh-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 3.25rem;
+  padding: 0.625rem 1.25rem;
+  font: 600 0.9375rem/1.35 var(--font-ui);
+  letter-spacing: 0.03em;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+  text-wrap: balance;
+  color: var(--gh-ink);
+  background-color: var(--gh-sunken);
+  border: 2px solid var(--border-parchment-strong);
+  box-shadow: 0 3px 0 var(--gh-shadow);
+  cursor: pointer;
+  user-select: none;
+}
+
+.gh-button:active {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+
+.gh-button.is-primary {
+  color: var(--crimson-ink);
+  background-color: var(--crimson);
+  border-color: var(--border-brass);
+}
+
+.gh-button:disabled {
+  opacity: 0.55;
+}
+
+@media (hover: hover) {
+  .gh-button:hover {
+    background-color: color-mix(in oklab, var(--gh-sunken), var(--gh-ink) 8%);
+  }
+
+  .gh-button.is-primary:hover {
+    background-color: color-mix(in oklab, var(--crimson), black 14%);
+  }
+
+  :is(a, button).gh-line:hover {
+    background-color: var(--gh-sunken);
+  }
+}
+
+.gh-link {
+  justify-self: start;
+  padding-block: 0.625rem;
+  margin-block: -0.625rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--ink-heading);
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+.gh-lines {
+  display: grid;
+  padding: 0;
+  list-style: none;
+}
+
+.gh-lines > * + * {
+  border-block-start: 1px solid var(--gh-line);
+}
+
+.gh-line {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  inline-size: 100%;
+  min-block-size: 3.5rem;
+  padding: 0.625rem 0;
+  font: 1.125rem/1.35 var(--font-body);
+  text-align: start;
+  text-decoration: none;
+  color: inherit;
+  background: none;
+  border: 0;
+}
+
+:is(a, button).gh-line {
+  cursor: pointer;
+}
+
+.gh-line:focus-visible {
+  outline-offset: -3px;
+}
+
+.gh-line-text {
+  display: grid;
+  flex: 1;
+  gap: 0.125rem;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.gh-line-text > b {
+  font-weight: 600;
+}
+
+.gh-line small,
+.gh-aside {
+  font-size: 1rem;
+  line-height: 1.4;
+  color: var(--gh-soft);
+}
+
+.gh-aside {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* An arrowhead in square steps, as the rest of the icons are. */
+.gh-chevron {
+  flex: none;
+  inline-size: 0.5625rem;
+  block-size: 0.84375rem;
+  background-color: var(--gh-label);
+  clip-path: polygon(0 0, 33% 0, 33% 11%, 50% 11%, 50% 22%, 67% 22%, 67% 33%, 83% 33%, 83% 44%, 100% 44%, 100% 56%, 83% 56%, 83% 67%, 67% 67%, 67% 78%, 50% 78%, 50% 89%, 33% 89%, 33% 100%, 0 100%, 0 89%, 17% 89%, 17% 78%, 33% 78%, 33% 67%, 50% 67%, 50% 56%, 67% 56%, 67% 44%, 50% 44%, 50% 33%, 33% 33%, 33% 22%, 17% 22%, 17% 11%, 0 11%);
+}
+
+.gh-choices {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  background-color: var(--page-input);
+  border: 2px solid var(--border-parchment-strong);
+}
+
+.gh-choices button {
+  min-inline-size: 2.75rem;
+  block-size: 2.625rem;
+  padding: 0 0.5rem;
+  font: 600 0.9375rem/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--gh-soft);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.gh-choices [aria-pressed='true'] {
+  color: var(--ink-lantern);
+  background-color: var(--bg-timber);
+  box-shadow: inset 0 0 0 2px var(--border-brass);
+}
+
+/* The page moves the focus to these itself, so that a screen reader starts there. */
+:is(.gh-timber, .ph-page) :is(h1, h2)[tabindex='-1']:focus {
+  outline: none;
+}
+
+/* ---------- The top of the home page ---------- */
+
+.gh-part:empty {
+  display: none;
+}
+
+.gh-hello {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  color: var(--gh-ink);
+}
+
+.gh-hello > div {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.gh-hello > div p {
+  font-size: 1rem;
+  line-height: 1.35;
+  color: var(--gh-soft);
+}
+
+.gh-hello h1 {
+  font: 700 1.625rem/1.2 var(--font-display);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.gh-face {
+  display: block;
+  flex: none;
+  inline-size: 3.25rem;
+  block-size: 3.25rem;
+  background-color: oklch(44% 0.05 60);
+  border: 2px solid var(--border-brass);
+}
+
+.gh-face > .px-icon {
+  display: block;
+  inline-size: 3rem;
+  block-size: 3rem;
+}
+
+.gh-fire {
+  display: grid;
+  flex: none;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 0.375rem;
+  font: 600 1rem/1.2 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--gh-ink);
+}
+
+.gh-fire > .px-icon {
+  grid-row: span 2;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  color: oklch(74% 0.15 62);
+}
+
+.gh-fire.is-high > .px-icon {
+  color: oklch(86% 0.15 88);
+}
+
+.gh-fire > small {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--gh-soft);
+}
+
+/* The room is the one picture on the page, in an oak frame with the level under it. */
+.gh-room {
+  background-color: var(--bg-timber);
+  border: 3px solid var(--border-oak);
+  box-shadow: inset 0 0 0 2px var(--border-brass), 0 5px 0 var(--gh-shadow);
+}
+
+.gh-room-view {
+  overflow: hidden;
+  margin: 2px 2px 0;
+  border-block-end: 2px solid var(--border-brass);
+}
+
+.gh-room-view > canvas {
+  display: block;
+  max-inline-size: none;
+  image-rendering: pixelated;
+}
+
+.gh-room-foot {
+  display: grid;
+  gap: 0.625rem;
+  padding: 0.875rem 1rem 1rem;
+}
+
+.gh-news {
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  color: var(--gh-soft);
+}
+
+.gh-news b {
+  color: oklch(83% 0.11 80);
+}
+
+.gh-minutes {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font: 600 0.9375rem/1 var(--font-ui);
+  color: var(--gh-soft);
+}
+
+.gh-above {
+  order: -1;
+}
+
+.gh-line.is-done b {
+  color: var(--gh-soft);
+}
+
+.gh-tile.is-sealed {
+  background: none;
+  border-color: transparent;
+}
+
+.gh-tile.is-sealed > .px-icon {
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+}
+
+.gh-after {
+  margin-block: -0.5rem -0.75rem;
+}
+
+/* ---------- Playing the plan ---------- */
+
+.gh-steps {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.gh-steps li {
+  flex: 1;
+  block-size: 0.5rem;
+  background-color: var(--gh-hollow);
+  border: 1px solid var(--border-oak);
+}
+
+.gh-steps .is-done {
+  background-color: var(--gh-gold);
+}
+
+.gh-steps .is-now {
+  border: 2px solid var(--gh-gold);
+}
+
+.gh-step-title {
+  font: 700 1.625rem/1.25 var(--font-display);
+  color: var(--ink-lantern);
+  text-wrap: balance;
+}
+
+.gh-card .recall-ratings {
+  max-inline-size: none;
+}
+
+.gh-answer:focus {
+  outline: none;
+}
+
+.gh-open-lesson {
+  justify-items: center;
+  text-align: center;
+}
+
+.gh-open-lesson > .gh-button {
+  justify-self: stretch;
+}
+
+/* Under a lesson that is part of today's plan */
+.gh-bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem 1rem;
+  padding: 0.625rem max(1rem, env(safe-area-inset-right)) max(0.625rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  font-size: 1.0625rem;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-lantern);
+  background-color: var(--bg-timber);
+  border-block-start: 3px solid var(--border-brass);
+}
+
+.gh-bar[hidden] {
+  display: none;
+}
+
+.gh-bar b {
+  margin-inline-end: 0.375rem;
+}
+
+.gh-bar .gh-rod {
+  flex: 1;
+  min-inline-size: 6rem;
+  max-inline-size: 20rem;
+}
+
+.gh-bar .gh-button {
+  min-block-size: 2.75rem;
+  padding-block: 0.375rem;
+}
+
+:root.has-plan-bar body {
+  padding-block-end: 4.5rem;
+}
+
+/* Messages stay clear of the bar. */
+:root.has-plan-bar .notice-stack {
+  inset-block-end: calc(5rem + env(safe-area-inset-bottom));
+}
+
+/* ---------- The end of the plan ---------- */
+
+.gh-finish {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.gh-finish > header {
+  display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+  text-align: center;
+  color: var(--ink-lantern);
+}
+
+.gh-finish h1 {
+  font: 700 1.875rem/1.2 var(--font-display);
+}
+
+.gh-finish > header p {
+  color: var(--ink-timber-muted);
+}
+
+.gh-seal > .px-icon {
+  display: block;
+  inline-size: 4rem;
+  block-size: 4rem;
+}
+
+.gh-gains,
+.gh-known {
+  display: grid;
+  gap: 0.625rem;
+  padding: 0;
+  font-size: 1.125rem;
+  line-height: 1.35;
+  list-style: none;
+}
+
+.gh-gains li,
+.gh-known li,
+.gh-sum {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.gh-gains b,
+.gh-sum b {
+  flex: none;
+  font: 600 1.0625rem/1.35 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.gh-sum {
+  padding-block-start: 0.75rem;
+  border-block-start: 2px solid var(--gh-edge);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.gh-known span {
+  display: grid;
+}
+
+.gh-known small {
+  font-size: 1rem;
+  color: var(--gh-soft);
+}
+
+.gh-known em {
+  flex: none;
+  max-inline-size: 45%;
+  font-style: normal;
+  text-align: end;
+  color: light-dark(oklch(41% 0.1 148), oklch(77% 0.12 148));
+}
+
+.gh-prize {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.875rem;
+  color: oklch(24% 0.05 70);
+  background-color: var(--gh-gold);
+  border: 3px solid oklch(45% 0.08 70);
+  box-shadow: 0 5px 0 var(--gh-shadow);
+}
+
+.gh-prize canvas {
+  flex: none;
+  inline-size: 112px;
+  block-size: 88px;
+  border: 2px solid oklch(28% 0.05 55);
+  image-rendering: pixelated;
+}
+
+.gh-prize h2 {
+  font: 700 1.1875rem/1.3 var(--font-display);
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gh-gains li {
+    animation: gh-arrive 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--i) * 90ms + 120ms);
+  }
+
+  @keyframes gh-arrive {
+    from {
+      opacity: 0;
+      translate: 0 0.5rem;
+    }
+  }
+}
+
+/* ---------- You ---------- */
+
+.gh-sheet.is-list {
+  gap: 0;
+  padding-block: 0.375rem;
+}
+
+.gh-sheet.is-list > * + * {
+  border-block-start: 1px solid var(--gh-line);
+}
+
+.gh-me-who {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  text-decoration: none;
+  color: inherit;
+}
+
+.gh-me-who > span:not(.gh-face) {
+  display: grid;
+  flex: 1;
+  gap: 0.25rem;
+  min-inline-size: 0;
+}
+
+.gh-me-who b {
+  font: 700 1.625rem/1.2 var(--font-display);
+  color: var(--ink-heading);
+  overflow-wrap: anywhere;
+}
+
+.gh-me-who small {
+  font-size: 1rem;
+  color: var(--gh-soft);
+}
+
+.gh-face.is-big {
+  inline-size: 5.25rem;
+  block-size: 5.25rem;
+  box-shadow: 0 3px 0 var(--gh-shadow);
+}
+
+.gh-face.is-big > .px-icon {
+  inline-size: 5rem;
+  block-size: 5rem;
+}
+
+.gh-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--gh-line);
+  text-align: center;
+}
+
+.gh-facts > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.gh-facts dd {
+  margin: 0;
+  font: 700 1.625rem/1.2 var(--font-display);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.gh-facts dt {
+  font-size: 1rem;
+  line-height: 1.35;
+  color: var(--gh-soft);
+}
+
+/* The newest trophies stand on a board of their own. */
+.gh-shelf {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.125rem;
+  text-decoration: none;
+  color: var(--ink-lantern);
+  background-color: var(--bg-timber);
+  border: 3px solid var(--border-oak);
+  box-shadow: inset 0 0 0 2px var(--border-brass), 0 5px 0 var(--gh-shadow);
+}
+
+.gh-shelf b {
+  font: 700 1.375rem/1.25 var(--font-display);
+}
+
+.gh-shelf small {
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.gh-shelf :is(small, .gh-aside) {
+  color: var(--ink-timber-muted);
+}
+
+.gh-cups {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  justify-items: center;
+  padding: 0.5rem 0.25rem 0;
+  background-color: oklch(17% 0.022 50);
+  border: 2px solid oklch(42% 0.07 58);
+  border-block-end: 0.5rem solid oklch(54% 0.085 62);
+}
+
+.gh-cups i {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+}
+
+.gh-cups .px-icon {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* A place that is waiting: the ring a cup would stand on. */
+.gh-cups .is-empty {
+  background: linear-gradient(oklch(32% 0.04 52) 0 0) 50% 100% / 1.75rem 2px no-repeat;
+}
+
+.gh-trophies {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr));
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.gh-trophy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 1rem 0.625rem 0.875rem;
+  text-align: center;
+  color: var(--ink-page);
+  background-color: var(--page-right);
+  border: 3px solid var(--border-oak);
+  box-shadow: inset 0 0 0 2px var(--border-brass), 0 4px 0 var(--gh-shadow);
+}
+
+.gh-trophy .gh-tile {
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  margin-block-end: 0.375rem;
+}
+
+.gh-trophy .gh-tile > .px-icon {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+}
+
+.gh-trophy b {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.gh-trophy small {
+  font-size: 1rem;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  color: light-dark(oklch(41% 0.035 55), oklch(76% 0.025 78));
+}
+
+.gh-trophy .gh-rod {
+  inline-size: 100%;
+  margin-block-start: auto;
+}
+
+.gh-trophy:is(.is-locked, .is-secret) {
+  color: var(--ink-lantern);
+  background-color: var(--bg-timber);
+  border-color: var(--border-oak);
+  box-shadow: 0 4px 0 var(--gh-shadow);
+}
+
+.gh-trophy:is(.is-locked, .is-secret) small {
+  color: var(--ink-timber-muted);
+}
+
+.gh-trophy:is(.is-locked, .is-secret) .gh-tile {
+  background-color: oklch(17% 0.022 50);
+  border-color: var(--border-oak);
+}
+
+/* Only the outline of what is still to come. */
+.gh-trophy.is-locked .px-icon {
+  filter: brightness(0) invert(0.34) sepia(0.5);
+}
+
+.gh-trophy.is-secret .gh-tile {
+  font: 700 1.75rem/1 var(--font-display);
+  color: var(--ink-timber-muted);
+}
+
+/* ---------- Progress ---------- */
+
+.gh-two,
+.gh-two > div {
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.gh-states {
+  display: grid;
+  gap: 0.625rem;
+  padding: 0;
+  list-style: none;
+}
+
+.gh-states li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.gh-states span {
+  display: grid;
+}
+
+.gh-states b {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.gh-states small {
+  font-size: 1rem;
+  line-height: 1.35;
+  color: var(--gh-soft);
+}
+
+.gh-states .gh-count {
+  font: 700 1.375rem/1 var(--font-display);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.gh-swatch {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border: 2px solid var(--gh-hollow);
+}
+
+/* Seven days, a column for each. */
+.gh-columns {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.375rem;
+  padding: 0;
+  font: 600 0.875rem/1.4 var(--font-ui);
+  text-align: center;
+  color: var(--gh-soft);
+  list-style: none;
+}
+
+.gh-columns .is-today {
+  color: var(--gh-ink);
+}
+
+.gh-column {
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  align-items: center;
+  block-size: 7.5rem;
+  margin-block-end: 0.375rem;
+  border-block-end: 2px solid var(--gh-edge);
+}
+
+.gh-column b {
+  block-size: 1.75rem;
+  font: 700 1.125rem/1.4 var(--font-display);
+  font-variant-numeric: lining-nums;
+  color: var(--gh-ink);
+}
+
+.gh-column i {
+  /* The number above it needs room even over the tallest. */
+  block-size: calc((100% - 1.75rem) * var(--share));
+  inline-size: min(100%, 1.5rem);
+  background-color: light-dark(oklch(60% 0.115 74), var(--gh-gold));
+}
+
+.gh-calendar {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.gh-months,
+.gh-cells {
+  display: grid;
+  grid-template-columns: 1rem repeat(var(--weeks), minmax(0, 1fr));
+}
+
+.gh-months span {
+  grid-row: 1;
+  inline-size: max-content;
+  font: 600 0.8125rem/1.4 var(--font-ui);
+  color: var(--gh-soft);
+}
+
+/* Each square fills its place, so that there is nothing between two days to press by mistake. */
+.gh-cells {
+  grid-template-rows: repeat(7, auto);
+  grid-auto-flow: column;
+}
+
+.gh-day-names {
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+  align-items: center;
+  font: 600 0.75rem/1 var(--font-ui);
+  color: var(--gh-soft);
+}
+
+.gh-cells button {
+  aspect-ratio: 1;
+  padding: 0;
+  background: none;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+.gh-cells button::before {
+  content: '';
+  display: block;
+  block-size: 100%;
+  background-color: var(--heat);
+}
+
+.gh-cells [aria-pressed='true'] {
+  border-color: var(--crimson);
+}
+
+.gh-cells .is-today::before {
+  box-shadow: inset 0 0 0 2px var(--gh-heat-4);
+}
+
+.gh-cells button:focus-visible {
+  outline-offset: 0;
+  z-index: 1;
+}
+
+.gh-key {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 1rem;
+}
+
+.gh-key i {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  background-color: var(--heat);
+}
+
+.gh-key span:last-child {
+  margin-inline-start: 0.125rem;
+}
+
+.heat-0 {
+  --heat: var(--gh-heat-0);
+}
+
+.heat-1 {
+  --heat: var(--gh-heat-1);
+}
+
+.heat-2 {
+  --heat: var(--gh-heat-2);
+}
+
+.heat-3 {
+  --heat: var(--gh-heat-3);
+}
+
+.heat-4 {
+  --heat: var(--gh-heat-4);
+}
+
+.gh-kept {
+  grid-row: 1;
+  block-size: 4px;
+  margin-inline: 2px;
+  background-color: light-dark(oklch(60% 0.115 74), var(--gh-gold));
+}
+
+.gh-key .gh-kept {
+  background-color: light-dark(oklch(60% 0.115 74), var(--gh-gold));
+  inline-size: 1.25rem;
+  block-size: 4px;
+  margin-inline-start: auto;
+}
+
+.gh-day {
+  display: grid;
+  gap: 0.375rem;
+  padding-block-start: 0.875rem;
+  border-block-start: 1px solid var(--gh-line);
+}
+
+.gh-things {
+  padding: 0;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--gh-soft);
+  list-style: none;
+}
+
+/* ---------- Your card and settings ---------- */
+
+.gh-form label {
+  font-weight: 600;
+  font-size: 1.125rem;
+}
+
+.gh-form input {
+  inline-size: 100%;
+}
+
+:is(.gh-form, .gh-setting) input {
+  min-block-size: 3.25rem;
+  padding: 0.5rem 0.875rem;
+  font: 1.25rem/1.4 var(--font-body);
+  color: var(--ink-page);
+  background-color: var(--page-input);
+  border: 2px solid var(--border-parchment-strong);
+  border-radius: 0;
+}
+
+.gh-faces {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+  gap: 0.5rem;
+}
+
+.gh-faces button {
+  display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.25rem;
+  font: 1rem/1.3 var(--font-body);
+  color: var(--gh-ink);
+  background: none;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+.gh-faces [aria-pressed='true'] {
+  font-weight: 600;
+  background-color: var(--gh-sunken);
+  border-color: var(--crimson);
+}
+
+.gh-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem 1rem;
+  padding-block: 0.875rem;
+}
+
+.gh-setting > div:first-child {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.gh-setting b {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.gh-setting small {
+  font-size: 1rem;
+  line-height: 1.4;
+  color: var(--gh-soft);
+}
+
+.gh-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.75rem;
+}
+
+.gh-note {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.gh-table {
+  margin: 0;
+}
+
+.gh-table > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.75rem;
+  font-size: 1.125rem;
+}
+
+.gh-table > div + div {
+  border-block-start: 1px solid var(--gh-line);
+}
+
+.gh-table dt small {
+  display: block;
+  font-size: 1rem;
+  color: var(--gh-soft);
+}
+
+.gh-table dd {
+  margin: 0;
+  color: var(--gh-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.gh-picture {
+  display: block;
+  inline-size: min(100%, 26rem);
+  block-size: auto;
+  margin-inline: auto;
+  box-shadow: 0 6px 0 var(--gh-shadow);
+}
+
+/* ---------- On the computer ---------- */
+
+:root[data-ui='desktop'] {
+  .gh-home {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(20rem, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+    inline-size: 100%;
+    max-inline-size: 90rem;
+    margin-inline: auto;
+  }
+
+  .gh-home > [data-part='head'] {
+    grid-column: 1 / -1;
+  }
+
+  .gh-hello h1 {
+    font-size: 2rem;
+  }
+
+  .gh-sheet {
+    padding-inline: 1.375rem;
+  }
+
+  .gh-sheet:not(.is-list, .gh-fold, .gh-notice) {
+    padding-block: 1.375rem;
+  }
+
+  .gh-page {
+    display: grid;
+    gap: 1.25rem;
+    inline-size: min(100%, 44rem);
+    margin-inline: auto;
+    color: var(--ink-lantern);
+  }
+
+  .gh-page.is-wide {
+    inline-size: min(100%, 72rem);
+    container-type: inline-size;
+  }
+
+  @container (inline-size > 54rem) {
+    [data-words]:has(> .gh-fold),
+    .gh-two {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .gh-page-head {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.25rem 1rem;
+    justify-items: start;
+  }
+
+  .gh-page-head > :is(h1, p) {
+    grid-column: 1 / -1;
+  }
+
+  /* On a page without a way back, the corner is beside the title. */
+  .gh-page-head:not(:has(> .gh-up)):has(> .gh-corners) {
+    align-items: center;
+
+    & > h1 {
+      grid-area: 1 / 1;
+    }
+
+    & > .gh-corners {
+      grid-area: 1 / 2;
+    }
+  }
+
+  .gh-corners {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .gh-corner {
+    display: grid;
+    place-items: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    color: var(--ink-lantern);
+    background-color: var(--bg-timber);
+    border: 2px solid var(--border-oak);
+    cursor: pointer;
+  }
+
+  .gh-corner:hover {
+    border-color: var(--border-brass);
+  }
+
+  .gh-corner > .px-icon {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+  }
+
+  .gh-page-head > p {
+    color: var(--ink-timber-muted);
+  }
+
+  .gh-page-head h1 {
+    font: 700 2rem/1.2 var(--font-display);
+  }
+
+  .gh-up {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-block-size: 2.5rem;
+    font: 600 0.9375rem/1.3 var(--font-ui);
+    text-decoration: none;
+    color: oklch(83% 0.11 80);
+  }
+
+  .gh-up:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  .gh-up > .gh-chevron {
+    rotate: 180deg;
+  }
+}
+
+@media (width < 64rem) {
+  :root[data-ui='desktop'] .gh-home {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Under today's plan ---------- */
+
+.gh-more {
+  display: grid;
+  gap: 1.25rem;
+}
+
+/* A phone has these on the Progress page. */
+.gh-glance {
+  display: none;
+}
+
+:root[data-ui='desktop'] {
+  .gh-more {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+    grid-column: 1 / -1;
+  }
+
+  .gh-glance {
+    display: contents;
+  }
+}
+
+/* ---------- The courses ---------- */
+
+.gh-group {
+  display: grid;
+  gap: 0.75rem;
+  color: var(--ink-lantern);
+
+  & > h2 {
+    font: 700 1.375rem/1.3 var(--font-display);
+  }
+
+  & > p,
+  & > h2 + p {
+    color: var(--ink-timber-muted);
+  }
+
+  & > h2 + p {
+    margin-block-start: -0.5rem;
+  }
+}
+
+.gh-note {
+  color: var(--ink-timber-muted);
+}
+
+.gh-results {
+  display: grid;
+  gap: 1.75rem;
+}
+
+/* On a phone the course's own page says what it is about. */
+.gh-about {
+  display: none;
+}
+
+.gh-courses .gh-stack {
+  margin-block: 0.25rem;
+}
+
+:root[data-ui='desktop'] {
+  .gh-group {
+    margin-block-start: 0.75rem;
+  }
+
+  .gh-courses .gh-line {
+    padding-block: 1rem;
+  }
+
+  .gh-courses .gh-line-text {
+    grid-template-columns: minmax(0, 1fr) 15rem;
+    grid-template-rows: auto 1fr;
+    gap: 0.25rem 2rem;
+  }
+
+  .gh-courses b {
+    font-size: 1.25rem;
+  }
+
+  .gh-about {
+    display: block;
+    grid-area: 2 / 1;
+    max-inline-size: 65ch;
+    font-size: 1.0625rem;
+    line-height: 1.45;
+    color: var(--gh-soft);
+  }
+
+  .gh-courses .gh-stack {
+    grid-area: 1 / 2;
+    align-self: center;
+  }
+
+  .gh-courses small {
+    grid-area: 2 / 2;
+  }
+
+  .gh-courses small:only-of-type:not(.gh-stack ~ small) {
+    grid-area: 1 / 2;
+    align-self: center;
+  }
+}
+
+.gh-pin {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  color: var(--gh-soft);
+  background-color: var(--page-input);
+  border: 2px solid var(--border-parchment-strong);
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    color: var(--ink-lantern);
+    background-color: var(--crimson);
+    border-color: var(--crimson);
+  }
+}
+
+/* What a page says or asks in a dialog of the computer. */
+.gh-panel {
+  display: grid;
+  gap: 1rem;
+  font: 1.125rem/1.5 var(--font-body);
+}
+
+/* ---------- On the phone ---------- */
+
+:root[data-ui='phone'] {
+  /* The main button of the welcome is down where a thumb is. */
+  .ph-page:has(> .gh-welcome) {
+    padding-block-end: 0;
+  }
+
+  .ph-page > .gh-welcome {
+    min-block-size: calc(100dvh - max(1.75rem, env(safe-area-inset-top) + 1rem));
+  }
+
+  .ph-page.is-quiet {
+    padding-block-start: max(1.75rem, calc(env(safe-area-inset-top) + 1rem));
+  }
+
+  /* The greeting hangs on a timber sign that runs the width of the screen, as the titles of the other tabs do. */
+  .gh-hello {
+    position: relative;
+    isolation: isolate;
+    min-block-size: 4.75rem;
+    padding-block: max(0.75rem, env(safe-area-inset-top)) 0.75rem;
+  }
+
+  .gh-hello::before {
+    content: '';
+    position: absolute;
+    inset: 0 calc(50% - 50vw);
+    z-index: -1;
+    background-color: var(--bg-timber);
+    border-block-end: 3px solid var(--border-brass);
+  }
+
+  .gh-hello h1 {
+    font-size: 1.5rem;
+  }
+
+  .gh-trophies {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gh-faces {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  /* A little wider than the text, so that a day is 24 pixels on a small phone. */
+  .gh-calendar {
+    margin-inline: -4px;
+  }
+
+  .gh-plan > .gh-split {
+    gap: 0.5rem;
+  }
+
+  .gh-plan .gh-choices button {
+    min-inline-size: 2.5rem;
+    padding-inline: 0.25rem;
+  }
+}
+
+/* ---------- What was earned ---------- */
+
+.gh-earned {
+  padding: 0.25rem 0.75rem;
+  font: 600 1rem/1.5 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: oklch(24% 0.05 70);
+  background-color: var(--gh-gold);
+  border: 2px solid oklch(45% 0.08 70);
+}
+
+/* ---------- The welcome ---------- */
+
+.gh-welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  color: var(--ink-lantern);
+}
+
+.gh-welcome-top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+
+.gh-welcome-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  justify-self: start;
+  min-block-size: 2.75rem;
+  padding: 0;
+  font: 600 0.9375rem/1.3 var(--font-ui);
+  text-decoration: none;
+  color: oklch(83% 0.11 80);
+  background: none;
+  border: 0;
+  cursor: pointer;
+
+  &:last-child {
+    justify-self: end;
+  }
+
+  & > .gh-chevron {
+    rotate: 180deg;
+  }
+}
+
+.gh-beads {
+  display: flex;
+  gap: 0.375rem;
+  margin: 0;
+
+  & > i {
+    inline-size: 1.5rem;
+    block-size: 0.5rem;
+    border: 2px solid var(--border-brass);
+  }
+
+  & > .is-on {
+    background-color: var(--border-brass);
+  }
+}
+
+.gh-welcome-words {
+  display: grid;
+  gap: 0.5rem;
+
+  & > * {
+    margin: 0;
+    text-wrap: pretty;
+  }
+
+  & > h1 {
+    font: 700 1.875rem/1.2 var(--font-display);
+    text-wrap: balance;
+  }
+
+  & > p {
+    font: 1.1875rem/1.5 var(--font-body);
+    color: var(--ink-timber-muted);
+  }
+}
+
+/* The way on stays in reach under a long list. */
+.gh-welcome-next {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  display: grid;
+  gap: 0.75rem;
+  margin-block-start: auto;
+  padding-block: 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--bg-tavern) 1rem);
+}
+
+.gh-pick {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.875rem;
+  inline-size: 100%;
+  padding: 0.75rem 0;
+  font: 1.125rem/1.35 var(--font-body);
+  text-align: start;
+  color: var(--gh-ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+
+  & b,
+  & small {
+    display: block;
+  }
+
+  & b {
+    font-weight: 600;
+  }
+
+  & small {
+    font-size: 1rem;
+    color: var(--gh-soft);
+  }
+}
+
+.gh-check {
+  display: grid;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  background-color: var(--page-input);
+  border: 2px solid var(--border-parchment-strong);
+
+  [aria-pressed='true'] > & {
+    background-color: var(--crimson);
+    border-color: var(--crimson);
+
+    &::before {
+      content: '';
+      inline-size: 0.4rem;
+      block-size: 0.75rem;
+      margin-block-start: -0.2rem;
+      border: solid var(--ink-lantern);
+      border-width: 0 3px 3px 0;
+      rotate: 45deg;
+    }
+  }
+}
+
+/* Someone new looks around first, and gets the way to everything else after that. */
+:root:has(.gh-welcome) :is(.tavern-nav, .gh-chip, #btn-toggle-shelf) {
+  visibility: hidden;
+}
+
+/* A page of the computer version arrives softly. On the phone the whole screen slides. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-ui='desktop'] .is-arriving {
+    animation: gh-arrive 0.22s ease-out;
+  }
+
+  @keyframes gh-arrive {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .gh-rod > i,
+  .gh-steps li,
+  .gh-chevron,
+  .gh-candle i,
+  .gh-dot {
+    forced-color-adjust: none;
+  }
+}
+
+/* ---------- Practice ---------- */
+
+/* What matters most today, with the page's one big button. */
+.gh-first {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+}
+
+.gh-first > div {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.gh-first > .gh-button {
+  grid-column: 1 / -1;
+}
+
+.gh-notice {
+  justify-items: center;
+  padding-block: 2rem;
+  font-size: 1.125rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.gh-notice > p {
+  max-inline-size: 32rem;
+  color: var(--gh-soft);
+  text-wrap: balance;
+}
+
+.gh-notice > .gh-button {
+  justify-self: stretch;
+  margin-block-start: 0.5rem;
+}
+
+/* A course that opens to show what is in it. */
+.gh-fold {
+  display: block;
+  padding-block: 0.375rem;
+}
+
+.gh-fold > summary,
+.gh-word > summary {
+  display: flex;
+  align-items: center;
+  list-style: none;
+  cursor: pointer;
+}
+
+:is(.gh-fold, .gh-word) > summary::-webkit-details-marker {
+  display: none;
+}
+
+.gh-fold > summary {
+  gap: 0.875rem;
+  min-block-size: 3.5rem;
+  padding-block: 0.625rem;
+  font: 1.125rem/1.35 var(--font-body);
+}
+
+.gh-fold > summary > span:last-child {
+  display: grid;
+  flex: 1;
+  gap: 0.375rem;
+}
+
+.gh-fold > summary small {
+  font-size: 1rem;
+  color: var(--gh-soft);
+}
+
+:is(.gh-fold, .gh-word) > summary::after {
+  content: '';
+  flex: none;
+  inline-size: 0.75rem;
+  block-size: 0.5rem;
+  margin-inline-start: auto;
+  background-color: var(--gh-label);
+  clip-path: polygon(0 0, 17% 0, 17% 25%, 33% 25%, 33% 50%, 67% 50%, 67% 25%, 83% 25%, 83% 0, 100% 0, 100% 25%, 83% 25%, 83% 50%, 67% 50%, 67% 75%, 58% 75%, 58% 100%, 42% 100%, 42% 75%, 33% 75%, 33% 50%, 17% 50%, 17% 25%, 0 25%);
+}
+
+:is(.gh-fold, .gh-word)[open] > summary::after {
+  rotate: 180deg;
+}
+
+.gh-fold > .gh-lines,
+.gh-fold > .gh-words {
+  border-block-start: 1px solid var(--gh-line);
+}
+
+/* ---------- The lab hall ---------- */
+
+.gh-hall-count {
+  display: grid;
+  gap: 0.5rem;
+  font-size: 1.125rem;
+  color: var(--gh-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.gh-timber .gh-hall-count,
+.gh-timber .gh-hall {
+  color: var(--ink-lantern);
+}
+
+.gh-hall {
+  display: grid;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+
+.gh-hall > h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  font: 700 1.375rem/1.25 var(--font-display);
+  color: var(--ink-lantern);
+}
+
+.gh-hall > h2 > small {
+  flex: none;
+  font: 600 0.9375rem/1.3 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-timber-muted);
+}
+
+.gh-doors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 1.125rem 0.875rem;
+  padding: 0 0 0.5rem;
+  list-style: none;
+}
+
+.gh-doors > li {
+  position: relative;
+  display: grid;
+}
+
+.gh-doors .door-wall {
+  display: grid;
+  margin: 0;
+}
+
+.gh-doors .door {
+  grid-template: auto 1fr / 1fr;
+  align-items: start;
+  text-align: center;
+}
+
+.gh-doors .door-art {
+  max-block-size: 7.5rem;
+  margin-block: 0.75rem 0;
+}
+
+.gh-doors .door-words {
+  justify-items: center;
+  align-content: start;
+  gap: 0.25rem;
+  padding: 0.5rem 0.625rem 0.875rem;
+}
+
+.gh-doors .door-title {
+  font-size: 1.0625rem;
+  line-height: 1.2;
+}
+
+/* A hall has one lab beside the other, so the picture and the name have to be enough. They are still read out. */
+.gh-doors :is(.door-invite, .door-go) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
+}
+
+.gh-door-seal {
+  display: none;
+  position: absolute;
+  inset-block-start: 0.5rem;
+  inset-inline-end: 0.5rem;
+  pointer-events: none;
+}
+
+.gh-doors > li:has(.door.is-done) > .gh-door-seal {
+  display: block;
+}
+
+.gh-door-seal > .px-icon {
+  display: block;
+  inline-size: 2rem;
+  block-size: 2rem;
+}
+
+/* On a phone a row of doors is a corridor to walk along. */
+:root[data-ui='phone'] .gh-doors {
+  grid-template-columns: none;
+  grid-auto-columns: 10.5rem;
+  grid-auto-flow: column;
+  padding: 2px var(--ph-side) 0.75rem;
+  margin-inline: calc(-1 * var(--ph-side));
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--ph-side);
+  scrollbar-width: none;
+}
+
+:root[data-ui='phone'] .gh-doors > li {
+  scroll-snap-align: start;
+}
+
+/* ---------- The word list ---------- */
+
+.gh-search input {
+  inline-size: 100%;
+  min-block-size: 3.25rem;
+  padding: 0.5rem 0.875rem;
+  font: 1.1875rem/1.4 var(--font-body);
+  color: var(--ink-page);
+  background-color: var(--page-input);
+  border: 3px solid var(--border-oak);
+  box-shadow: inset 0 0 0 2px var(--border-brass);
+}
+
+[data-words] {
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+}
+
+.gh-word + .gh-word {
+  border-block-start: 1px solid var(--gh-line);
+}
+
+.gh-word > summary {
+  gap: 0.75rem;
+  min-block-size: 3rem;
+  font: 600 1.125rem/1.35 var(--font-body);
+  overflow-wrap: anywhere;
+}
+
+.gh-word > p {
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
+
+.gh-word > .gh-link {
+  display: inline-block;
+  margin: 0;
+  padding-block: 0.5rem 1rem;
+  font-size: 1rem;
+}
+
+/* ---------- The level, in the top bar of the computer version ---------- */
+
+/* On Practice, while lessons wait to be reviewed. */
+.gh-dot {
+  position: absolute;
+  box-sizing: content-box;
+  inline-size: 8px;
+  block-size: 8px;
+  background-color: oklch(66% 0.2 32);
+  border: 2px solid var(--bg-timber);
+}
+
+.ph-tabs .gh-dot {
+  inset: 2px calc(50% - 22px) auto auto;
+}
+
+.tavern-nav .gh-dot {
+  inset: -5px -5px auto auto;
+}
+
+.gh-chip {
+  display: inline-grid;
+  grid-template-columns: auto 4.5rem;
+  align-items: center;
+  gap: 0.625rem;
+  min-block-size: 2.35rem;
+  padding-inline: 0.5rem;
+  font: 600 0.875rem/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  color: var(--ink-lantern);
+}
+
+.gh-chip:hover {
+  color: var(--ink-lantern);
+  background-color: oklch(32% 0.04 52);
+}
+
+.gh-chip > .gh-rod {
+  border-color: var(--border-brass);
+}

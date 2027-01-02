@@ -1,6 +1,6 @@
 /** Sage's scrolls on the page: one question at a time, an answer you can't take back, and why it was right. */
-import { escapeHtml } from './lab-log.mjs?v=2';
-import { renderInline } from './markdown.mjs?v=24';
+import { escapeHtml } from './lab-log.mjs?v=3';
+import { renderInline } from './markdown.mjs?v=25';
 import { isClose, parseQuiz, questionsForReview, ratingFor } from './quiz-text.mjs?v=1';
 
 const SAVED_PREFIX = 'codex-scroll-quiz:';
@@ -181,7 +181,7 @@ const ASK = { pick: askPick, line: askLine, order: askOrder, guess: askGuess };
 /**
  * Put a quiz into `el`.
  * `key` names the place in `storage` where answers are kept, so a half-finished quiz waits for the learner.
- * `onAnswer(isRight)` hears each answer, once per question.
+ * `onAnswer(isRight, index)` hears each answer, once per question. `index` is the question's place in its lesson.
  * `onDone({ right, total, rating, missed })` hears the result, and may resolve to a sentence to show under it.
  * `next` is an optional { text, press } for the button that leads on.
  */
@@ -227,12 +227,12 @@ export function mountQuiz(
     const question = questions[at];
     showBeads(at);
     body.innerHTML = `
-      ${question.back ? `<p class="quiz-back">From lesson ${question.back}</p>` : ''}
+      ${question.from || question.back ? `<p class="quiz-back">From ${question.from ? escapeHtml(question.from) : `lesson ${question.back}`}</p>` : ''}
       <p class="quiz-ask" tabindex="-1">${renderInline(question.ask)}</p>`;
     ASK[question.kind](body, question, (isRight, said = '') => {
       answers[at] = isRight;
       if (!isPractice) writeSaved(key, storage, answers);
-      if (!isPractice) onAnswer(isRight);
+      if (!isPractice) onAnswer(isRight, question.index ?? at);
       playSfx(isRight ? 'confirm' : 'crack');
       showBeads(at);
       kickerEl.textContent = `${kicker}, question ${at + 1} of ${total}`;
@@ -294,9 +294,9 @@ export function mountQuiz(
 
 /**
  * A lesson's questions, back for a review. `rate(rating, missed)` books the next one, and resolves to a sentence about it.
- * `leave` moves on to the next card.
+ * `answered(question, isRight)` hears each answer, with the question's name. `leave` moves on to the next card.
  */
-export function mountReview(el, { path, lesson, playSfx, rate, leave }) {
+export function mountReview(el, { path, lesson, playSfx, answered, rate, leave }) {
   mountQuiz(el, {
     title: lesson.title,
     kicker: 'From memory',
@@ -304,6 +304,7 @@ export function mountReview(el, { path, lesson, playSfx, rate, leave }) {
     key: `review/${path}/${lesson.review?.due || ''}`,
     storage: sessionStorage,
     playSfx,
+    onAnswer: (isRight, index) => answered(`${path}:${index}`, isRight),
     onDone: ({ rating, missed }) => rate(rating, missed),
     next: { text: 'Carry on', press: leave },
     canRepeat: false,

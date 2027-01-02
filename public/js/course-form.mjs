@@ -1,11 +1,11 @@
 /** Courses that have a shape of their own. Everything that shows such a course asks here, so each shape stays in its own file. */
-import { cabinet, drawerOf, indexCard, openDrawer } from './cabinet.mjs?v=3';
-import { chartSlip, seaChart, shipArrives, stopOf } from './chart.mjs?v=1';
-import { clockwork, namePlate, wheelOf, wheelTurns } from './clockwork.mjs?v=2';
-import { lockArt, lockCard, lockOf, lockWall } from './locks.mjs?v=5';
-import { slateEntry, slateFront, slateNote, slateTicked } from './slate.mjs?v=8';
+import { cabinet, drawerOf, indexCard, openDrawer } from './cabinet.mjs?v=4';
+import { chartSlip, seaChart, shipArrives, stopOf } from './chart.mjs?v=2';
+import { clockwork, namePlate, wheelOf, wheelTurns } from './clockwork.mjs?v=3';
+import { lockArt, lockCard, lockOf, lockWall } from './locks.mjs?v=6';
+import { slateEntry, slateFront, slateNote, slateTicked } from './slate.mjs?v=9';
 
-export { numberStops } from './locks.mjs?v=5';
+export { numberStops } from './locks.mjs?v=6';
 
 /**
  * For each shape: the course's front page, the card above a lesson, what the course says about a lesson,

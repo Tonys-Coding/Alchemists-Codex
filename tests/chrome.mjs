@@ -73,11 +73,13 @@ export async function launchChrome() {
         socket.send(JSON.stringify({ id: nextId, method, params, sessionId }));
       });
 
-    /** Open a page with its own empty storage, so tests don't share progress. `phone` opens it on a touch screen of that size. */
-    const openPage = async (url, { phone = null } = {}) => {
+    /**
+     * Open a page with its own empty storage, so tests don't share progress. `phone` opens it on a touch screen of that size.
+     * The learner has seen the welcome already, unless `isNew`. Nothing on a phone moves, unless `isMoving`.
+     */
+    const openPage = async (url, { phone = null, isNew = false, isMoving = false } = {}) => {
       const { browserContextId } = await send('Target.createBrowserContext');
-      const firstUrl = phone ? 'about:blank' : url;
-      const { targetId } = await send('Target.createTarget', { url: firstUrl, browserContextId, width: 1280, height: 720 });
+      const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId, width: 1280, height: 720 });
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
       const setSize = ({ width, height, isPhone = true }) =>
         send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: isPhone }, sessionId);
@@ -137,12 +139,17 @@ export async function launchChrome() {
         await drag([point]);
       };
 
+      await send('Page.enable', {}, sessionId);
+      if (!isNew) {
+        const source = `try { localStorage['codex-profile-v1'] ??= '{"welcomed":true}'; } catch {}`; // about:blank has no storage
+        await send('Page.addScriptToEvaluateOnNewDocument', { source }, sessionId);
+      }
       if (phone) {
         await setSize(phone);
         await send('Emulation.setTouchEmulationEnabled', { enabled: true }, sessionId);
-        await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, sessionId);
-        await navigate(url);
+        await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: isMoving ? 'no-preference' : 'reduce' }] }, sessionId);
       }
+      await navigate(url);
       const close = () => send('Target.disposeBrowserContext', { browserContextId });
       return { evaluate, waitFor, navigate, close, tap, drag, setSize };
     };
