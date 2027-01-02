@@ -33,7 +33,7 @@
 
 /* The second line reaches the sheets and buttons that bring their own ink on a phone. */
 .is-slate,
-:root[data-ui='phone'] :is(.is-slate, .is-slate :is(.ph-card, .ph-list, .ph-option, .ph-field, .ph-button, .btn)) {
+:root[data-ui='phone'] :is(.is-slate, .is-slate :is(.ph-list, .ph-field, .ph-button, .btn)) {
   color-scheme: dark;
 
   --page-left: var(--sl-stone-dark);
@@ -144,8 +144,7 @@
 /* ---------- A slate ---------- */
 
 .slate,
-.small-slate,
-.ph-card.is-slate {
+.small-slate {
   color: var(--sl-chalk);
   background: var(--sl-dust) border-box, var(--sl-stone) padding-box;
   border: 0.75rem solid transparent;
@@ -401,10 +400,6 @@
       background: var(--sl-chalks) 0 100% no-repeat;
     }
   }
-
-  .ph-card.is-slate .ph-ribbon {
-    color: var(--sl-yellow);
-  }
 }
 
 /* ---------- The desktop ---------- */
@@ -466,7 +461,6 @@
 @media (forced-colors: active) {
   .slate,
   .small-slate,
-  .ph-card.is-slate,
   .tome-btn.is-slate {
     border: 2px solid ButtonBorder;
     border-image: none;

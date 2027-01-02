@@ -150,7 +150,7 @@ describe('with no connection', { skip: chromePath ? false : 'Chrome not found (s
 
     await goOffline();
     await open();
-    await page.waitFor(() => Boolean(document.querySelector('#dash-quiz-arena')));
+    await page.waitFor(() => Boolean(document.querySelector('.gh-plan')));
     await waitForStatus('ready');
 
     for (const number of [1, 2]) {
@@ -158,6 +158,10 @@ describe('with no connection', { skip: chromePath ? false : 'Chrome not found (s
       await page.waitFor((text) => document.querySelector('main').textContent.includes(text), `Original text ${number}.`);
       await page.waitFor(() => document.querySelector('main img[src*="picture"]')?.naturalWidth > 0);
     }
+    await open('#/labs'); // Nor was the hall of labs.
+    await page.waitFor(() => Boolean(document.querySelector('.gh-page h1')));
+    await open('#/session'); // Nor was today's plan.
+    await page.waitFor(() => Boolean(document.querySelector('.gh-step-title')));
     const fonts = await page.evaluate(async () => {
       const faces = [...document.fonts];
       await Promise.all(faces.map((face) => face.load()));
@@ -219,7 +223,7 @@ describe('with no connection', { skip: chromePath ? false : 'Chrome not found (s
     broken.add(missing);
     await open();
     await waitForStatus('failed');
-    assert.match(await page.evaluate(() => document.querySelector('#offline-status-text').textContent), /Not fully saved yet/);
+    assert.match(await page.evaluate(() => document.querySelector('#sync-status').title), /Not fully saved yet/);
 
     broken.clear();
     requested.length = 0;

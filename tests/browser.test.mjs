@@ -53,21 +53,11 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
     await fs.rm(topicsDir, { recursive: true, force: true });
   });
 
-  const openDashboard = async () => {
-    page = await chrome.openPage(baseUrl);
-    await page.waitFor(() => Boolean(document.querySelector('#dash-quiz-arena')));
+  const isHome = () => Boolean(document.querySelector('[data-guild-home] .gh-plan'));
+  const goHome = async () => {
+    await page.evaluate(() => document.querySelector('#main-nav [data-tab="today"]').click());
+    await page.waitFor(isHome);
   };
-
-  const openQuizFold = () =>
-    page.evaluate(async () => {
-      const fold = document.querySelector('#dash-quiz-arena').closest('details');
-      await new Promise((resolve) => {
-        fold.addEventListener('toggle', resolve, { once: true });
-        fold.querySelector('summary').click();
-      });
-    });
-
-  const isQuizFoldOpen = () => document.querySelector('#dash-quiz-arena').closest('details').open;
 
   /** Change course files on disk, then wait until the page has heard about it and settled. */
   const changeFilesAndSettle = async (change) => {
@@ -95,28 +85,23 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
       text
     );
 
-  test('the quiz stays open after an answer, the next question, and a file change', async () => {
-    await openDashboard();
-    await openQuizFold();
-
-    await page.evaluate(() => document.querySelector('[data-quiz-option]').click());
-    assert.equal(await page.evaluate(isQuizFoldOpen), true, 'after answering');
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'btn-quiz-next');
-
-    await page.evaluate(() => document.querySelector('#btn-quiz-next').click());
-    assert.equal(await page.evaluate(isQuizFoldOpen), true, 'after the next question');
-    assert.equal(await page.evaluate(() => document.activeElement.hasAttribute('data-quiz-option')), true);
-
+  test('a pinned idea stays pinned, and the page keeps its place, when the files change', async () => {
+    page = await chrome.openPage(`${baseUrl}#/ideas`);
+    await page.waitFor(() => Boolean(document.querySelector('[data-act="pin"]')));
+    const isPinned = () => document.querySelector('[data-act="pin"]').getAttribute('aria-pressed') === 'true';
+    const place = () => page.evaluate(() => Math.round(document.querySelector('[data-act="pin"]').getBoundingClientRect().top));
+    await page.evaluate(async () => {
+      await Promise.all([document.fonts.ready, ...document.getAnimations().map(({ finished }) => finished)]);
+      document.querySelector('[data-act="pin"]').scrollIntoView({ block: 'center' });
+    });
+    const before = await place();
+    await page.evaluate(() => document.querySelector('[data-act="pin"]').click());
+    await page.waitFor(isPinned);
+    assert.ok(Math.abs((await place()) - before) < 2, 'after the press');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.act), 'pin');
     await changeFilesAndSettle(() => fs.writeFile(path.join(courseDir, 'references.md'), 'new'));
-    assert.equal(await page.evaluate(isQuizFoldOpen), true, 'after a file change');
-  });
-
-  test('a fold the learner closed stays closed', async () => {
-    await openDashboard();
-    await openQuizFold();
-    await openQuizFold(); // the same click closes it again
-    await page.evaluate(() => document.querySelector('[data-select-realm]').click());
-    assert.equal(await page.evaluate(isQuizFoldOpen), false);
+    assert.equal(await page.evaluate(isPinned), true, 'after a file change');
+    assert.ok(Math.abs((await place()) - before) < 2, 'after a file change');
   });
 
   test('a lesson opens at its top, and reopens where the learner left off', async () => {
@@ -127,7 +112,7 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
         return Math.round(window.scrollY);
       }, top);
     const openLesson = async () => {
-      await page.evaluate(() => document.querySelector('[data-dash-open-lesson]').click());
+      await page.evaluate(() => document.querySelector('.gh-plan a[href$="/lesson/1"]').click());
       await page.waitFor(() => Boolean(document.querySelector('#recall-answer-input')));
       return scrollYWhenSettled();
     };
@@ -137,15 +122,16 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
         return Math.round(window.scrollY);
       });
 
-    await openDashboard();
-    await openQuizFold();
-    assert.ok((await scrollTo(100_000)) > 300, 'the dashboard should be scrolled well down');
+    page = await chrome.openPage(`${baseUrl}#/ideas`);
+    await page.waitFor(() => Boolean(document.querySelector('[data-act="pin"]')));
+    assert.ok((await scrollTo(100_000)) > 300, 'the ideas should be scrolled well down');
+    await goHome();
+    assert.equal(await scrollYWhenSettled(), 0, 'the home page opens at its top');
     assert.equal(await openLesson(), 0);
 
     assert.equal(await scrollTo(700), 700);
-    await page.evaluate(() => document.querySelector('#btn-open-dashboard').click());
-    await page.waitFor(() => Boolean(document.querySelector('#dash-quiz-arena')));
-    assert.equal(await scrollYWhenSettled(), 0, 'the dashboard also opens at its top');
+    await goHome();
+    assert.equal(await scrollYWhenSettled(), 0);
     assert.equal(await openLesson(), 700);
 
     await changeFilesAndSettle(() => fs.appendFile(path.join(courseDir, 'lessons/01-part-1.md'), '\nMore.\n'));
@@ -180,25 +166,23 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
       assert.equal(await page.evaluate(answer), 'Half an ans');
     });
 
-    test('answers save on their own and earn XP once', async () => {
-      const bonusXp = () => JSON.parse(localStorage.getItem('codex-activity') || '{}').xpBonus || 0;
+    test('answers save on their own and count as one note', async () => {
+      const written = () => JSON.parse(localStorage.getItem('codex-journal-v1')).log.filter((entry) => entry.id.startsWith('note:')).length;
       const isSaved = () => document.querySelector('#selftest-save-status').textContent === 'Saved';
       await typeInto('#selftest-answer-input', 'First draft');
       await page.waitFor(isSaved);
       assert.equal((await savedNotes()).selfTest, 'First draft');
-      const earned = await page.evaluate(bonusXp);
-      assert.equal(earned, 25);
+      assert.equal(await page.evaluate(written), 1);
 
       await typeInto('#selftest-answer-input', 'Second draft');
       await page.waitFor(isSaved);
       assert.equal((await savedNotes()).selfTest, 'Second draft');
-      assert.equal(await page.evaluate(bonusXp), earned);
+      assert.equal(await page.evaluate(written), 1);
     });
 
     test('leaving right after typing still saves', async () => {
       await typeInto('#selftest-answer-input', 'Typed, then left');
-      await page.evaluate(() => document.querySelector('#btn-open-dashboard').click());
-      await page.waitFor(() => Boolean(document.querySelector('#dash-quiz-arena')));
+      await goHome();
       assert.equal((await savedNotes()).selfTest, 'Typed, then left');
     });
   });
@@ -292,9 +276,14 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
   describe('reviews', () => {
     const today = dayKey();
     const readNotes = async (dir = courseDir) => JSON.parse(await fs.readFile(path.join(dir, 'notes.json'), 'utf8'));
-    const bonusXp = () => JSON.parse(localStorage.getItem('codex-activity') || '{}').xpBonus || 0;
+    const earnedXp = () => JSON.parse(localStorage.getItem('codex-journal-v1')).log.reduce((sum, entry) => sum + entry.xp, 0);
     const click = (selector) => page.evaluate((target) => document.querySelector(target).click(), selector);
-    const dueText = () => document.querySelector('#dash-due-heading').closest('section').textContent.replace(/\s+/g, ' ');
+    const pageText = () => document.querySelector('.gh-page').textContent.replace(/\s+/g, ' ');
+    const openPractice = async (hash = '#/practice') => {
+      page = await chrome.openPage(`${baseUrl}${hash}`);
+      await page.waitFor(() => Boolean(document.querySelector('.gh-page h1')));
+    };
+    const isPractice = () => Boolean(document.querySelector('.gh-first'));
 
     beforeEach(async () => {
       for (const [number, name] of [[1, '01-part-1'], [2, '02-part-2']]) {
@@ -325,18 +314,18 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
       assert.equal(notes.lessons['1'].answer, 'My own words');
       assert.equal(notes.reviews['1'].due, addDays(today, 3));
 
-      const xp = await page.evaluate(bonusXp);
+      const xp = await page.evaluate(earnedXp);
       await click('[data-recall-rating="missed"]');
       await page.waitFor(() => document.querySelector('[data-recall-rating="missed"]').getAttribute('aria-pressed') === 'true');
       assert.equal((await readNotes()).reviews['1'].due, addDays(today, 1), 'a second rating replaces the first');
-      assert.equal(await page.evaluate(bonusXp), xp, 'and earns no more XP');
+      assert.equal(await page.evaluate(earnedXp), xp, 'and earns no more XP');
 
       await click('[data-jump-lesson="2"]');
       await page.waitFor(() => document.querySelector('.sage-riddle').textContent.includes('Question 2?'));
       assert.doesNotMatch(await page.evaluate(mainText), /Secret 2/, 'the next lesson starts hidden');
     });
 
-    test('the dashboard shows a rating given a moment ago in the lesson', async () => {
+    test('Practice shows a rating given a moment ago in the lesson', async () => {
       page = await chrome.openPage(`${baseUrl}#/databases/test-course/lesson/1`);
       await page.waitFor(() => Boolean(document.querySelector('#btn-reveal-answer')));
       const text = await page.evaluate(async () => {
@@ -347,10 +336,10 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
         document.querySelector('#btn-reveal-answer').click();
         document.querySelector('[data-recall-rating="solid"]').click();
         await until('[data-recall-rating="solid"][aria-pressed="true"]');
-        document.querySelector('#btn-open-dashboard').click();
-        return (await until('#dash-due-heading')).closest('section').textContent;
+        document.querySelector('[data-tab="practice"]').click();
+        return (await until('.gh-first')).textContent;
       });
-      assert.match(text, /1 scroll comes back in 3 days/);
+      assert.match(text, /All caught up.*Next up: 1 lesson in 3 days/s);
     });
 
     test('sealing a lesson books its first review for tomorrow', async () => {
@@ -359,12 +348,12 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
       await click('#btn-toggle-lesson-done');
       await page.waitFor(() => document.querySelector('#recall-check').textContent.includes('Next review tomorrow'));
       assert.deepEqual((await readNotes()).reviews['1'], { step: 0, due: addDays(today, 1) });
-      await click('#btn-open-dashboard');
-      await page.waitFor(() => Boolean(document.querySelector('#dash-due-heading')));
-      assert.match(await page.evaluate(dueText), /All caught up\. 1 scroll comes back tomorrow/);
+      await click('[data-tab="practice"]');
+      await page.waitFor(isPractice);
+      assert.match(await page.evaluate(pageText), /All caught up.*Next up: 1 lesson tomorrow/);
     });
 
-    test('the dashboard works through what is due and remembers it', async () => {
+    test('reviews are answered one at a time, and remembered', async () => {
       const reviews = {
         1: { step: 0, due: today },
         2: { step: 1, due: addDays(today, -2), rating: 'solid', ratedOn: addDays(today, -5), previous: null },
@@ -373,42 +362,43 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
       const syllabus = path.join(courseDir, 'syllabus.md');
       await fs.writeFile(syllabus, (await fs.readFile(syllabus, 'utf8')).replaceAll('⬜', '✅'));
 
-      await openDashboard();
-      assert.match(await page.evaluate(dueText), /Due Today \(2\).*Question 2\?/, 'longest overdue first');
-      assert.doesNotMatch(await page.evaluate(dueText), /Secret 2|Note two/);
-      await click('[data-recall-deck="due"] [data-reveal-card]');
-      assert.match(await page.evaluate(dueText), /Secret 2\..*Note two/);
+      await openPractice();
+      assert.match(await page.evaluate(pageText), /2 lessons to review/);
+      await click('.gh-first .is-primary');
+      await page.waitFor(() => document.querySelector('h1').textContent === 'Review 1 of 2');
+      assert.match(await page.evaluate(pageText), /Question 2\?/, 'longest overdue first');
+      assert.doesNotMatch(await page.evaluate(pageText), /Secret 2/);
+      await click('[data-act="turn-card"]');
+      await page.waitFor(() => Boolean(document.querySelector('.gh-answer')));
+      assert.match(await page.evaluate(pageText), /Secret 2\./);
 
-      await click('[data-recall-deck="due"] [data-recall-rating="solid"]');
-      await page.waitFor(() => document.querySelector('#dash-due-heading').textContent.includes('(1)'));
-      assert.match(await page.evaluate(dueText), /Question 1\?/);
-      assert.doesNotMatch(await page.evaluate(dueText), /Secret 1/);
+      await click('[data-recall-rating="solid"]');
+      await page.waitFor(() => document.querySelector('h1').textContent === 'Review 2 of 2');
+      assert.match(await page.evaluate(pageText), /Question 1\?/);
+      assert.doesNotMatch(await page.evaluate(pageText), /Secret 1/);
 
       // The save comes back as a file change, which must not redraw the page under the learner.
-      await page.evaluate(async () => {
-        window.shell = document.querySelector('.dashboard-shell');
-        await new Promise((resolve) => setTimeout(resolve, 700));
-      });
-      assert.equal(await page.evaluate(() => window.shell.isConnected), true);
-      assert.equal(await page.evaluate(() => document.activeElement.hasAttribute('data-reveal-card')), true);
+      const staysPut = async () => {
+        await page.evaluate(async () => {
+          window.shell = document.querySelector('.gh-page');
+          await new Promise((resolve) => setTimeout(resolve, 700));
+        });
+        return page.evaluate(() => window.shell.isConnected);
+      };
+      assert.equal(await staysPut(), true);
+      assert.equal(await page.evaluate(() => document.activeElement.tagName), 'H1');
 
-      await click('[data-recall-deck="due"] [data-reveal-card]');
-      await click('[data-recall-deck="due"] [data-recall-rating="missed"]');
-      await page.waitFor(() => !document.querySelector('[data-recall-deck="due"]'));
-      assert.match(await page.evaluate(dueText), /All caught up\. 1 scroll comes back tomorrow/);
-      assert.equal(await page.evaluate(() => document.activeElement.id), 'dash-due-heading');
+      await click('[data-act="turn-card"]');
+      await page.waitFor(() => Boolean(document.querySelector('.gh-answer')));
+      await click('[data-recall-rating="missed"]');
+      await page.waitFor(() => Boolean(document.querySelector('.gh-notice')));
+      assert.match(await page.evaluate(pageText), /All caught up\s*2 lessons reviewed\. Next up: 1 lesson tomorrow/);
+      assert.equal(await page.evaluate(() => document.activeElement.tagName), 'H1');
 
       const saved = (await readNotes()).reviews;
       assert.deepEqual([saved['1'].due, saved['2'].due], [addDays(today, 1), addDays(today, 7)]);
       assert.equal((await readNotes()).lessons['2'].answer, 'Note two');
-
-      // The second save echoes back too, and must leave the page alone just like the first.
-      await page.evaluate(async () => {
-        window.shell = document.querySelector('.dashboard-shell');
-        await new Promise((resolve) => setTimeout(resolve, 700));
-      });
-      assert.equal(await page.evaluate(() => window.shell.isConnected), true);
-      assert.equal(await page.evaluate(() => document.activeElement.id), 'dash-due-heading');
+      assert.equal(await staysPut(), true, 'the second save leaves the page alone just like the first');
     });
 
     test('a rating given while a file change is loading is not undone by it', async () => {
@@ -417,8 +407,8 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
       await fs.writeFile(notesFile, notes);
       const syllabus = path.join(courseDir, 'syllabus.md');
       await fs.writeFile(syllabus, (await fs.readFile(syllabus, 'utf8')).replaceAll('⬜', '✅'));
-      await openDashboard();
-      assert.match(await page.evaluate(dueText), /Due Today \(2\)/);
+      await openPractice('#/reviews');
+      assert.match(await page.evaluate(pageText), /Review 1 of 2/);
 
       // Hold the next library load after the server has answered it, so its copy predates the rating.
       await page.evaluate(() => {
@@ -433,15 +423,16 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
       });
       await fs.writeFile(notesFile, notes);
       await page.waitFor(() => Boolean(window.releaseLoad));
-      await click('[data-recall-deck="due"] [data-reveal-card]');
-      await click('[data-recall-deck="due"] [data-recall-rating="solid"]');
-      await page.waitFor(() => document.querySelector('#dash-due-heading').textContent.includes('(1)'));
+      await click('[data-act="turn-card"]');
+      await page.waitFor(() => Boolean(document.querySelector('.gh-answer')));
+      await click('[data-recall-rating="solid"]');
+      await page.waitFor(() => document.querySelector('h1').textContent === 'Review 2 of 2');
       await page.evaluate(async () => {
-        window.shell = document.querySelector('.dashboard-shell');
+        window.shell = document.querySelector('.gh-page');
         window.releaseLoad();
         await new Promise((resolve) => setTimeout(resolve, 900));
       });
-      assert.match(await page.evaluate(dueText), /Due Today \(1\).*Question 1\?/);
+      assert.match(await page.evaluate(pageText), /Review 2 of 2.*Question 1\?/);
       assert.equal(await page.evaluate(() => window.shell.isConnected), true, 'the page was not redrawn');
     });
 
@@ -458,18 +449,29 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
         JSON.stringify({ lessons: {}, reviews: Object.fromEntries(numbers.map((n) => [n, later])) })
       );
 
-      await openDashboard();
-      await openQuizFold();
-      const wrong = await page.evaluate(() => {
-        while (true) {
-          document.querySelector('[data-quiz-option]').click();
-          if (document.querySelector('.quiz-feedback.is-wrong')) return document.querySelector('.quiz-feedback').textContent;
-          document.querySelector('#btn-quiz-next').click();
+      await openPractice('#/quiz-modern-ai');
+      await page.waitFor(() => Boolean(document.querySelector('.gh-card .quiz')));
+      // Press the first option until one is wrong. Then go on to the last page with right ones only, which is where it says what comes back.
+      const words = await page.evaluate(async () => {
+        const quiz = () => document.querySelector('.gh-card .quiz');
+        const soon = () => new Promise((resolve) => setTimeout(resolve, 30));
+        const { QUIZ_BANKS } = await import('/js/quiz-banks.mjs?v=1');
+        const answers = new Map(QUIZ_BANKS['modern-ai'].questions.map((q) => [q.question, q.options[q.correctIndex]]));
+        let hasMissed = false;
+        while (!quiz().matches('.is-done')) {
+          const options = [...quiz().querySelectorAll('.quiz-option')];
+          const right = answers.get(quiz().querySelector('.quiz-ask').textContent.trim());
+          options.find((el) => (el.textContent.trim() === right) === hasMissed).click();
+          hasMissed = true;
+          await soon();
+          quiz().querySelector('.quiz-button.is-main').click();
+          await soon();
         }
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        return quiz().textContent;
       });
-      const [, number] = wrong.match(/Scroll (\d+) comes back for review tomorrow/);
-      await page.waitFor(() => Boolean(document.querySelector('#btn-quiz-next')));
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      const [, title] = words.match(/“(Part \d+)” comes back for review tomorrow/);
+      const number = title.replace('Part ', '');
       const { reviews } = await readNotes(quizCourse);
       assert.deepEqual([reviews[number].step, reviews[number].due], [0, addDays(today, 1)]);
       assert.equal(Object.values(reviews).filter((review) => review.due === later.due).length, 14, 'the others are untouched');
@@ -480,9 +482,9 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
     const course = 'software-engineering/shipping-code-safely';
     await fs.cp(new URL(`../topics/${course}`, import.meta.url), path.join(topicsDir, course), { recursive: true });
     const labsVerified = async () => {
-      await page.evaluate(() => { location.hash = '#/'; });
-      await page.waitFor(() => Boolean(document.querySelector('.ring-kpi-list')));
-      return page.evaluate(() => document.querySelector('.ring-kpi-list').textContent.match(/Labs Verified\s*(\S+)/)[1]);
+      await page.evaluate(() => { location.hash = '#/practice'; });
+      await page.waitFor(() => Boolean(document.querySelector('.gh-first')));
+      return page.evaluate(() => document.querySelector('.gh-page').textContent.match(/(\d+ of \d+) finished/)[1]);
     };
     /** Press a key on the part of the open lab whose name begins with these words. */
     const press = async (name, key, times = 1) => {
@@ -501,7 +503,7 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
     };
 
     page = await chrome.openPage(baseUrl);
-    assert.equal(await labsVerified(), `0/${LAB_COUNT}`);
+    assert.equal(await labsVerified(), `0 of ${LAB_COUNT}`);
     await page.evaluate((hash) => { location.hash = hash; }, `#/${course}/lesson/1`);
     await page.waitFor(() => document.querySelector('.door-go')?.textContent === 'Step inside');
     await page.evaluate(() => document.querySelector('.door').click());
@@ -515,6 +517,6 @@ describe('In the browser', { skip: chromePath ? false : 'Chrome not found (set C
     await page.evaluate(() => document.querySelector('dialog.room[open] .room-exit').click());
     await page.waitFor(() => !document.querySelector('dialog[open]'));
     assert.equal(await page.evaluate(() => document.querySelector('.door-go').textContent), 'Go in again');
-    assert.equal(await labsVerified(), `1/${LAB_COUNT}`);
+    assert.equal(await labsVerified(), `1 of ${LAB_COUNT}`);
   });
 });

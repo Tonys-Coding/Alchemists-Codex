@@ -52,15 +52,16 @@
   <title>Alchemist's Codex | Illuminated Engineering Grimoire</title>
   <link rel="stylesheet" href="./styles/fonts.css?v=1">
   <link rel="stylesheet" href="./styles/tokens.css?v=13">
-  <link rel="stylesheet" href="./styles/layout.css?v=13">
-  <link rel="stylesheet" href="./styles/components.css?v=18">
-  <link rel="stylesheet" href="./styles/phone.css?v=4">
-  <link rel="stylesheet" href="./styles/scrolls.css?v=5">
-  <link rel="stylesheet" href="./styles/rooms.css?v=13">
-  <link rel="stylesheet" href="./styles/slate.css?v=2">
+  <link rel="stylesheet" href="./styles/layout.css?v=14">
+  <link rel="stylesheet" href="./styles/components.css?v=19">
+  <link rel="stylesheet" href="./styles/phone.css?v=5">
+  <link rel="stylesheet" href="./styles/scrolls.css?v=6">
+  <link rel="stylesheet" href="./styles/rooms.css?v=14">
+  <link rel="stylesheet" href="./styles/slate.css?v=3">
+  <link rel="stylesheet" href="./styles/guild.css?v=1">
 </head>
 <body>
-  <a href="#main-content" class="skip-link visually-hidden" data-phone-text="Skip to content">Skip to grimoire workspace</a>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to content</a>
 
   <div class="tavern-app is-topbar-locked" id="tavern-app">
     <header class="tavern-banner" id="tavern-banner">
@@ -74,78 +75,35 @@
         </a>
       </div>
 
+      <nav class="tavern-nav" id="main-nav" aria-label="Main">
+        <a href="#/" class="btn btn-wood" data-tab="today">
+          <span data-icon="castle" aria-hidden="true"></span>
+          <span>Today</span>
+        </a>
+        <a href="#/courses" class="btn btn-wood" data-tab="courses">
+          <span data-icon="shelf" aria-hidden="true"></span>
+          <span>Courses</span>
+        </a>
+        <a href="#/practice" class="btn btn-wood" data-tab="practice">
+          <span data-icon="scroll" aria-hidden="true"></span>
+          <span>Practice<span id="nav-due"></span></span>
+        </a>
+        <a href="#/you" class="btn btn-wood" data-tab="you">
+          <span data-icon="capstone" aria-hidden="true"></span>
+          <span>You</span>
+        </a>
+      </nav>
+
       <div class="tavern-toolbar">
         <span class="sync-pill" id="sync-status" title="Live filesystem sync">
           <span class="sync-dot" aria-hidden="true"></span>
           <span class="sync-label">Live sync</span>
         </span>
 
-        <div class="mana-bar-wrap" id="global-mastery-wrap" aria-label="Overall mastery progress">
-          <span class="mana-label" id="global-mastery-label">MASTERY 0%</span>
-          <div class="mana-track" aria-hidden="true">
-            <div class="mana-fill" id="global-mastery-fill" style="width: 0%;"></div>
-          </div>
-        </div>
+        <a class="gh-chip" id="level-chip" href="#/progress"></a>
 
-        <button type="button" class="btn btn-wood" id="btn-open-dashboard" aria-pressed="true" title="Return to Guild Hall Dashboard">
-          <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-            <rect x="1" y="2" width="3" height="2" fill="currentColor"/>
-            <rect x="6" y="2" width="4" height="2" fill="currentColor"/>
-            <rect x="12" y="2" width="3" height="2" fill="currentColor"/>
-            <rect x="1" y="4" width="14" height="10" fill="currentColor"/>
-            <rect x="6" y="9" width="4" height="5" fill="var(--bg-timber)"/>
-            <rect x="3" y="6" width="2" height="2" fill="var(--bg-timber)"/>
-            <rect x="11" y="6" width="2" height="2" fill="var(--bg-timber)"/>
-          </svg>
-          <span>Guild Hall</span>
-        </button>
-
-        <button type="button" class="btn btn-wood" id="btn-toggle-shelf" aria-expanded="false" aria-controls="bookshelf-section" title="Show or hide topic bookshelf">
-          <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-            <rect x="1" y="2" width="14" height="2" fill="currentColor"/>
-            <rect x="2" y="4" width="3" height="4" fill="currentColor"/>
-            <rect x="6" y="5" width="3" height="3" fill="currentColor"/>
-            <rect x="10" y="4" width="4" height="4" fill="currentColor"/>
-            <rect x="1" y="8" width="14" height="2" fill="currentColor"/>
-            <rect x="2" y="10" width="4" height="3" fill="currentColor"/>
-            <rect x="8" y="10" width="6" height="3" fill="currentColor"/>
-            <rect x="1" y="13" width="14" height="2" fill="currentColor"/>
-          </svg>
-          <span id="shelf-toggle-label">Shelf</span>
-        </button>
-
-        <button type="button" class="btn btn-brass" id="btn-open-ingest">
-          <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-            <rect x="11" y="1" width="3" height="3" fill="currentColor"/>
-            <rect x="9" y="3" width="4" height="3" fill="currentColor"/>
-            <rect x="7" y="5" width="4" height="3" fill="currentColor"/>
-            <rect x="5" y="7" width="4" height="3" fill="currentColor"/>
-            <rect x="4" y="10" width="3" height="2" fill="currentColor"/>
-            <rect x="2" y="12" width="3" height="2" fill="currentColor"/>
-            <rect x="1" y="14" width="2" height="1" fill="currentColor"/>
-          </svg>
-          <span>Paste AI</span>
-        </button>
-
-        <button type="button" class="btn btn-crimson" id="btn-open-generate">
-          <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-            <rect x="7" y="1" width="2" height="14" fill="currentColor"/>
-            <rect x="1" y="7" width="14" height="2" fill="currentColor"/>
-            <rect x="5" y="5" width="6" height="6" fill="currentColor"/>
-          </svg>
-          <span>Generate</span>
-        </button>
-
-        <button type="button" class="btn btn-brass" id="btn-open-add" hidden>
-          <span>Add</span>
-        </button>
-
-        <button type="button" class="btn btn-wood" id="btn-open-new-topic">
-          <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-            <rect x="7" y="2" width="2" height="12" fill="currentColor"/>
-            <rect x="2" y="7" width="12" height="2" fill="currentColor"/>
-          </svg>
-          <span>Tome</span>
+        <button type="button" class="btn btn-wood btn-icon" id="btn-toggle-shelf" aria-expanded="false" aria-controls="bookshelf-section" aria-label="Bookshelf" title="Bookshelf: every course at a glance">
+          <span data-icon="books" aria-hidden="true"></span>
         </button>
 
         <button type="button" class="btn btn-wood btn-compact btn-icon" id="btn-sfx-toggle" aria-pressed="false" aria-label="Toggle 8-bit chiptune SFX" title="Toggle 8-bit chiptune SFX">
@@ -240,111 +198,109 @@
     </main>
   </div>
 
-  <!-- Modal 1: Create Topic Folder (New Tome) -->
+  <!-- Start an empty course -->
   <dialog id="modal-new-topic" class="atelier-dialog" closedby="any" aria-labelledby="new-topic-title">
     <form id="form-new-topic" class="dialog-form">
       <header class="dialog-header">
-        <h2 id="new-topic-title" data-phone-text="Start an empty course">Bind New Topic Tome</h2>
+        <h2 id="new-topic-title">Start an empty course</h2>
         <button type="button" class="btn btn-icon-dark" data-close-dialog="modal-new-topic" aria-label="Close dialog">
           <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
             <rect x="3" y="3" width="2" height="2" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="currentColor"/><rect x="7" y="7" width="2" height="2" fill="currentColor"/><rect x="9" y="9" width="2" height="2" fill="currentColor"/><rect x="11" y="11" width="2" height="2" fill="currentColor"/><rect x="11" y="3" width="2" height="2" fill="currentColor"/><rect x="9" y="5" width="2" height="2" fill="currentColor"/><rect x="5" y="9" width="2" height="2" fill="currentColor"/><rect x="3" y="11" width="2" height="2" fill="currentColor"/>
           </svg>
         </button>
       </header>
-      <p class="dialog-lead" data-phone-text="You get a course with no lessons yet. Paste or write them one at a time.">Creates a new course tome with organized sections for lesson scrolls, capstone synthesis, and durable references.</p>
+      <p class="dialog-lead">You get a course with no lessons yet. Paste or write them one at a time.</p>
 
       <div class="field">
-        <label for="new-topic-name" data-phone-text="Name of the course">Concept or Topic Title</label>
-        <input id="new-topic-name" name="title" type="text" required placeholder="e.g. Raft Consensus Algorithm" data-phone-placeholder="e.g. How DNS works" autofocus>
+        <label for="new-topic-name">Name of the course</label>
+        <input id="new-topic-name" name="title" type="text" required placeholder="e.g. How DNS works" autofocus>
       </div>
 
       <div class="field">
-        <label for="new-topic-category" data-phone-text="Subject">Category Shelf (Folder)</label>
-        <input id="new-topic-category" name="category" type="text" list="category-suggestions" value="system-design" required>
+        <label for="new-topic-category">Subject</label>
+        <input id="new-topic-category" name="category" type="text" list="category-suggestions" value="System design" required>
         <datalist id="category-suggestions">
-          <option value="short-courses">
-          <option value="artificial-intelligence">
-          <option value="security">
-          <option value="system-design">
-          <option value="cs-fundamentals">
-          <option value="databases">
-          <option value="software-engineering">
-          <option value="concurrency">
-          <option value="algorithms">
-          <option value="frontend-architecture">
+          <option value="Short courses">
+          <option value="Artificial intelligence">
+          <option value="Security">
+          <option value="System design">
+          <option value="CS fundamentals">
+          <option value="Databases">
+          <option value="Software engineering">
+          <option value="Concurrency">
+          <option value="Algorithms">
+          <option value="Frontend architecture">
         </datalist>
       </div>
 
       <fieldset class="theme-fieldset">
-        <legend data-phone-text="How well do you know it?">Starting Familiarity</legend>
+        <legend>How well do you know it?</legend>
         <div class="theme-options" role="radiogroup" aria-label="Starting familiarity">
           <label class="theme-option">
             <input type="radio" class="px-radio" name="familiarity" value="new" checked>
             <span class="gem-dot gem-dot-new" aria-hidden="true"></span>
-            <span data-phone-text="It’s new to me">New (Floor-to-ceiling)</span>
+            <span>It’s new to me</span>
           </label>
           <label class="theme-option">
             <input type="radio" class="px-radio" name="familiarity" value="familiar">
             <span class="gem-dot gem-dot-familiar" aria-hidden="true"></span>
-            <span data-phone-text="I know some of it">Familiar (Mental gaps)</span>
+            <span>I know some of it</span>
           </label>
           <label class="theme-option">
             <input type="radio" class="px-radio" name="familiarity" value="advanced">
             <span class="gem-dot gem-dot-advanced" aria-hidden="true"></span>
-            <span data-phone-text="I know it well">Advanced (Internals)</span>
+            <span>I know it well</span>
           </label>
         </div>
       </fieldset>
 
       <div class="field">
-        <label for="new-topic-scope" data-phone-text="What should it cover? (optional)">Scope Note (optional)</label>
-        <input id="new-topic-scope" name="scopeNote" type="text" placeholder="e.g. Focus on leader election, log replication, and split-brain" data-phone-placeholder="e.g. Lookups and caching">
+        <label for="new-topic-scope">What should it cover? (optional)</label>
+        <input id="new-topic-scope" name="scopeNote" type="text" placeholder="e.g. Lookups and caching">
       </div>
 
       <footer class="dialog-footer">
         <button type="button" class="btn btn-parchment" data-close-dialog="modal-new-topic">Cancel</button>
-        <button type="submit" class="btn btn-crimson" data-phone-text="Add course">Bind Tome Folder</button>
+        <button type="submit" class="btn btn-crimson">Add course</button>
       </footer>
     </form>
   </dialog>
 
-  <!-- Modal 2: Paste & Auto-File AI Output -->
+  <!-- Paste from an AI chat -->
   <dialog id="modal-ingest" class="atelier-dialog dialog-wide" closedby="any" aria-labelledby="ingest-title">
     <form id="form-ingest" class="dialog-form">
       <header class="dialog-header">
-        <h2 id="ingest-title" data-phone-text="Paste from an AI chat">Inscribe &amp; File AI Output</h2>
+        <h2 id="ingest-title">Paste from an AI chat</h2>
         <button type="button" class="btn btn-icon-dark" data-close-dialog="modal-ingest" aria-label="Close dialog">
           <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
             <rect x="3" y="3" width="2" height="2" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="currentColor"/><rect x="7" y="7" width="2" height="2" fill="currentColor"/><rect x="9" y="9" width="2" height="2" fill="currentColor"/><rect x="11" y="11" width="2" height="2" fill="currentColor"/><rect x="11" y="3" width="2" height="2" fill="currentColor"/><rect x="9" y="5" width="2" height="2" fill="currentColor"/><rect x="5" y="9" width="2" height="2" fill="currentColor"/><rect x="3" y="11" width="2" height="2" fill="currentColor"/>
           </svg>
         </button>
       </header>
-      <p class="dialog-lead" data-phone-text="Paste a course outline, a lesson, or a cheat sheet. It’s saved in the course you name.">Paste any Concept Learner syllabus table, lesson scroll, capstone close-out, or reference note. It routes automatically into its organized folder.</p>
+      <p class="dialog-lead">Paste a course outline, a lesson, or a cheat sheet. It’s saved in the course you name.</p>
 
-      <div class="detect-banner" id="ingest-detect-banner" aria-live="polite">
-        Waiting for markdown content...
-      </div>
+      <div class="detect-banner" id="ingest-detect-banner" aria-live="polite"></div>
 
       <div class="field">
-        <label for="ingest-raw" data-phone-text="The text you copied">AI Markdown Output</label>
-        <textarea id="ingest-raw" name="rawText" rows="10" required placeholder="Paste a syllabus table, Lesson 3 of 10 — ..., or Curriculum Complete..." data-phone-placeholder="Paste the whole reply here" autofocus></textarea>
+        <label for="ingest-raw">The text you copied</label>
+        <textarea id="ingest-raw" name="rawText" rows="10" required placeholder="Paste the whole reply here" autofocus></textarea>
       </div>
 
       <div class="field-row">
         <div class="field">
-          <label for="ingest-category" data-phone-text="Subject (optional)">Category Shelf (auto-detected if blank)</label>
-          <input id="ingest-category" name="category" type="text" list="category-suggestions" placeholder="e.g. security" data-phone-placeholder="e.g. Security">
+          <label for="ingest-category">Subject (optional)</label>
+          <input id="ingest-category" name="category" type="text" list="category-suggestions" placeholder="e.g. Security">
         </div>
 
         <div class="field">
-          <label for="ingest-topic" data-phone-text="Course (optional)">Topic Folder Slug or Title</label>
-          <input id="ingest-topic" name="topic" type="text" placeholder="e.g. encryption" data-phone-placeholder="e.g. Encryption">
+          <label for="ingest-topic">Course (optional)</label>
+          <input id="ingest-topic" name="topic" type="text" placeholder="e.g. Encryption">
         </div>
       </div>
 
       <footer class="dialog-footer">
         <button type="button" class="btn btn-parchment" data-close-dialog="modal-ingest">Cancel</button>
-        <button type="submit" class="btn btn-crimson" data-phone-text="Save">Save to Tome Folder</button>
+        <button type="submit" class="btn btn-crimson">Save</button>
       </footer>
     </form>
   </dialog>
@@ -353,56 +309,56 @@
   <dialog id="modal-generate" class="atelier-dialog" closedby="any" aria-labelledby="generate-title">
     <form id="form-generate" class="dialog-form">
       <header class="dialog-header">
-        <h2 id="generate-title" data-phone-text="Generate a course">Conjure Concept Learner Syllabus</h2>
+        <h2 id="generate-title">Generate a course</h2>
         <button type="button" class="btn btn-icon-dark" data-close-dialog="modal-generate" aria-label="Close dialog">
           <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
             <rect x="3" y="3" width="2" height="2" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="currentColor"/><rect x="7" y="7" width="2" height="2" fill="currentColor"/><rect x="9" y="9" width="2" height="2" fill="currentColor"/><rect x="11" y="11" width="2" height="2" fill="currentColor"/><rect x="11" y="3" width="2" height="2" fill="currentColor"/><rect x="9" y="5" width="2" height="2" fill="currentColor"/><rect x="5" y="9" width="2" height="2" fill="currentColor"/><rect x="3" y="11" width="2" height="2" fill="currentColor"/>
           </svg>
         </button>
       </header>
-      <p class="dialog-lead" data-phone-text="You get an outline first. Each lesson is written when you ask for it.">Calibrates lesson count to your familiarity and writes directly into an organized topic folder.</p>
+      <p class="dialog-lead">You get an outline first. Each lesson is written when you ask for it.</p>
 
       <div class="field">
         <label for="gen-topic-title">What do you want to learn?</label>
-        <input id="gen-topic-title" name="topicTitle" type="text" required placeholder="e.g. PostgreSQL MVCC &amp; Transaction Isolation" data-phone-placeholder="e.g. How DNS works" autofocus>
+        <input id="gen-topic-title" name="topicTitle" type="text" required placeholder="e.g. How DNS works" autofocus>
       </div>
 
       <div class="field">
-        <label for="gen-category" data-phone-text="Subject">Category Shelf</label>
-        <input id="gen-category" name="category" type="text" list="category-suggestions" value="databases" required>
+        <label for="gen-category">Subject</label>
+        <input id="gen-category" name="category" type="text" list="category-suggestions" value="Databases" required>
       </div>
 
       <fieldset class="theme-fieldset">
-        <legend data-phone-text="How well do you know it?">Your Familiarity</legend>
+        <legend>How well do you know it?</legend>
         <div class="theme-options" role="radiogroup" aria-label="Generation familiarity">
           <label class="theme-option">
             <input type="radio" class="px-radio" name="familiarity" value="🟢 New">
             <span class="gem-dot gem-dot-new" aria-hidden="true"></span>
-            <span data-phone-text="It’s new to me">New (~10 lessons)</span>
+            <span>It’s new to me</span>
           </label>
           <label class="theme-option">
             <input type="radio" class="px-radio" name="familiarity" value="🟡 Familiar" checked>
             <span class="gem-dot gem-dot-familiar" aria-hidden="true"></span>
-            <span data-phone-text="I know some of it">Familiar (Compressed)</span>
+            <span>I know some of it</span>
           </label>
           <label class="theme-option">
             <input type="radio" class="px-radio" name="familiarity" value="🔴 Advanced">
             <span class="gem-dot gem-dot-advanced" aria-hidden="true"></span>
-            <span data-phone-text="I know it well">Advanced (Internals)</span>
+            <span>I know it well</span>
           </label>
         </div>
       </fieldset>
 
       <div class="field">
-        <label for="gen-scope" data-phone-text="Anything to focus on? (optional)">Goal or Focus (optional)</label>
-        <input id="gen-scope" name="scopeHint" type="text" placeholder="e.g. Connect to Express + PostgreSQL real-world contention bugs" data-phone-placeholder="e.g. What a web developer needs">
+        <label for="gen-scope">Anything to focus on? (optional)</label>
+        <input id="gen-scope" name="scopeHint" type="text" placeholder="e.g. What a web developer needs">
       </div>
 
-      <p class="field-hint" id="gen-key-status">Checking Gemini API configuration...</p>
+      <p class="field-hint" id="gen-key-status"></p>
 
       <footer class="dialog-footer">
         <button type="button" class="btn btn-parchment" data-close-dialog="modal-generate">Cancel</button>
-        <button type="submit" class="btn btn-crimson" id="btn-submit-generate" data-phone-text="Write the outline">Build Syllabus Tome</button>
+        <button type="submit" class="btn btn-crimson" id="btn-submit-generate">Write the outline</button>
       </footer>
     </form>
   </dialog>
@@ -411,7 +367,7 @@
   <dialog id="modal-settings" class="atelier-dialog" closedby="any" aria-labelledby="settings-title">
     <form id="form-settings" class="dialog-form">
       <header class="dialog-header">
-        <h2 id="settings-title" data-phone-text="AI key">Tavern Settings &amp; AI Sync</h2>
+        <h2 id="settings-title">AI key</h2>
         <button type="button" class="btn btn-icon-dark" data-close-dialog="modal-settings" aria-label="Close dialog">
           <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
             <rect x="3" y="3" width="2" height="2" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="currentColor"/><rect x="7" y="7" width="2" height="2" fill="currentColor"/><rect x="9" y="9" width="2" height="2" fill="currentColor"/><rect x="11" y="11" width="2" height="2" fill="currentColor"/><rect x="11" y="3" width="2" height="2" fill="currentColor"/><rect x="9" y="5" width="2" height="2" fill="currentColor"/><rect x="5" y="9" width="2" height="2" fill="currentColor"/><rect x="3" y="11" width="2" height="2" fill="currentColor"/>
@@ -419,73 +375,43 @@
         </button>
       </header>
 
-      <fieldset class="theme-fieldset">
-        <legend>Parchment Lighting</legend>
-        <div class="theme-options" role="radiogroup" aria-label="Color theme">
-          <label class="theme-option">
-            <input type="radio" class="px-radio" name="colorScheme" value="system">
-            <span id="label-theme-system">System</span>
-          </label>
-          <label class="theme-option">
-            <input type="radio" class="px-radio" name="colorScheme" value="light">
-            <span>Candlelit Parchment (Light)</span>
-          </label>
-          <label class="theme-option">
-            <input type="radio" class="px-radio" name="colorScheme" value="dark">
-            <span>Midnight Tavern (Dark)</span>
-          </label>
-        </div>
-      </fieldset>
-
       <div class="field">
-        <label for="settings-api-key" data-phone-text="Gemini key">Optional Gemini API Key</label>
+        <label for="settings-api-key">Gemini key</label>
         <input id="settings-api-key" name="apiKey" type="password" autocomplete="off" placeholder="AIza...">
-        <span class="field-hint" id="settings-key-hint">Not required if you paste AI outputs directly.</span>
+        <span class="field-hint" id="settings-key-hint">Only “Generate with AI” needs a key.</span>
       </div>
 
       <div class="field">
-        <label for="settings-model" data-phone-text="Model">Gemini Model</label>
+        <label for="settings-model">Model</label>
         <input id="settings-model" name="model" type="text" value="gemini-2.5-flash">
-      </div>
-
-      <div class="settings-tip" id="settings-offline" hidden>
-        <strong>Offline Access:</strong>
-        <p id="offline-status-text" role="status"></p>
-        <p id="offline-install-hint">To open it like an app, choose Add to Home Screen in your browser’s share or menu button.</p>
       </div>
 
       <div class="settings-tip">
         <strong id="library-sync-title">Library Sync:</strong>
-        <p><span id="library-sync-text">Your courses, wax seals, recall notes, and quiz XP sync automatically across sessions.</span> Explore UI &amp; typography prototypes in the <a href="./prototypes/fonts.html">Font Studio</a> or <a href="./prototypes/">Prototype Gallery</a>.</p>
+        <p><span id="library-sync-text">Your courses, wax seals, recall notes, and XP sync automatically across sessions.</span> Explore UI &amp; typography prototypes in the <a href="./prototypes/fonts.html">Font Studio</a> or <a href="./prototypes/">Prototype Gallery</a>.</p>
       </div>
 
       <footer class="dialog-footer">
         <button type="button" class="btn btn-parchment" data-close-dialog="modal-settings">Close</button>
-        <button type="submit" class="btn btn-crimson" data-phone-text="Save">Save Settings</button>
+        <button type="submit" class="btn btn-crimson">Save</button>
       </footer>
     </form>
   </dialog>
 
   <!-- Modal 5: Mobile Quick Create Sheet -->
-  <dialog id="modal-mobile-create" class="atelier-dialog" closedby="any" aria-labelledby="mobile-create-title">
+  <dialog id="modal-panel" class="atelier-dialog" closedby="any" aria-labelledby="panel-title">
     <div class="dialog-form">
       <header class="dialog-header">
-        <h2 id="mobile-create-title">Add to Your Codex</h2>
-        <button type="button" class="btn btn-icon-dark" data-close-dialog="modal-mobile-create" aria-label="Close dialog">
+        <h2 id="panel-title"></h2>
+        <button type="button" class="btn btn-icon-dark" data-close-dialog="modal-panel" aria-label="Close dialog">
           <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
             <rect x="3" y="3" width="2" height="2" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="currentColor"/><rect x="7" y="7" width="2" height="2" fill="currentColor"/><rect x="9" y="9" width="2" height="2" fill="currentColor"/><rect x="11" y="11" width="2" height="2" fill="currentColor"/><rect x="11" y="3" width="2" height="2" fill="currentColor"/><rect x="9" y="5" width="2" height="2" fill="currentColor"/><rect x="5" y="9" width="2" height="2" fill="currentColor"/><rect x="3" y="11" width="2" height="2" fill="currentColor"/>
           </svg>
         </button>
       </header>
-      <p class="dialog-lead">Choose how you want to expand your engineering library.</p>
-      <div class="mobile-sheet-actions">
-        <button type="button" class="btn btn-crimson" id="btn-sheet-ingest">Paste &amp; Auto-File AI Output</button>
-        <button type="button" class="btn btn-brass" id="btn-sheet-generate">Conjure Syllabus with Gemini</button>
-        <button type="button" class="btn btn-parchment" id="btn-sheet-new-tome">Bind Empty Topic Folder</button>
-      </div>
+      <div class="gh-panel" id="panel-body"></div>
     </div>
   </dialog>
-
   <!-- Modal 6: Full-Width Visual / Diagram Lightbox for Mobile Inspection -->
   <dialog id="modal-image-lightbox" class="atelier-dialog lightbox-dialog" closedby="any" aria-labelledby="lightbox-caption">
     <div class="lightbox-frame">
@@ -505,37 +431,6 @@
   </dialog>
 
   <!-- Mobile Bottom App Dock (visible <= 768px for native iOS Safari Bookmark App feel) -->
-  <nav class="mobile-bottom-dock" id="mobile-bottom-dock" aria-label="Mobile navigation">
-    <button type="button" class="dock-btn" id="dock-guild" aria-current="page">
-      <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-        <rect x="1" y="2" width="3" height="2" fill="currentColor"/><rect x="6" y="2" width="4" height="2" fill="currentColor"/><rect x="12" y="2" width="3" height="2" fill="currentColor"/>
-        <rect x="1" y="4" width="14" height="10" fill="currentColor"/><rect x="6" y="9" width="4" height="5" fill="var(--bg-timber)"/><rect x="3" y="6" width="2" height="2" fill="var(--bg-timber)"/><rect x="11" y="6" width="2" height="2" fill="var(--bg-timber)"/>
-      </svg>
-      <span>Guild Hall</span>
-    </button>
-    <button type="button" class="dock-btn" id="dock-shelf" aria-pressed="false">
-      <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-        <rect x="1" y="2" width="14" height="2" fill="currentColor"/><rect x="2" y="4" width="3" height="4" fill="currentColor"/><rect x="6" y="5" width="3" height="3" fill="currentColor"/><rect x="10" y="4" width="4" height="4" fill="currentColor"/>
-        <rect x="1" y="8" width="14" height="2" fill="currentColor"/><rect x="2" y="10" width="4" height="3" fill="currentColor"/><rect x="8" y="10" width="6" height="3" fill="currentColor"/><rect x="1" y="13" width="14" height="2" fill="currentColor"/>
-      </svg>
-      <span>Courses</span>
-    </button>
-    <button type="button" class="dock-btn" id="dock-continue">
-      <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-        <rect x="2" y="2" width="12" height="2" fill="#b8842c"/><rect x="1" y="2" width="2" height="2" fill="#f0c869"/><rect x="13" y="2" width="2" height="2" fill="#f0c869"/>
-        <rect x="3" y="4" width="10" height="8" fill="#efe0b6"/><rect x="5" y="6" width="6" height="1" fill="#704a26"/><rect x="5" y="8" width="5" height="1" fill="#704a26"/><rect x="5" y="10" width="6" height="1" fill="#704a26"/>
-        <rect x="2" y="12" width="12" height="2" fill="#b8842c"/><rect x="1" y="12" width="2" height="2" fill="#f0c869"/><rect x="13" y="12" width="2" height="2" fill="#f0c869"/>
-      </svg>
-      <span>Scroll</span>
-    </button>
-    <button type="button" class="dock-btn" id="dock-create">
-      <svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-        <rect x="7" y="2" width="2" height="12" fill="currentColor"/><rect x="2" y="7" width="12" height="2" fill="currentColor"/>
-      </svg>
-      <span>Add</span>
-    </button>
-  </nav>
-
   <dialog id="modal-reader-keys" class="atelier-dialog" closedby="any" aria-labelledby="reader-keys-title">
     <div class="dialog-form">
       <header class="dialog-header">
@@ -560,13 +455,13 @@
     <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
     <div role="status">
       <div class="update-notice" id="update-notice" hidden>
-        <p data-phone-text="A new version is ready.">A newer Codex is ready.</p>
+        <p>A new version is ready.</p>
         <button type="button" class="btn btn-crimson" id="btn-update-now">Refresh</button>
         <button type="button" class="btn btn-parchment" id="btn-update-later">Later</button>
       </div>
     </div>
   </div>
 
-  <script type="module" src="./js/app.mjs?v=31"></script>
+  <script type="module" src="./js/app.mjs?v=32"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-import { mountParts } from './parts.mjs?v=4';
+import { mountParts } from './parts.mjs?v=5';
 
 const SCROLL_PREFIX = 'codex-scroll:';
 const HIGHLIGHT_PREFIX = 'codex-highlights:';
@@ -385,13 +385,4 @@ export function bindReaderKeys() {
       parts?.focus();
     }
   });
-}
-
-export function animateCount(el, nextText) {
-  if (!el) return;
-  el.textContent = nextText;
-  if (prefersReducedMotion()) return;
-  el.classList.remove('is-counting');
-  void el.offsetWidth;
-  el.classList.add('is-counting');
 }

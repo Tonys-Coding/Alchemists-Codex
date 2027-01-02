@@ -12,23 +12,23 @@ Alchemist's Codex uses a unified four-role typography system across all desktop,
 |---|---|---|---|
 | **Display & Headings** | `--font-display` | **Fraunces** (optical serif) | Brand title, hero titles, course & scroll headings |
 | **Long-Form Reading** | `--font-body` | **Newsreader** (editorial serif) | Scroll prose, syllabus descriptions, recall cards |
-| **UI Chrome & Labels** | `--font-ui` | **IBM Plex Mono** (uppercase ledger) | Buttons, badges, tabs, quest progress, dock labels |
+| **UI Chrome & Labels** | `--font-ui` | **IBM Plex Mono** (uppercase ledger) | Buttons, badges, tabs, quest progress, tab labels |
 | **Code & Technical** | `--font-mono` | **JetBrains Mono** | Code snippets, hex outputs, and the values in the labs |
 
 ## UI Content Rule — No Exposed Folder or File Paths
 
 Never display local filesystem folder paths or internal filenames (such as `topics/...`, `capstone/cheatsheet.md`, `notes.json`, `syllabus.md`, `references/`, or `.env`) inside the user-facing web app UI. This rule is enforced automatically by `npm run check:impeccable`.
 
-## Guild Hall Dashboard (`#/`)
+## Four Places
 
-Opening the app lands in the **Guild Hall Dashboard**, which brings together:
-- **Continue Where You Left Off**: Resumes your last-opened or next unsealed scroll alongside your Guild Rank (`Apprentice` → `Grand Alchemist`), XP tally, and study streak.
-- **Due Today**: Scrolls that are ready for review. A scroll that ends in a quiz brings back the questions you missed, or three others, and your score decides when it returns. For the rest, answer from memory, reveal the model answer, and rate yourself: *Missed it* brings the scroll back tomorrow, *Shaky* repeats the current gap, and *Got it* moves it along 1 → 3 → 7 → 21 → 60 days. Sealing a scroll books its first review for the next day, and missing a quiz question about a studied scroll brings it back tomorrow.
-- **Study Telemetry & Mastery Analytics**: Custom SVG radial mastery ring, difficulty tier breakdown (`Foundational` / `Intermediate` / `Advanced`), and an interactive 14-day study cadence heatmap.
-- **Major Topics (Realms) & Courses**: Filter active courses synced from `topics/` or spin up curated starter blueprints across Security, System Design, Databases, Concurrency & OS, Algorithms, and Frontend Architecture.
-- **Interactive Quiz & Spaced Recall Arena**: Playable multiple-choice Knowledge Blitz with instant explanations + a deck of every scroll's recall question, model answer, and your own note. Ratings here count toward the same review schedule.
-- **Upcoming Scrolls & Recent Recall Notes**: Live unsealed queue paired with your recent inscribed Active Recall answers.
-- **Future Work & Codex Mission Roadmap**: Filterable upcoming milestones with persistent priority pinning.
+The phone and the computer show the same four places, drawn by the same code, with the same numbers in them. `public/js/guild.mjs` joins them together.
+
+- **Today** (`#/`): a tavern room that fills up as you learn, your level, and a plan for 5, 10, or 20 minutes made of what is due, mistakes to fix, and your next lesson. *Start* goes through the plan step by step (`#/session`).
+- **Courses** (`#/courses`): every course by how far along it is, short courses on their slates, a search over all lessons (`#/search`), and ideas for new courses (`#/ideas`).
+- **Practice** (`#/practice`): reviews that are due, a mixed quiz, mistakes, and every lab (`#/labs`). A lesson that ends in a quiz brings back the questions you missed, or three others, and your score decides when it returns. For the rest you answer from memory and rate yourself. Gaps grow 1 → 3 → 7 → 21 → 60 days.
+- **You** (`#/you`): your name and face, trophies, notes, progress (`#/progress`), settings, a study reminder, and a backup file.
+
+Progress is counted from a journal of what you did (`journal.mjs`), with the rules in `levels.mjs` (XP and levels), `progress.mjs` (how well you know each lesson), `plan.mjs`, and `trophies.mjs`. None of these touch the page, so the tests check them directly. Everything stays in the browser and works offline.
 
 ## Quick Start
 
@@ -48,12 +48,12 @@ npm run check:impeccable
 
 ## Phone Version
 
-Phones, and windows up to 768 pixels wide, get their own screens: four tabs (**Today**, **Courses**, **Review**, **You**), lessons with nothing around the text, and labs that open full screen and show one goal at a time.
+Phones, and windows up to 768 pixels wide, get their own screens: four tabs (**Today**, **Courses**, **Practice**, **You**), lessons with nothing around the text, and labs that open full screen and show one goal at a time.
 
 - A script in the head of `public/index.html` chooses the version by setting `data-ui` on the page, before anything is drawn. Resizing or turning the screen swaps versions and keeps what was typed.
 - `public/js/phone.mjs` runs the screens. `phone-screens.mjs` and `phone-lesson.mjs` draw them, `phone-lab.mjs` wraps the labs, and `public/styles/phone.css` styles all of it.
 - Progress, notes, reviews, quizzes, and the labs themselves are the same code and the same saved data as on desktop.
-- Dialogs are shared too. `data-phone-text` and `data-phone-placeholder` in `index.html` hold their plainer phone wording.
+- Dialogs are shared too, words and all.
 
 ## Offline Access (Published Site)
 
@@ -160,4 +160,4 @@ A lab shows what its lesson teaches, in the lesson's own terms, and works withou
 - Each lab is one file, `public/js/lab-*.mjs`, listed in `encryption-labs.mjs`, `database-labs.mjs`, `ai-labs.mjs`, `shipping-labs.mjs`, or `short-labs.mjs`. The ciphers are in `cipher-core.mjs`, with no page code, so the tests can check them against Node's own. The database labs share their tables, tokens, and threads from `lab-pieces.mjs`.
 - `tests/rooms.test.mjs`, `tests/database-rooms.test.mjs`, `tests/ai-rooms.test.mjs`, `tests/shipping-rooms.test.mjs`, and `tests/short-rooms.test.mjs` go through every door on a phone and do every task by touch.
 
-Finishing a lab awards `+15 XP` and updates the Guild Hall Dashboard's `Labs Verified` counter and 14-day heatmap.
+Finishing a lab for the first time awards `+40 XP` and counts toward the study calendar on the Progress page.

@@ -1,5 +1,5 @@
 import { isReview } from './review.mjs?v=1';
-import { formOf, minutesOf } from './slate.mjs?v=8';
+import { formOf, minutesOf } from './slate.mjs?v=9';
 
 const STATIC_OVERLAY_KEY = 'codex-static-overlay-v1';
 // Found from this file, not from the page, because the prototype gallery sits in a folder of its own.
@@ -189,6 +189,7 @@ async function buildStaticWorkspace() {
       lessons: detail.lessons,
       capstoneCount: (detail.capstone || []).length,
       referenceCount: (detail.references || []).length,
+      labs: detail.labs || [],
       minutes: minutesOf(detail.form),
       updatedAt: detail.updatedAt,
     });
@@ -386,6 +387,21 @@ export const api = {
     const notes = await api.saveNote(category, topic, { reviews: { [lessonNumber]: review } });
     // A server still running from before reviews existed accepts this request but doesn't store it.
     if (!notes.reviews?.[lessonNumber]) throw new Error('Restart the Codex server to save reviews.');
+  },
+
+  /** Courses and pages the learner added in this browser. With a server they are files, and nothing is kept here. */
+  getCustom: () => {
+    const { customTopics = {}, customFiles = {} } = mode === 'static' ? readOverlay() : {};
+    return { customTopics, customFiles };
+  },
+
+  /** Add courses and pages from a backup. What is already here stays as it is. */
+  addCustom: ({ customTopics = {}, customFiles = {} }) => {
+    if (mode !== 'static') return;
+    const overlay = readOverlay();
+    overlay.customTopics = { ...customTopics, ...overlay.customTopics };
+    overlay.customFiles = { ...customFiles, ...overlay.customFiles };
+    writeOverlay(overlay);
   },
 
   generate: async (payload) => {

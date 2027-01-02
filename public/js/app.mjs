@@ -1,15 +1,21 @@
-import { api } from './api.mjs?v=11';
-import { getLastVisited, recordStudyActivity, renderDashboard, saveLastVisited } from './dashboard.mjs?v=27';
-import { courseFront, howItWorks, lessonCard, numberStops } from './course-form.mjs?v=11';
-import { readingMinutes, renderMarkdown } from './markdown.mjs?v=24';
+import { api } from './api.mjs?v=12';
+import { handOver, lastBackup, makeBackup, parseBackup, pickFile, restoreBackup, saveBackupFile } from './backup.mjs?v=1';
+import { saveLastVisited } from './next-lesson.mjs?v=1';
+import { isDue, lessonKey, recordAnswer, recordLab, recordLesson, recordNote, recordReview, syncJournal, takeBackLesson } from './journal.mjs?v=1';
+import { getCompletedLabs } from './lab-log.mjs?v=3';
+import { cornerButton, extraWords, ownXp, plural, xpWords } from './panels.mjs?v=1';
+import { courseFront, howItWorks, lessonCard, numberStops } from './course-form.mjs?v=12';
+import { readingMinutes, renderMarkdown } from './markdown.mjs?v=25';
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { mountSandboxes } from './sandboxes.mjs?v=24';
-import { openForVisitors, visit } from './lab-room.mjs?v=5';
+import { canTouch, feel as playSfx, isSoundOn, isTouchOn, setSound as saveSound } from './feel.mjs?v=1';
+import { createGuild } from './guild.mjs?v=1';
+import { LAB_NAMES, mountSandboxes } from './sandboxes.mjs?v=25';
+import { openForVisitors, visit } from './lab-room.mjs?v=6';
 import { isHomeScreenApp, openUpdate, startOfflineCopy } from './offline.mjs?v=1';
-import { createPhoneUi } from './phone.mjs?v=17';
-import { initThemeControls } from './theme.mjs?v=2';
+import { plainSubject } from './phone-parts.mjs?v=7';
+import { createPhoneUi } from './phone.mjs?v=18';
+import { chooseScheme, initThemeControls, readStoredScheme } from './theme.mjs?v=3';
 import {
-  animateCount,
   bindReaderKeys,
   bindTypeScaleControls,
   initTypeScale,
@@ -17,11 +23,12 @@ import {
   mountReader,
   restoreReadingPosition,
   unmountReader,
-} from './reader.mjs?v=12';
-import { partsSidebar } from './parts.mjs?v=4';
-import { mountQuestions } from './quiz.mjs?v=13';
-import { isShort, minutesOf, sizeOf, unitOf } from './slate.mjs?v=8';
-import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=15';
+} from './reader.mjs?v=13';
+import { partsSidebar } from './parts.mjs?v=5';
+import { mountQuestions } from './quiz.mjs?v=14';
+import { isShort, minutesOf, sizeOf, unitOf } from './slate.mjs?v=9';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=16';
+import { isBadgeOn } from './reminders.mjs?v=1';
 import { dayKey, describeDay, firstReview, rateReview, reviewDay } from './review.mjs?v=1';
 
 const TOME_COLORS = [
@@ -38,7 +45,8 @@ const state = {
   selectedCategory: null,
   selectedTopic: null,
   topicDetail: null,
-  activeView: 'dashboard', // 'dashboard' | 'syllabus' | 'lesson' | 'file'
+  activeView: 'home', // 'home' | 'guild' | 'syllabus' | 'lesson' | 'file'
+  guildPage: '', // which of the learner's own pages is open
   activeLessonNumber: 1,
   activeFilePath: null,
   answerRevealed: false,
@@ -47,7 +55,6 @@ const state = {
   sidebarCollapsed: false,
   focusMode: false,
   topbarLocked: true,
-  sfxEnabled: false,
   offline: null, // on the published site: { short, text, isHomeScreenApp }
   settings: { hasGeminiKey: false, model: 'gemini-2.5-flash' },
 };
@@ -55,24 +62,18 @@ const state = {
 const els = {
   tavernApp: document.getElementById('tavern-app'),
   bookshelfSection: document.getElementById('bookshelf-section'),
-  dashboardBtn: document.getElementById('btn-open-dashboard'),
+  nav: document.getElementById('main-nav'),
+  levelChip: document.getElementById('level-chip'),
   toggleShelfBtn: document.getElementById('btn-toggle-shelf'),
   lockTopbarBtn: document.getElementById('btn-lock-topbar'),
   topbarLockIcon: document.getElementById('topbar-lock-icon'),
-  dockGuild: document.getElementById('dock-guild'),
-  dockShelf: document.getElementById('dock-shelf'),
-  dockContinue: document.getElementById('dock-continue'),
-  dockCreate: document.getElementById('dock-create'),
   lightboxImg: document.getElementById('lightbox-img'),
   lightboxCaption: document.getElementById('lightbox-caption'),
-  shelfToggleLabel: document.getElementById('shelf-toggle-label'),
   realmPills: document.getElementById('realm-pills'),
   bookshelfRow: document.getElementById('bookshelf-row'),
   folderSearch: document.getElementById('folder-search'),
   main: document.getElementById('main-content'),
   syncStatus: document.getElementById('sync-status'),
-  masteryLabel: document.getElementById('global-mastery-label'),
-  masteryFill: document.getElementById('global-mastery-fill'),
   sfxBtn: document.getElementById('btn-sfx-toggle'),
   sfxIconSlot: document.getElementById('sfx-icon-slot'),
   sfxLabel: document.getElementById('sfx-label'),
@@ -90,11 +91,13 @@ const reducedMotionMedia = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 /** Phones get their own screens (phone.mjs). The page's head decides this before anything is drawn. */
 const isPhone = () => document.documentElement.dataset.ui === 'phone';
-/** Phones use plainer words. */
-const say = (desktopText, phoneText) => (isPhone() ? phoneText : desktopText);
 let phone = null;
+let guild = null;
 
 let historyFromPop = false;
+const places = new Map(); // how far down each step in the browser's history was when it was left
+let step = ''; // the one the learner is on. history.state holds it.
+let placeToReturnTo = 0;
 let flushRecall = null;
 let renderedLesson = null;
 let renderedFileSignature = null;
@@ -105,11 +108,31 @@ async function flushPendingRecall() {
   if (fn) await fn();
 }
 
+/** Get the library, and bring the journal up to date with it. */
+async function fetchWorkspace() {
+  const workspace = await api.getWorkspace();
+  syncJournal(workspace, [...getCompletedLabs()].filter((id) => LAB_NAMES.includes(id)));
+  return workspace;
+}
+
+/** Say that something was saved, what it earned, and what follows from it. */
+function toastEarned(text, result, then = '') {
+  showToast([`${text}${xpWords(result)}`, then, extraWords(result)].filter(Boolean).join('. '));
+}
+
+/** For steps that don't speak of their XP themselves. Only a kept week or a new level is worth a message. */
+function cheer(result) {
+  const extra = extraWords(result);
+  if (!extra) return;
+  playSfx('seal');
+  if (!guild.isPlaying()) showToast(extra); // the page at the end of the plan says it
+}
+
 /**
- * Save a notes field as the learner types, and flush it before the view changes.
+ * Save a notes field as the learner types, and flush it before the view changes. `key` is the lesson the note is about.
  * Returns the save function for an explicit save button.
  */
-function bindNoteAutosave({ input, status, save, retryHint, failedToast, savedToast, clearedToast }) {
+function bindNoteAutosave({ input, status, key, save, retryHint, failedToast, savedToast, clearedToast }) {
   if (!input) return async () => {};
   let timer = null;
   let lastSaved = input.value;
@@ -135,7 +158,8 @@ function bindNoteAutosave({ input, status, save, retryHint, failedToast, savedTo
       await save(text);
       lastSaved = text;
       if (text.trim() && !awarded) {
-        recordStudyActivity('note');
+        cheer(recordNote(key));
+        guild.settle();
         awarded = true;
       }
       showSavedState();
@@ -164,69 +188,9 @@ function bindNoteAutosave({ input, status, save, retryHint, failedToast, savedTo
   return queueSave;
 }
 
-/** Start a newly opened view at its top. Back and forward keep the browser's own scroll position. */
-function scrollToTopOfNewView(isNewView) {
-  if (isNewView && !historyFromPop) window.scrollTo({ top: 0, behavior: 'auto' });
-}
-
-let audioCtx = null;
-function playSfx(type = 'select') {
-  if (!state.sfxEnabled) return;
-  try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    const now = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-
-    if (type === 'seal') {
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(523.25, now);
-      osc.frequency.setValueAtTime(659.25, now + 0.06);
-      osc.frequency.setValueAtTime(783.99, now + 0.12);
-      osc.frequency.setValueAtTime(1046.5, now + 0.18);
-      gain.gain.setValueAtTime(0.05, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
-      osc.start(now);
-      osc.stop(now + 0.33);
-    } else if (type === 'scroll') {
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(280, now);
-      osc.frequency.exponentialRampToValueAtTime(520, now + 0.12);
-      gain.gain.setValueAtTime(0.035, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-      osc.start(now);
-      osc.stop(now + 0.15);
-    } else if (type === 'confirm') {
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(440, now);
-      osc.frequency.setValueAtTime(660, now + 0.05);
-      gain.gain.setValueAtTime(0.04, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-      osc.start(now);
-      osc.stop(now + 0.14);
-    } else if (type === 'tick' || type === 'crack') {
-      const isTick = type === 'tick';
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(isTick ? 190 : 150, now);
-      osc.frequency.exponentialRampToValueAtTime(isTick ? 120 : 45, now + (isTick ? 0.02 : 0.14));
-      gain.gain.setValueAtTime(isTick ? 0.02 : 0.05, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + (isTick ? 0.025 : 0.17));
-      osc.start(now);
-      osc.stop(now + 0.18);
-    } else {
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(340, now);
-      osc.frequency.setValueAtTime(460, now + 0.03);
-      gain.gain.setValueAtTime(0.04, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-      osc.start(now);
-      osc.stop(now + 0.09);
-    }
-  } catch {
-    // Ignore audio errors
-  }
+/** Start a newly opened view at its top, or where it was left when the learner comes back to it. */
+function placeNewView(isNewView) {
+  if (isNewView) window.scrollTo({ top: placeToReturnTo, behavior: 'auto' });
 }
 
 function escapeHtml(text) {
@@ -266,18 +230,13 @@ function syncTopbarLockUi() {
 }
 
 function syncSfxUi() {
-  els.sfxBtn.setAttribute('aria-pressed', String(state.sfxEnabled));
-  els.sfxIconSlot.innerHTML = pxIcon(state.sfxEnabled ? 'sound-on' : 'sound-off');
-  els.sfxLabel.textContent = state.sfxEnabled ? 'SFX' : 'MUTE';
+  els.sfxBtn.setAttribute('aria-pressed', String(isSoundOn()));
+  els.sfxIconSlot.innerHTML = pxIcon(isSoundOn() ? 'sound-on' : 'sound-off');
+  els.sfxLabel.textContent = isSoundOn() ? 'SFX' : 'MUTE';
 }
 
 function setSound(isOn) {
-  state.sfxEnabled = isOn;
-  try {
-    localStorage.setItem('codex-sfx', String(isOn));
-  } catch {
-    // Ignore storage access errors
-  }
+  saveSound(isOn);
   syncSfxUi();
   if (isOn) playSfx('confirm');
 }
@@ -286,15 +245,13 @@ function syncShelfUi() {
   els.bookshelfSection.classList.toggle('is-collapsed', state.shelfCollapsed);
   els.toggleShelfBtn.setAttribute('aria-expanded', String(!state.shelfCollapsed));
   els.toggleShelfBtn.setAttribute('aria-pressed', String(!state.shelfCollapsed));
-  els.shelfToggleLabel.textContent = 'Shelf';
-  const isDash = state.activeView === 'dashboard';
-  els.tavernApp?.classList.toggle('is-reader-view', !isDash);
-  els.dashboardBtn?.setAttribute('aria-pressed', String(isDash));
-  if (isDash) els.dockGuild?.setAttribute('aria-current', 'page');
-  else els.dockGuild?.removeAttribute('aria-current');
-  els.dockShelf?.setAttribute('aria-pressed', String(!state.shelfCollapsed));
-  if (!isDash) els.dockContinue?.setAttribute('aria-current', 'page');
-  else els.dockContinue?.removeAttribute('aria-current');
+  const isHome = state.activeView === 'home';
+  els.tavernApp?.classList.toggle('is-reader-view', !isHome && state.activeView !== 'guild');
+  const tab = isHome ? 'today' : state.activeView === 'guild' ? guild.tabOf(state.guildPage) : 'courses';
+  for (const link of els.nav.children) {
+    if (link.dataset.tab === tab) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
 }
 
 function openDialog(id) {
@@ -344,20 +301,37 @@ function addressOf(category, topic, view, target, lab = null) {
   return course;
 }
 
+/** Go on to an address, as a new step in the history or in place of this one. */
+function setAddress(hash, { replace = false } = {}) {
+  if (!replace) places.set(step, window.scrollY);
+  if (!replace || !step) step = crypto.randomUUID();
+  history[replace ? 'replaceState' : 'pushState']({ step }, '', hash);
+}
+
+/** Note the step that the browser went to by itself. Returns whether the learner has been on it before. */
+function noteStep() {
+  places.set(step, window.scrollY);
+  const known = history.state?.step;
+  step = known || crypto.randomUUID();
+  if (!known) history.replaceState({ step }, '');
+  return Boolean(known);
+}
+
 function updateHash({ replace = historyFromPop } = {}) {
-  const { selectedCategory, selectedTopic, activeView } = state;
+  const { selectedCategory, selectedTopic, activeView, guildPage } = state;
   const target = activeView === 'lesson' ? state.activeLessonNumber : state.activeFilePath;
-  const hash = selectedCategory && selectedTopic ? addressOf(selectedCategory, selectedTopic, activeView, target, state.openLab) : '#/';
+  const ownPage = activeView === 'guild' ? `#/${guildPage}${state.openLab === null ? '' : `/lab/${state.openLab + 1}`}` : '#/';
+  const hash = selectedCategory && selectedTopic ? addressOf(selectedCategory, selectedTopic, activeView, target, state.openLab) : ownPage;
   if (currentHash() === hash) return;
-  if (replace) history.replaceState(null, '', hash);
-  else history.pushState(null, '', hash);
+  setAddress(hash, { replace });
 }
 
 function parseHash() {
   const raw = location.hash.replace(/^#\/?/, '');
   if (!raw) return null;
+  const [, page, room] = raw.match(/^([^/]+)(?:\/lab\/(\d+))?$/) || [];
+  if (page) return guild.has(page) ? { view: 'guild', page, lab: room ? Number(room) - 1 : null } : null;
   const parts = raw.split('/');
-  if (parts.length < 2) return null;
   const category = decodeURIComponent(parts[0]);
   const topic = decodeURIComponent(parts[1]);
   const lab = parts[4] === 'lab' ? Number(parts[5]) - 1 : null;
@@ -375,6 +349,7 @@ function parseHash() {
 
 /** Whether an address names the lesson or page that is already open, whatever lab it asks for. */
 function isShowing(route) {
+  if (route.view === 'guild') return state.activeView === 'guild' && state.guildPage === route.page && guild.hasRooms(route.page);
   const target = route.view === 'lesson' ? state.activeLessonNumber : state.activeFilePath;
   return (
     route.view !== 'syllabus' &&
@@ -392,9 +367,10 @@ function goToLab(lab) {
   cameThroughDoor = lab !== null && state.openLab === null;
   state.openLab = lab;
   visit(els.main, lab);
+  guild.drawBar();
 }
 
-/** Leave a lab for the lesson it belongs to. */
+/** Leave a lab for the page its door is on. */
 function leaveLab() {
   if (cameThroughDoor) {
     history.back();
@@ -404,7 +380,10 @@ function leaveLab() {
   updateHash({ replace: true });
 }
 
-/** Seal or reopen a scroll. Sealing one books its first review for the next day. Resolves to its review, if it has one. */
+/**
+ * Seal or reopen a scroll. Sealing one books its first review for the next day.
+ * Resolves to { review, result }: its review, if it has one, and what the journal made of it.
+ */
 async function saveLessonSealed(detail, lessonNumber, sealed) {
   const lesson = detail.lessons.find((l) => l.number === lessonNumber);
   let review = lesson?.review?.ratedOn ? lesson.review : null;
@@ -414,36 +393,65 @@ async function saveLessonSealed(detail, lessonNumber, sealed) {
     const first = firstReview(dayKey());
     review = await api.saveReview(detail.category, detail.slug, lessonNumber, first).then(() => first, () => null);
   }
-  await api.setLessonStatus(detail.category, detail.slug, lessonNumber, sealed);
-  if (sealed) recordStudyActivity('seal');
+  // Written down before sealing, because the redraw that sealing triggers reads the journal.
+  const result = sealed ? recordLesson(detail.category, detail.slug, lessonNumber) : null;
+  try {
+    await api.setLessonStatus(detail.category, detail.slug, lessonNumber, sealed);
+  } catch (err) {
+    if (sealed) takeBackLesson(detail.category, detail.slug, lessonNumber);
+    throw err;
+  }
+  if (!sealed) takeBackLesson(detail.category, detail.slug, lessonNumber);
   playSfx(sealed ? 'seal' : 'select');
-  return review;
+  await guild.settle();
+  return { review, result };
+}
+
+/** Write down an answer to a quiz question. Returns the XP it earned. */
+function answered(question, isRight) {
+  const result = recordAnswer(question, isRight);
+  cheer(result);
+  guild.settle();
+  return ownXp(result);
 }
 
 /** What a quiz does with its answers, for a lesson or for a page of questions. `lesson.number` says which. */
 function quizFor(detail, lesson, { onSaved = () => {}, next = null } = {}) {
+  const key = lessonKey(detail.category, detail.slug, lesson.number);
+  let earned = 0;
   return {
-    key: `${detail.category}/${detail.slug}/${lesson.number}`,
+    key,
     playSfx,
-    onAnswer: (isRight) => recordStudyActivity(isRight ? 'quiz-hit' : 'quiz-miss'),
+    onAnswer: (isRight, index) => {
+      earned += answered(`${key}:${index}`, isRight);
+    },
     onDone: async ({ rating, missed }) => {
-      if (!lesson.quiz) return '';
+      const xp = earned ? `Right answers earned ${earned} XP.` : '';
+      if (!lesson.quiz) return xp;
       const text = await trackReviewSave(rateLesson(detail.category, detail.slug, lesson, rating, missed));
       if (text) onSaved();
-      return text;
+      return `${text} ${xp}`.trim();
     },
     next,
   };
 }
 
 async function setLessonSealed(detail, lessonNumber, sealed) {
-  const review = await saveLessonSealed(detail, lessonNumber, sealed);
-  const reviewNote = review && !review.ratedOn ? '. First review tomorrow' : '';
-  showToast(sealed ? `${unitOf(detail)} ${lessonNumber} sealed (+50 XP)${reviewNote}` : `${unitOf(detail)} ${lessonNumber} reopened`);
+  let saved;
+  try {
+    saved = await saveLessonSealed(detail, lessonNumber, sealed);
+  } catch (err) {
+    showToast(err.message || 'Could not save that');
+    return;
+  }
+  const { review, result } = saved;
+  const name = `${unitOf(detail)} ${lessonNumber}`;
+  if (sealed) toastEarned(`${name} sealed`, result, review && !review.ratedOn ? 'First review tomorrow' : '');
+  else showToast(`${name} reopened`);
   await reloadCurrentTopic();
 }
 
-/** Settles once every review given on the dashboard is saved. Replaced each time a new one starts. */
+/** Settles once every review given on the home page is saved. Replaced each time a new one starts. */
 let reviewSaves = Promise.resolve();
 
 function trackReviewSave(save) {
@@ -464,25 +472,19 @@ async function rateLesson(category, topic, lesson, rating, missed = null) {
     showToast(err.message || 'Could not save your review');
     return '';
   }
-  const isFirstToday = lesson.review?.ratedOn !== today;
+  const result = recordReview(lessonKey(category, topic, lesson.number), { rating, wasDue: isDue(lesson, today) });
   lesson.review = review;
-  if (isFirstToday) recordStudyActivity('review');
   playSfx(rating === 'solid' ? 'seal' : 'confirm');
-  const text = `${say(`${unitOf({ category })} ${lesson.number}`, 'It')} comes back ${describeDay(review.due, today)}`;
-  if (!missed) showToast(`${text}${isFirstToday ? ' (+10 XP)' : ''}`);
-  return `${text}.`;
-}
-
-function renderGlobalMastery() {
-  const { lessons, completedLessons } = state.workspace.stats;
-  const pct = lessons ? Math.round((completedLessons / lessons) * 100) : 0;
-  animateCount(els.masteryLabel, `${pct}% (${completedLessons}/${lessons})`);
-  els.masteryFill.style.width = `${pct}%`;
-  syncShelfUi();
+  const text = `It comes back ${describeDay(review.due, today)}`;
+  if (!missed) toastEarned(text, result);
+  else cheer(result);
+  guild.settle();
+  return `${text}${xpWords(result)}.`;
 }
 
 function renderBookshelf() {
-  renderGlobalMastery();
+  guild.drawTopBar();
+  syncShelfUi();
   const categories = state.workspace.categories || [];
   const query = state.searchQuery.trim().toLowerCase();
 
@@ -513,7 +515,7 @@ function renderBookshelf() {
     });
 
   if (visibleTopics.length === 0) {
-    els.bookshelfRow.innerHTML = `<p style="color:var(--ink-timber-muted);margin:0;">No matching tomes on this shelf. Click <strong>+ Tome</strong> or <strong>Paste AI</strong> to add one.</p>`;
+    els.bookshelfRow.innerHTML = `<p style="color:var(--ink-timber-muted);margin:0;">No course here matches.</p>`;
     return;
   }
 
@@ -640,7 +642,7 @@ function wireCommonStageControls(detail) {
     });
   }
 
-  mountSandboxes(els.main, { playSfx, onLabCompleted: () => recordStudyActivity('sandbox') });
+  mountLabs(els.main);
 
   // Wire direct Quest Log pixel checkboxes
   if (!isPhone()) {
@@ -655,6 +657,11 @@ function wireCommonStageControls(detail) {
   for (const chk of els.main.querySelectorAll('[data-quest-check]')) {
     chk.addEventListener('change', () => setLessonSealed(detail, Number(chk.dataset.questCheck), chk.checked));
   }
+}
+
+/** Hang the doors of the labs in `root`. Finishing one counts wherever it was entered. */
+function mountLabs(root) {
+  mountSandboxes(root, { playSfx, onLabCompleted: (id) => (cheer(recordLab(id)), guild.settle()) });
 }
 
 function renderGrimoireSpread(detail, { rightPageHtml, marginPageHtml = '', partsHtml = '' }) {
@@ -851,11 +858,11 @@ function renderSyllabusView(detail) {
     `
     : `
       <div class="prose">
-        <h2>Unwritten Tome</h2>
-        <p>This course tome is ready for your curriculum. Paste a Concept Learner syllabus or conjure one with Gemini.</p>
+        <h2>No lessons yet</h2>
+        <p>Paste an outline or a lesson from an AI chat, or have an outline written for you.</p>
         <div class="riddle-actions" style="justify-content:flex-start;">
-          <button type="button" class="btn btn-crimson" id="btn-empty-paste">Paste Syllabus</button>
-          <button type="button" class="btn btn-brass" id="btn-empty-generate">Generate Syllabus</button>
+          <button type="button" class="btn btn-crimson" id="btn-empty-paste">Paste from an AI chat</button>
+          <button type="button" class="btn btn-brass" id="btn-empty-generate">Generate with AI</button>
         </div>
       </div>
     `;
@@ -897,11 +904,7 @@ function renderSyllabusView(detail) {
   }
 
   document.getElementById('btn-empty-paste')?.addEventListener('click', () => openIngestForTopic(detail.category, detail.slug));
-  document.getElementById('btn-empty-generate')?.addEventListener('click', () => {
-    document.getElementById('gen-topic-title').value = detail.title;
-    document.getElementById('gen-category').value = detail.category;
-    openDialog('modal-generate');
-  });
+  document.getElementById('btn-empty-generate')?.addEventListener('click', () => openGenerateModal(plainSubject(detail.category), { title: detail.title }));
 }
 
 async function animateScrollClose() {
@@ -1015,7 +1018,7 @@ async function writeLesson(detail, lesson) {
     return false;
   }
   playSfx('seal');
-  showToast(say(`Saved Scroll ${lesson.number} to folder`, 'Lesson written'));
+  showToast('Lesson written');
   return true;
 }
 
@@ -1100,10 +1103,11 @@ function renderLessonView(detail, lesson, markdownContent, { startRolled = false
   const saveRecall = lesson.quiz ? null : bindNoteAutosave({
     input: document.getElementById('recall-answer-input'),
     status: document.getElementById('recall-save-status'),
+    key: lessonKey(detail.category, detail.slug, lesson.number),
     save: (answer) => api.saveNote(detail.category, detail.slug, { lessonNumber: lesson.number, answer }),
     retryHint: 'Could not save — try Inscribe again',
     failedToast: 'Could not save recall note',
-    savedToast: 'Recall note inscribed (+25 XP)',
+    savedToast: 'Recall note inscribed',
     clearedToast: 'Recall note cleared',
   });
   document.getElementById('btn-save-recall')?.addEventListener('click', () => saveRecall({ announce: true }));
@@ -1258,10 +1262,11 @@ function renderFileView(detail, filePath, content) {
   const saveSelfTest = bindNoteAutosave({
     input: selfTestInput,
     status: document.getElementById('selftest-save-status'),
+    key: lessonKey(detail.category, detail.slug, 'self-test'),
     save: (selfTestNote) => api.saveNote(detail.category, detail.slug, { selfTestNote }),
     retryHint: 'Could not save — try Save Self-Test again',
     failedToast: 'Could not save self-test',
-    savedToast: 'Self-test saved (+25 XP)',
+    savedToast: 'Self-test saved',
     clearedToast: 'Self-test cleared',
   });
   document.getElementById('btn-save-selftest')?.addEventListener('click', () => saveSelfTest({ announce: true }));
@@ -1272,61 +1277,152 @@ function fileViewSignature(detail, filePath, content) {
   return JSON.stringify([filePath, content, { ...detail, notes: null }]);
 }
 
-function openNewTomeModal(category = 'system-design', { title = '', scopeNote = '', familiarity = 'new' } = {}) {
+function openNewTomeModal(category, { title = '', scopeNote = '', familiarity = 'new' } = {}) {
   const nameInput = document.getElementById('new-topic-name');
   const catInput = document.getElementById('new-topic-category');
   const scopeInput = document.getElementById('new-topic-scope');
   if (nameInput) nameInput.value = title;
-  if (catInput) catInput.value = category || 'system-design';
+  if (catInput) catInput.value = category;
   if (scopeInput) scopeInput.value = scopeNote;
   const radio = document.querySelector(`#form-new-topic input[name="familiarity"][value="${familiarity}"]`);
   if (radio) radio.checked = true;
   openDialog('modal-new-topic');
 }
 
-function openGenerateModal(category = 'databases', { title = '', scopeHint = '' } = {}) {
+function openGenerateModal(category, { title = '', scopeHint = '' } = {}) {
   const titleInput = document.getElementById('gen-topic-title');
   const catInput = document.getElementById('gen-category');
   const scopeInput = document.getElementById('gen-scope');
   if (titleInput) titleInput.value = title;
-  if (catInput) catInput.value = category || 'databases';
+  if (catInput) catInput.value = category;
   if (scopeInput) scopeInput.value = scopeHint;
   openDialog('modal-generate');
 }
 
-async function showDashboard({ collapseShelf = true } = {}) {
+/** Open the home page. While it is showing, its parts are brought up to date in place. */
+async function showHome({ collapseShelf = true } = {}) {
+  if (guild.needsWelcome()) {
+    await go('#/welcome', { replace: true });
+    return;
+  }
   await flushPendingRecall();
   unmountReader();
-  const isNewView = state.activeView !== 'dashboard';
+  const isNewView = state.activeView !== 'home';
   // Notes, ratings, and seals from the view being left may be newer than the loaded workspace.
-  if (isNewView) state.workspace = await api.getWorkspace().catch(() => state.workspace);
-  state.activeView = 'dashboard';
-  state.selectedCategory = null;
-  state.selectedTopic = null;
-  state.topicDetail = null;
-  state.activeLessonNumber = null;
-  state.activeFilePath = null;
+  if (isNewView) state.workspace = await fetchWorkspace().catch(() => state.workspace);
+  Object.assign(state, { activeView: 'home', selectedCategory: null, selectedTopic: null, topicDetail: null, activeLessonNumber: null, activeFilePath: null });
   if (collapseShelf) state.shelfCollapsed = true;
 
-  document.title = "Guild Hall | Alchemist's Codex";
+  document.title = "Today | Alchemist's Codex";
   updateHash();
   renderBookshelf();
-  renderDashboard({
-    container: els.main,
-    workspace: state.workspace,
-    handlers: {
-      playSfx,
-      showToast,
-      openLesson: (cat, slug, num) => selectLesson(cat, slug, num, { animate: false }),
-      openSyllabus: (cat, slug) => selectTopic(cat, slug, 'syllabus'),
-      openNewTome: (cat, opts) => openNewTomeModal(cat, opts),
-      openGenerate: (cat, opts) => openGenerateModal(cat, opts),
-      openIngest: () => openIngestForTopic(),
-      rateLesson: (...args) => trackReviewSave(rateLesson(...args)),
-      saveReview: (...args) => trackReviewSave(api.saveReview(...args)),
-    },
+  if (!isNewView && els.main.querySelector('[data-guild-home]')) await guild.settle();
+  else {
+    await guild.openHome();
+    els.main.innerHTML = `<div class="gh-home gh-timber is-arriving" data-guild-home>${guild.homeHtml()}</div>`;
+    guild.setUpHome(els.main.firstElementChild);
+    guild.drawBar();
+  }
+  placeNewView(isNewView);
+}
+
+let drawnPage = ''; // the signature of the guild's page on the screen
+
+/** One of the learner's own pages. The phone has the same ones. */
+async function showGuildPage(page, { focus = '', keepPlace = false } = {}) {
+  await flushPendingRecall();
+  unmountReader();
+  const isNewView = state.activeView !== 'guild' || state.guildPage !== page;
+  if (isNewView) state.workspace = await fetchWorkspace().catch(() => state.workspace);
+  Object.assign(state, {
+    activeView: 'guild',
+    guildPage: page,
+    selectedCategory: null,
+    selectedTopic: null,
+    topicDetail: null,
+    activeLessonNumber: null,
+    activeFilePath: null,
+    shelfCollapsed: true,
   });
-  scrollToTopOfNewView(isNewView);
+  const screen = await guild.load(page);
+  if (state.activeView !== 'guild' || state.guildPage !== page) return; // The learner has already gone somewhere else.
+  if (screen.redirect) {
+    await go(screen.redirect, { replace: true });
+    return;
+  }
+  drawnPage = screen.signature ?? screen.html;
+  document.title = `${screen.title} | Alchemist's Codex`;
+  updateHash();
+  renderBookshelf();
+  const head = screen.hasOwnTitle ? '' : `<h1 tabindex="-1">${escapeHtml(screen.title)}</h1>${screen.below ? `<p>${escapeHtml(screen.below)}</p>` : ''}`;
+  const up = screen.isQuiet || screen.isTab ? '' : `<a class="gh-up" href="${screen.up}"><i class="gh-chevron"></i>${screen.up === '#/' ? 'Today' : 'Back'}</a>`;
+  const corner = screen.corner ? `<div class="gh-corners">${screen.corner.map((item) => cornerButton(item, 'gh-corner')).join('')}</div>` : '';
+  els.main.innerHTML = `<div class="gh-page gh-timber ${screen.isWide ? 'is-wide' : ''} ${isNewView ? 'is-arriving' : ''}">${up || head ? `<header class="gh-page-head">${up}${corner}${head}</header>` : ''}${screen.html}</div>`;
+  guild.setUp(page, els.main, guildHost);
+  if (guild.hasRooms(page)) visit(els.main, state.openLab);
+  guild.drawBar();
+  if (focus || isNewView) els.main.querySelector(focus || screen.startAt || 'h1')?.focus({ preventScroll: true });
+  placeNewView(isNewView || (focus && !keepPlace));
+}
+
+const guildHost = {
+  redraw: (focus, { keepPlace = false } = {}) => showGuildPage(state.guildPage, { focus, keepPlace }),
+  up: (href) => go(href, { replace: true }),
+  leaveLab,
+};
+
+/** Draw the guild's page again if what it says has changed. */
+async function refreshGuildPage() {
+  const { redirect, signature, html } = await guild.load(state.guildPage);
+  if (!redirect && (signature ?? html) !== drawnPage) await showGuildPage(state.guildPage);
+}
+
+/** Open an address as if the learner had followed a link to it. */
+async function go(href, { replace = false } = {}) {
+  if (isPhone()) {
+    if (replace) location.replace(href);
+    else location.hash = href;
+    return;
+  }
+  if (href !== currentHash()) setAddress(href, { replace });
+  const route = parseHash();
+  if (route?.view === 'guild' && isShowing(route)) goToLab(route.lab);
+  else await openRoute(route);
+}
+
+/** What is being read, or nothing. With `outsideLabs`, only while the text itself is showing. */
+function reading(options = {}) {
+  if (isPhone()) return phone?.reading(options) || '';
+  const { activeView, selectedCategory, selectedTopic, activeLessonNumber, activeFilePath, openLab } = state;
+  if (activeView === 'guild' && openLab !== null && !options.outsideLabs) return guild.lessonOfLab(openLab);
+  if ((activeView !== 'lesson' && activeView !== 'file') || (options.outsideLabs && openLab !== null)) return '';
+  return lessonKey(selectedCategory, selectedTopic, activeView === 'lesson' ? activeLessonNumber : activeFilePath);
+}
+
+/** Something that a page of the guild wants to say or ask: a sheet on the phone, a dialog here. */
+function openPanel({ title, html }) {
+  if (isPhone()) {
+    phone.openPanel({ title, html });
+    return;
+  }
+  document.getElementById('panel-title').textContent = title;
+  document.getElementById('panel-body').innerHTML = html;
+  openDialog('modal-panel');
+}
+
+/** The guild's own buttons and links on the computer. The phone hears its own. */
+function onGuildClick(event) {
+  if (isPhone() || event.metaKey || event.ctrlKey) return;
+  const pressed = event.target.closest('[data-act], [data-recall-rating], .gh-timber a[href^="#/"]');
+  if (!pressed || !pressed.closest('.gh-timber') || pressed.disabled) return;
+  const { act, recallRating } = pressed.dataset;
+  if (recallRating) guild.act('rate-card', pressed, guildHost);
+  else if (guild.hasAction(act)) guild.act(act, pressed, guildHost);
+  else if (pressed.matches('a')) {
+    event.preventDefault();
+    playSfx('select');
+    go(pressed.getAttribute('href'), { replace: act === 'swap' || act === 'up' });
+  }
 }
 
 async function selectTopicSmart(category, topic) {
@@ -1355,7 +1451,8 @@ async function selectTopic(category, topic, view = 'syllabus') {
   updateHash();
   renderBookshelf();
   renderSyllabusView(detail);
-  scrollToTopOfNewView(isNewView);
+  guild.drawBar();
+  placeNewView(isNewView);
 }
 
 async function selectLesson(category, topic, lessonNumber, { animate = true } = {}) {
@@ -1404,6 +1501,7 @@ async function selectLesson(category, topic, lessonNumber, { animate = true } = 
     completed: Boolean(lesson.completed),
   };
   renderLessonView(detail, lesson, markdown, { startRolled: isSwitchingLesson && !reducedMotionMedia.matches });
+  guild.drawBar();
 
   mountReader({
     category,
@@ -1453,8 +1551,9 @@ async function selectTopicFile(category, topic, filePath) {
   updateHash();
   renderBookshelf();
   renderFileView(detail, filePath, fileRes.content);
+  guild.drawBar();
   mountPartsList();
-  scrollToTopOfNewView(isNewView);
+  placeNewView(isNewView);
 }
 
 /** Load the library again. Resolves to whether anything in it changed. */
@@ -1462,10 +1561,10 @@ async function refreshWorkspace() {
   while (true) {
     const saves = reviewSaves;
     await saves;
-    const latest = await api.getWorkspace();
+    const latest = await fetchWorkspace();
     // A review given during the load may be missing from it, so load again.
     if (saves !== reviewSaves) continue;
-    // The dashboard writes reviews into the copy it was drawn from, so keep that copy unless it is out of date.
+    // The home page writes reviews into the copy it was drawn from, so keep that copy unless it is out of date.
     if (JSON.stringify(latest) === JSON.stringify(state.workspace)) return false;
     state.workspace = latest;
     return true;
@@ -1478,10 +1577,14 @@ async function reloadCurrentTopic() {
     return;
   }
   const changed = await refreshWorkspace();
-  // Saving a review from the dashboard echoes back as a file change. Redrawing for it would drop focus.
-  if (state.activeView === 'dashboard' && !changed) return;
-  if (state.activeView === 'dashboard' || !state.selectedCategory || !state.selectedTopic) {
-    await showDashboard({ collapseShelf: false });
+  // Saving a review from the home page echoes back as a file change. Redrawing for it would drop focus.
+  if (state.activeView === 'home' && !changed) return;
+  if (state.activeView === 'guild') {
+    await refreshGuildPage();
+    return;
+  }
+  if (state.activeView === 'home' || !state.selectedCategory || !state.selectedTopic) {
+    await showHome({ collapseShelf: false });
     return;
   }
   if (state.activeView === 'lesson' && state.activeLessonNumber) {
@@ -1526,7 +1629,7 @@ async function refreshWorkspaceAndSelect(category, topic, view = 'syllabus', sub
     else location.hash = address;
     return;
   }
-  state.workspace = await api.getWorkspace();
+  state.workspace = await fetchWorkspace();
   if (view === 'lesson' && subTarget) {
     await selectLesson(category, topic, subTarget);
   } else if (view === 'file' && subTarget) {
@@ -1537,14 +1640,14 @@ async function refreshWorkspaceAndSelect(category, topic, view = 'syllabus', sub
 }
 
 function openIngestForTopic(category = '', topic = '') {
-  els.ingestCat.value = category;
+  els.ingestCat.value = plainSubject(category);
   els.ingestTopic.value = topic;
   els.ingestRaw.value = '';
-  els.ingestDetect.textContent = say('Waiting for markdown content...', '');
+  els.ingestDetect.textContent = '';
   openDialog('modal-ingest');
 }
 
-/** What a phone says about pasted text, by what it turned out to be. */
+/** What pasted text turned out to be, in words. */
 const PASTED_KINDS = {
   syllabus: 'This is a course outline.',
   lesson: 'This is a lesson.',
@@ -1562,11 +1665,9 @@ const OFFLINE_STATUS = {
 
 /** The published site has no server to sync with. It keeps a copy of itself on the device instead. */
 function keepOfflineCopy() {
-  document.getElementById('settings-offline').hidden = false;
-  document.getElementById('offline-install-hint').hidden = isHomeScreenApp();
   document.getElementById('library-sync-title').textContent = 'Your Progress:';
   document.getElementById('library-sync-text').textContent =
-    'Seals, recall notes, and quiz XP are saved in this browser, on this device only.';
+    'Seals, recall notes, and XP are saved in this browser, on this device only. A backup brings them to another one.';
 
   let wasSaving = false;
   startOfflineCopy({
@@ -1574,10 +1675,10 @@ function keepOfflineCopy() {
       const { label, short, text } = OFFLINE_STATUS[status];
       state.offline = { short, text, isHomeScreenApp: isHomeScreenApp() };
       if (isPhone()) phone.refresh();
+      else if (state.activeView === 'guild') refreshGuildPage();
       els.syncStatus.dataset.offline = status;
       els.syncStatus.title = text;
       els.syncStatus.querySelector('.sync-label').textContent = label;
-      document.getElementById('offline-status-text').textContent = text;
       if (status === 'ready' && wasSaving) showToast('Saved to this device. The Codex now opens with no connection.');
       wasSaving = status === 'saving';
     },
@@ -1604,17 +1705,59 @@ async function loadSettings() {
   state.settings = await api.getSettings();
   els.settingsModel.value = state.settings.model || 'gemini-2.5-flash';
   if (state.settings.hasGeminiKey) {
-    els.genKeyStatus.textContent = say(`Gemini API ready (${state.settings.model}).`, 'Your Gemini key is set.');
-    els.settingsKeyHint.textContent = say(
-      'A Gemini API key is configured. Leave blank to keep existing key.',
-      'A key is saved. Leave this blank to keep it.'
-    );
+    els.genKeyStatus.textContent = 'Your Gemini key is set.';
+    els.settingsKeyHint.textContent = 'A key is saved. Leave this blank to keep it.';
   } else {
-    els.genKeyStatus.textContent = say(
-      'No API key configured yet — add one in Settings or use Paste AI.',
-      'You need a Gemini key first. Add it on the You tab.'
-    );
-    els.settingsKeyHint.textContent = say('Not required if you paste AI outputs directly.', 'Only “Generate with AI” needs a key.');
+    els.genKeyStatus.textContent = 'You need a Gemini key first. Add it in Settings.';
+    els.settingsKeyHint.textContent = 'Only “Generate with AI” needs a key.';
+  }
+}
+
+const loadDetails = () =>
+  Promise.all(state.workspace.categories.flatMap((category) => category.topics).map((topic) => api.getTopic(topic.category, topic.slug)));
+
+/** Save everything the learner has done to a file of their own. */
+async function saveBackup() {
+  try {
+    await flushPendingRecall();
+    state.workspace = await fetchWorkspace();
+    const how = await saveBackupFile(makeBackup(await loadDetails(), api.getCustom()), { share: isPhone() });
+    if (how === 'cancelled') return false;
+    playSfx('confirm');
+    showToast('Backup saved. Keep the file somewhere safe');
+    return true;
+  } catch (err) {
+    showToast(err.message || 'The backup couldn’t be saved');
+    return false;
+  }
+}
+
+/** Add a backup file to what is here. */
+async function loadBackup() {
+  const text = await pickFile();
+  if (text === null) return false;
+  try {
+    const backup = parseBackup(text);
+    await flushPendingRecall();
+    const added = await restoreBackup(backup, await loadDetails(), {
+      custom: api.addCustom,
+      status: api.setLessonStatus,
+      review: api.saveReview,
+      note: api.saveNote,
+    });
+    state.workspace = await fetchWorkspace();
+    const parts = [
+      added.lessons && plural(added.lessons, 'lesson'),
+      added.notes && plural(added.notes, 'note'),
+      added.labs && plural(added.labs, 'lab'),
+      added.xp && `${added.xp.toLocaleString('en-US')} XP`,
+    ].filter(Boolean);
+    playSfx('seal');
+    showToast(parts.length ? `Backup loaded: ${parts.join(', ')}` : 'Everything in that backup was already here');
+    return true;
+  } catch (err) {
+    showToast(err.message || 'The backup couldn’t be loaded');
+    return false;
   }
 }
 
@@ -1623,22 +1766,49 @@ async function openSettings() {
   openDialog('modal-settings');
 }
 
+/** What this browser has set, for the settings page. */
+function deviceSettings() {
+  const saved = lastBackup();
+  return {
+    scheme: readStoredScheme() || 'system',
+    sound: isSoundOn(),
+    touch: canTouch() ? isTouchOn() : null,
+    badge: 'setAppBadge' in navigator && isHomeScreenApp() ? isBadgeOn() : null,
+    offline: state.offline,
+    backup: saved ? `Last saved ${saved.toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}.` : 'Not saved yet.',
+  };
+}
+
 /** Draw the page that the address names. */
 async function openAddress() {
   if (isPhone()) {
     await phone.start();
     return;
   }
-  const route = parseHash();
-  historyFromPop = true;
+  state.activeView = '';
+  await openRoute(parseHash(), { fromPop: true, isReturning: noteStep() });
+}
+
+/**
+ * Show what `parseHash` found in the address. `fromPop` is whether the address came from the browser, by a link or its own buttons,
+ * and `isReturning` whether the learner has been on this step before.
+ */
+async function openRoute(route, { fromPop = false, isReturning = false } = {}) {
+  historyFromPop = fromPop;
+  placeToReturnTo = (isReturning && places.get(step)) || 0;
   state.openLab = route?.lab ?? null;
   try {
-    if (!route) await showDashboard();
-    else await refreshWorkspaceAndSelect(route.category, route.topic, route.view, route.lessonNumber || route.filePath);
+    if (!route) {
+      if (state.activeView !== 'home') await showHome();
+    } else if (route.view === 'guild') {
+      guild.open(route.page);
+      await showGuildPage(route.page);
+    } else await refreshWorkspaceAndSelect(route.category, route.topic, route.view, route.lessonNumber || route.filePath);
   } catch {
-    await showDashboard();
+    await showHome();
   } finally {
     historyFromPop = false;
+    placeToReturnTo = 0;
   }
 }
 
@@ -1656,17 +1826,12 @@ function bindEvents() {
   try {
     const savedLock = localStorage.getItem('codex-topbar-locked');
     if (savedLock === 'false') state.topbarLocked = false;
-    const savedSfx = localStorage.getItem('codex-sfx');
-    if (savedSfx === 'true') state.sfxEnabled = true;
-    if (savedSfx === 'false') state.sfxEnabled = false;
   } catch {
     // Ignore storage access errors
   }
 
   initThemeControls({
     quickButton: document.getElementById('btn-theme-quick'),
-    radioGroupName: 'colorScheme',
-    systemLabelEl: document.getElementById('label-theme-system'),
   });
 
   setupDialogFallbacks();
@@ -1688,91 +1853,49 @@ function bindEvents() {
   document.getElementById('brand-home').addEventListener('click', (e) => {
     e.preventDefault();
     playSfx('select');
-    showDashboard();
+    showHome();
   });
 
-  els.dashboardBtn?.addEventListener('click', () => {
-    playSfx('select');
-    showDashboard();
-  });
+  for (const slot of document.querySelectorAll('.tavern-banner [data-icon]')) slot.innerHTML = pxIcon(slot.dataset.icon);
+  for (const part of [els.nav, els.levelChip]) {
+    part.addEventListener('click', (event) => {
+      const link = event.target.closest('a');
+      if (!link || event.metaKey || event.ctrlKey) return;
+      event.preventDefault();
+      playSfx('select');
+      go(link.getAttribute('href'));
+    });
+  }
 
-  // Mobile Bottom App Dock Controls
-  els.dockGuild?.addEventListener('click', () => {
-    playSfx('select');
-    showDashboard();
-    window.scrollTo({ top: 0, behavior: reducedMotionMedia.matches ? 'auto' : 'smooth' });
-  });
-
-  els.dockShelf?.addEventListener('click', () => {
-    playSfx('select');
-    state.shelfCollapsed = !state.shelfCollapsed;
-    syncShelfUi();
-    if (!state.shelfCollapsed) {
-      els.bookshelfSection.scrollIntoView({ behavior: reducedMotionMedia.matches ? 'auto' : 'smooth', block: 'start' });
-    }
-  });
-
-  els.dockContinue?.addEventListener('click', () => {
-    playSfx('select');
-    const saved = getLastVisited();
-    const allTopics = (state.workspace.categories || []).flatMap((c) => c.topics || []);
-    const targetTopic =
-      (saved && allTopics.find((t) => t.category === saved.category && t.slug === saved.topic)) ||
-      allTopics[0];
-    if (!targetTopic) {
-      showToast('Create or paste a course first!');
-      return;
-    }
-    if (saved && saved.category === targetTopic.category && saved.topic === targetTopic.slug && saved.lessonNumber) {
-      selectLesson(targetTopic.category, targetTopic.slug, saved.lessonNumber, { animate: false });
-    } else {
-      selectTopicSmart(targetTopic.category, targetTopic.slug);
-    }
-    window.scrollTo({ top: 0, behavior: reducedMotionMedia.matches ? 'auto' : 'smooth' });
-  });
-
-  els.dockCreate?.addEventListener('click', () => {
-    playSfx('select');
-    openDialog('modal-mobile-create');
-  });
-
-  document.getElementById('btn-sheet-ingest')?.addEventListener('click', () => {
-    closeDialog('modal-mobile-create');
-    openIngestForTopic(state.selectedCategory || '', state.selectedTopic || '');
-  });
-  document.getElementById('btn-sheet-generate')?.addEventListener('click', () => {
-    closeDialog('modal-mobile-create');
-    openGenerateModal(state.selectedCategory || 'databases');
-  });
-  document.getElementById('btn-sheet-new-tome')?.addEventListener('click', () => {
-    closeDialog('modal-mobile-create');
-    openNewTomeModal(state.selectedCategory || 'system-design');
-  });
-
+  // A page that is loaded again opens where it was.
+  history.scrollRestoration = 'manual';
+  try {
+    places.set(...JSON.parse(sessionStorage.getItem('codex-place') || '["", 0]'));
+  } catch {
+    // It opens at its top then.
+  }
   window.addEventListener('hashchange', async () => {
     if (isPhone()) {
       await phone.show();
       return;
     }
+    const isReturning = noteStep();
     const route = parseHash();
     if (route && isShowing(route)) {
       goToLab(route.lab ?? null);
       return;
     }
-    historyFromPop = true;
-    state.openLab = route?.lab ?? null;
+    await openRoute(route, { fromPop: true, isReturning });
+  });
+  window.addEventListener('pagehide', () => {
     try {
-      if (!route) {
-        if (state.activeView !== 'dashboard') await showDashboard();
-        return;
-      }
-      await refreshWorkspaceAndSelect(route.category, route.topic, route.view, route.lessonNumber || route.filePath);
+      sessionStorage.setItem('codex-place', JSON.stringify([step, window.scrollY]));
     } catch {
-      await showDashboard();
-    } finally {
-      historyFromPop = false;
+      // The page just opens at its top then.
     }
   });
+
+  els.main.addEventListener('click', onGuildClick);
 
   els.toggleShelfBtn.addEventListener('click', () => {
     playSfx('select');
@@ -1780,11 +1903,11 @@ function bindEvents() {
     syncShelfUi();
   });
 
-  els.sfxBtn.addEventListener('click', () => setSound(!state.sfxEnabled));
+  els.sfxBtn.addEventListener('click', () => setSound(!isSoundOn()));
 
-  document.getElementById('btn-open-add')?.addEventListener('click', () => {
-    playSfx('select');
-    openDialog('modal-mobile-create');
+  document.getElementById('modal-panel').addEventListener('click', (event) => {
+    const pressed = event.target.closest('[data-act]');
+    if (pressed) guild.act(pressed.dataset.act, pressed, guildHost);
   });
 
   document.getElementById('lightbox-img')?.addEventListener('click', (event) => {
@@ -1798,10 +1921,10 @@ function bindEvents() {
     renderBookshelf();
   });
 
-  document.getElementById('btn-open-new-topic').addEventListener('click', () => openDialog('modal-new-topic'));
-  document.getElementById('btn-open-ingest').addEventListener('click', () => openIngestForTopic());
-  document.getElementById('btn-open-generate').addEventListener('click', () => openDialog('modal-generate'));
-  document.getElementById('btn-open-settings').addEventListener('click', openSettings);
+  document.getElementById('btn-open-settings').addEventListener('click', () => {
+    playSfx('select');
+    go('#/settings');
+  });
 
   document.getElementById('btn-update-now').addEventListener('click', async (e) => {
     e.currentTarget.disabled = true;
@@ -1817,10 +1940,7 @@ function bindEvents() {
     clearTimeout(inspectTimer);
     inspectTimer = setTimeout(async () => {
       const info = await api.inspectOutput(els.ingestRaw.value);
-      els.ingestDetect.textContent = say(
-        `Detected: ${info.summary}${info.suggestedCategory ? ` → realm: ${info.suggestedCategory}` : ''}`,
-        PASTED_KINDS[info.kind] || ''
-      );
+      els.ingestDetect.textContent = PASTED_KINDS[info.kind] || '';
       if (!els.ingestCat.value && info.suggestedCategory) els.ingestCat.placeholder = info.suggestedCategory;
       if (!els.ingestTopic.value && info.topicTitle) els.ingestTopic.placeholder = info.topicTitle;
     }, 180);
@@ -1839,7 +1959,7 @@ function bindEvents() {
     closeDialog('modal-new-topic');
     formEl.reset();
     playSfx('confirm');
-    showToast(say('Bound new course tome', 'Course added'));
+    showToast('Course added');
     await refreshWorkspaceAndSelect(created.category, created.topic, 'syllabus');
   });
 
@@ -1876,7 +1996,7 @@ function bindEvents() {
     const form = new FormData(formEl);
     const buttonText = submitBtn.textContent;
     submitBtn.disabled = true;
-    submitBtn.textContent = say('Conjuring Syllabus...', 'Writing the outline…');
+    submitBtn.textContent = 'Writing the outline…';
     try {
       const result = await api.generate({
         mode: 'syllabus',
@@ -1888,7 +2008,7 @@ function bindEvents() {
       closeDialog('modal-generate');
       formEl.reset();
       playSfx('seal');
-      showToast(say('New syllabus tome created', 'Course added'));
+      showToast('Course added');
       await refreshWorkspaceAndSelect(result.category, result.topic, 'syllabus');
     } catch (err) {
       showToast(err.message);
@@ -1916,8 +2036,39 @@ async function init() {
   initTypeScale();
   bindEvents();
   await loadSettings();
-  state.workspace = await api.getWorkspace();
+  state.workspace = await fetchWorkspace();
+  guild = createGuild({
+    state,
+    go,
+    reading,
+    playSfx,
+    showToast,
+    answered,
+    rateLesson: (...args) => trackReviewSave(rateLesson(...args)),
+    saveReview: (...args) => trackReviewSave(api.saveReview(...args)),
+    mountLabs,
+    getFile: async (...args) => (await api.getTopicFile(...args)).content,
+    getDetails: loadDetails,
+    device: deviceSettings,
+    chooseLook: (value) => {
+      chooseScheme(value);
+      if (isPhone()) phone.paintBrowserBar();
+    },
+    setSound,
+    saveBackup,
+    loadBackup,
+    handOver,
+    openPanel,
+    closePanel: () => (isPhone() ? phone.closePanel() : closeDialog('modal-panel')),
+    isPublished: () => api.isStaticMode(),
+    openIngest: () => openIngestForTopic(),
+    openGenerate: (category, idea) => openGenerateModal(plainSubject(category), idea),
+    openNewCourse: (category, idea) => openNewTomeModal(plainSubject(category), idea),
+    canShare: () => isPhone() && Boolean(navigator.canShare?.({ files: [new File([''], 'card.png', { type: 'image/png' })] })),
+    openTools: () => (isPhone() && api.isStaticMode() ? guild.explainAi() : openSettings()),
+  });
   phone = createPhoneUi({
+    guild,
     main: els.main,
     state,
     playSfx,
@@ -1927,15 +2078,10 @@ async function init() {
     refreshWorkspace,
     saveLessonDone: saveLessonSealed,
     saveRating: (...args) => trackReviewSave(rateLesson(...args)),
-    saveReview: (...args) => trackReviewSave(api.saveReview(...args)),
     quizFor,
     writeLesson,
     wireLessonExtras: () => wireCommonStageControls(),
-    setSound,
     openIngest: openIngestForTopic,
-    openGenerate: openGenerateModal,
-    openNewCourse: openNewTomeModal,
-    openSettings,
   });
   await openAddress();
   window.addEventListener('ui-change', followScreenSize);

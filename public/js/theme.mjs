@@ -48,9 +48,9 @@ export function getRenderedScheme() {
 }
 
 /**
- * Initialize theme controls (quick comfort toggle + 3-state settings radio group).
+ * Bring the quick light-and-dark button to life, and keep up with the device's own setting.
  */
-export function initThemeControls({ quickButton, radioGroupName, systemLabelEl }) {
+export function initThemeControls({ quickButton }) {
   function syncUI() {
     const stored = readStoredScheme();
     applyMetaScheme(stored);
@@ -61,14 +61,6 @@ export function initThemeControls({ quickButton, radioGroupName, systemLabelEl }
       quickButton.setAttribute('aria-label', nextLabel);
     }
 
-    if (systemLabelEl) {
-      systemLabelEl.textContent = `System (Currently ${darkMedia.matches ? 'dark' : 'light'})`;
-    }
-
-    const activeValue = stored || 'system';
-    for (const radio of document.querySelectorAll(`input[name="${radioGroupName}"]`)) {
-      radio.checked = radio.value === activeValue;
-    }
   }
 
   if (quickButton) {
@@ -84,12 +76,6 @@ export function initThemeControls({ quickButton, radioGroupName, systemLabelEl }
       } else {
         apply();
       }
-    });
-  }
-
-  for (const radio of document.querySelectorAll(`input[name="${radioGroupName}"]`)) {
-    radio.addEventListener('change', () => {
-      if (radio.checked) chooseScheme(radio.value);
     });
   }
 

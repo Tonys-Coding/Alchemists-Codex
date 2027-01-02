@@ -2,78 +2,56 @@
  * The phone version of the site: which screen is showing, and what every button on it does.
  * Its screens are its own. What is saved, and how, is shared with the desktop version.
  */
-import { escapeHtml } from './lab-log.mjs?v=2';
-import { api } from './api.mjs?v=11';
-import { QUIZ_BANKS, saveLastVisited, scoreQuizAnswer } from './dashboard.mjs?v=27';
-import { openForVisitors, visit } from './lab-room.mjs?v=5';
-import { comparePart, fileScreen, finishPart, finishedSheet, lessonScreen, liftTitle, listSections, tidyHeadings } from './phone-lesson.mjs?v=16';
-import { lessonCard, numberStops } from './course-form.mjs?v=11';
-import { ICONS, plainSubject, row } from './phone-parts.mjs?v=6';
+import { api } from './api.mjs?v=12';
+import { saveLastVisited } from './next-lesson.mjs?v=1';
+import { lessonKey } from './journal.mjs?v=1';
+import { openForVisitors, visit } from './lab-room.mjs?v=6';
+import { comparePart, fileScreen, finishPart, finishedSheet, lessonScreen, liftTitle, listSections, tidyHeadings } from './phone-lesson.mjs?v=17';
+import { lessonCard, numberStops } from './course-form.mjs?v=12';
+import { ICONS, row } from './phone-parts.mjs?v=7';
 import {
-  cardPath,
-  cardsScreen,
   courseHref,
   courseScreen,
-  coursesScreen,
   fileHref,
-  findCard,
-  findIdea,
-  historyScreen,
-  ideasScreen,
+  guildScreen,
   lessonHref,
-  notesScreen,
-  quizListScreen,
-  quizScreen,
-  reviewScreen,
-  searchResults,
-  searchScreen,
-  todayScreen,
-  youScreen,
-} from './phone-screens.mjs?v=16';
-import { mountQuestions, mountReview } from './quiz.mjs?v=13';
-import { closeSheet, dropSheets, makeDraggable, openSheet } from './phone-sheet.mjs?v=4';
+} from './phone-screens.mjs?v=17';
+import { mountQuestions } from './quiz.mjs?v=14';
+import { closeSheet, dropSheets, makeDraggable, openSheet } from './phone-sheet.mjs?v=5';
 import {
   bindTypeScaleControls,
   mountHighlights,
   restoreReadingPosition,
   saveReadingPosition,
   stepTypeScale,
-} from './reader.mjs?v=12';
-import { buildReviewQueue, dayKey } from './review.mjs?v=1';
-import { isShort } from './slate.mjs?v=8';
-import { chooseScheme, getRenderedScheme, readStoredScheme } from './theme.mjs?v=2';
+} from './reader.mjs?v=13';
+import { isShort } from './slate.mjs?v=9';
+import { getRenderedScheme } from './theme.mjs?v=3';
 
 const TABS = [
   { id: 'today', href: '#/', label: 'Today', icon: ICONS.today },
   { id: 'courses', href: '#/courses', label: 'Courses', icon: ICONS.courses },
-  { id: 'review', href: '#/review', label: 'Review', icon: ICONS.review },
+  { id: 'practice', href: '#/practice', label: 'Practice', icon: ICONS.practice },
   { id: 'you', href: '#/you', label: 'You', icon: ICONS.you },
 ];
-const TAB_OF_SCREEN = {
-  course: 'courses',
-  search: 'courses',
-  ideas: 'courses',
-  quizzes: 'review',
-  quiz: 'review',
-  cards: 'review',
-  notes: 'you',
-  history: 'you',
-};
-const PAGES = { '': 'today', courses: 'courses', search: 'search', ideas: 'ideas', review: 'review', quiz: 'quizzes', cards: 'cards', you: 'you', notes: 'notes', history: 'history' };
+/** Which tab the phone's own pages belong to. The guild says it of the others. */
+const TAB_OF_SCREEN = { course: 'courses' };
+/** Nothing but the task at hand on these. */
+const WITHOUT_TABS = ['lesson', 'file', 'session'];
+const isTab = (screen) => TABS.some((tab) => tab.id === screen);
 const BROWSER_BAR = { light: '#412a1c', dark: '#20120a' };
 
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 /** Read an address. One part names a page, and more parts name something inside a course. */
-export function parseRoute(hash) {
+export function parseRoute(hash, isGuildPage) {
   const [, page, labNumber] = hash.replace(/^#\/?/, '').match(/^(.*?)(?:\/lab\/(\d+))?$/);
   const parts = page.split('/');
   const lab = labNumber ? Number(labNumber) - 1 : null;
   try {
     const [first, topic, view, value] = parts.map(decodeURIComponent);
     if (!topic) {
-      const bank = first.startsWith('quiz-') && QUIZ_BANKS[first.slice(5)];
-      return bank ? { screen: 'quiz', bank } : { screen: PAGES[first] || 'today' };
+      return isGuildPage(first) ? { screen: first, lab } : { screen: 'today' };
     }
     const place = { category: first, topic };
     if (view === 'lesson') return { screen: 'lesson', ...place, number: Number(value), lab };
@@ -86,14 +64,10 @@ export function parseRoute(hash) {
 
 /**
  * `app` is what the two versions share: { main, state, playSfx, showToast, bindNoteAutosave, flushPendingRecall,
- * refreshWorkspace, saveLessonDone, saveRating, saveReview, quizFor, wireLessonExtras, setSound, openIngest, openGenerate, openNewCourse, openSettings }.
+ * refreshWorkspace, saveLessonDone, saveRating, quizFor, wireLessonExtras, openIngest, guild }. The guild has the pages that both versions show in the same way.
  */
 export function createPhoneUi(app) {
-  const { main, state } = app;
-  const quiz = { bank: null, index: 0, picked: null, score: 0 };
-  const deck = { index: 0 };
-  let shownCard = null; // the review card whose answer is showing
-  let searchQuery = '';
+  const { main, state, guild } = app;
 
   let tabs = null;
   let route = null;
@@ -104,14 +78,17 @@ export function createPhoneUi(app) {
   /* ---------- Where the learner is, and how they got there ---------- */
 
   const scrollPositions = new Map();
-  let entry = null; // { phoneId, from, hash } of this step in the browser's history
+  let entry = null; // { phoneId, from, hash, at } of this step in the browser's history. `at` counts the steps.
   let isSwapping = false;
+  let isGoingUp = false;
+  let wasSwiped = false; // the browser has already slid the old page away, under the learner's finger
 
   /** Note this step in the history. Returns whether the learner came back to it. */
   function noteStep() {
     const known = history.state?.phoneId ? history.state : null;
     const from = isSwapping ? entry?.from : entry?.hash;
-    entry = known || { phoneId: Date.now() + Math.random(), from: from ?? null, hash: location.hash || '#/' };
+    const at = (entry?.at ?? 0) + (isSwapping ? 0 : 1);
+    entry = known || { phoneId: Date.now() + Math.random(), from: from ?? null, hash: location.hash || '#/', at };
     isSwapping = false;
     if (!known) history.replaceState(entry, '');
     return Boolean(known);
@@ -126,12 +103,15 @@ export function createPhoneUi(app) {
 
   /** Go up to a page. If that is where the learner came from, step back to it as they left it. */
   function goUp(href) {
-    if (entry.from === href) history.back();
-    else swapTo(href);
+    if (entry.from === href) {
+      history.back();
+      return;
+    }
+    isGoingUp = true;
+    swapTo(href);
   }
 
   /* ---------- Screens ---------- */
-
 
   async function loadLesson({ category, topic, number }) {
     const detail = await api.getTopic(category, topic);
@@ -163,26 +143,7 @@ export function createPhoneUi(app) {
   }
 
   const loaders = {
-    today: () => ({ title: 'Today', html: todayScreen(state.workspace) }),
-    courses: () => ({ title: 'Courses', html: coursesScreen(state.workspace) }),
-    search: () => ({ title: 'Search', html: searchScreen(searchQuery), signature: 'search' }),
-    ideas: () => ({ title: 'Course ideas', html: ideasScreen(state.workspace) }),
-    review: () => ({ title: 'Review', html: reviewScreen(state.workspace, shownCard) }),
-    cards: () => ({ title: 'All review cards', html: cardsScreen(state.workspace, deck.index, shownCard) }),
-    quizzes: () => ({ title: 'Quick quiz', html: quizListScreen() }),
-    quiz: ({ bank }) => {
-      if (quiz.bank !== bank) Object.assign(quiz, { bank, index: 0, picked: null, score: 0 });
-      return { title: bank.title, html: quizScreen(state.workspace, quiz) };
-    },
-    you: () => ({
-      title: 'You',
-      html: youScreen(state.workspace, { scheme: readStoredScheme() || 'system', sound: state.sfxEnabled, offline: state.offline }),
-    }),
-    notes: async () => {
-      const topics = state.workspace.categories.flatMap((category) => category.topics);
-      return { title: 'My notes', html: notesScreen(await Promise.all(topics.map((topic) => api.getTopic(topic.category, topic.slug)))) };
-    },
-    history: () => ({ title: 'Study history', html: historyScreen(state.workspace) }),
+    today: () => ({ title: 'Today', html: `<div class="ph-page is-home">${guild.homeHtml()}</div>` }),
     course: async ({ category, topic }) => {
       const detail = await api.getTopic(category, topic);
       return { title: detail.title, detail, html: courseScreen(detail) };
@@ -192,8 +153,19 @@ export function createPhoneUi(app) {
   };
 
   const load = async (target) => {
-    const screen = await loaders[target.screen](target);
-    return { ...screen, signature: screen.signature ?? screen.html };
+    const page = target.screen;
+    const screen = guild.has(page) ? await guild.load(page) : await loaders[page](target);
+    const html = guild.has(page) && !screen.redirect ? guildScreen(screen) : screen.html;
+    return { ...screen, html, signature: screen.signature ?? html };
+  };
+
+  const host = {
+    redraw: async (selector, { keepPlace = false } = {}) => {
+      await redraw(selector, keepPlace ? '' : 'is-fading-in');
+      if (!keepPlace) window.scrollTo(0, 0);
+    },
+    up: goUp,
+    leaveLab: () => goUp(`#/${route.screen}`),
   };
 
   function draw(screen, motion = '') {
@@ -206,63 +178,80 @@ export function createPhoneUi(app) {
     drawTabs();
     if (route.screen === 'lesson') setUpLesson(screen);
     if (route.screen === 'file') setUpFile(screen);
-    if (route.screen === 'search') showSearchResults();
-    const review = main.querySelector('[data-review-quiz]');
-    if (review) setUpReview(review);
-  }
-
-  /** The questions of a lesson that is back for review. */
-  function setUpReview(el) {
-    const card = findCard(state.workspace, el.closest('[data-card]').dataset.card);
-    const { topic, lesson } = card;
-    mountReview(el, {
-      path: cardPath(card),
-      lesson,
-      playSfx: app.playSfx,
-      rate: (rating, missed) => app.saveRating(topic.category, topic.slug, lesson, rating, missed),
-      leave: async () => {
-        // A reviewed card leaves today's reviews by itself. The full deck has to move on.
-        if (route.screen === 'cards') deck.index += 1;
-        await redraw('[data-act="show-answer"], .quiz h2, h1', 'is-fading-in');
-        window.scrollTo(0, 0);
-      },
-    });
+    if (route.screen === 'today') guild.setUpHome(main);
+    if (guild.has(route.screen)) {
+      guild.setUp(route.screen, main, host);
+      if (guild.hasRooms(route.screen)) visit(main, route.lab);
+    }
+    guild.drawBar();
   }
 
   function drawTabs() {
     const isReading = route.screen === 'lesson' || route.screen === 'file';
-    const current = TAB_OF_SCREEN[route.screen] || route.screen;
-    const topics = state.workspace.categories.flatMap((category) => category.topics);
-    const isDue = buildReviewQueue(topics, dayKey()).due.length > 0;
+    const current = guild.tabOf(route.screen) || TAB_OF_SCREEN[route.screen] || route.screen;
+    const dueMark = guild.dueMark();
     document.documentElement.classList.toggle('is-reading', isReading);
-    tabs.hidden = isReading;
+    tabs.hidden = WITHOUT_TABS.includes(route.screen) || Boolean(drawn.isQuiet);
     tabs.innerHTML = TABS.map(
       ({ id, href, label, icon }) => `
         <a href="${href}" ${id === current ? 'aria-current="page"' : ''}>
-          <span class="ph-tab-icon">${icon}${id === 'review' && isDue ? '<i class="ph-dot"></i>' : ''}</span>
-          <span>${label}${id === 'review' && isDue ? '<span class="visually-hidden">, lessons due</span>' : ''}</span>
+          <span class="ph-tab-icon">${icon}</span>
+          <span>${label}${id === 'practice' ? dueMark : ''}</span>
         </a>`
     ).join('');
   }
 
+  /**
+   * Which way the next screen comes in: 'on' from the right, 'back' from the left, or 'across' from one tab to another.
+   * It just appears when it is the first one, or when the browser has already moved it.
+   */
+  function wayTo(screen, { isUp, lastAt }) {
+    if (!route || wasSwiped || calm.matches) return '';
+    if (isUp || entry.at < lastAt) return isTab(screen) && isTab(route.screen) ? 'across' : 'back';
+    return isTab(screen) ? 'across' : 'on';
+  }
+
+  /** Change the screen while the old one slides away. Older browsers only slide the new one in. */
+  async function slide(way, change) {
+    if (!way || !document.startViewTransition) {
+      change({ on: 'is-pushed-in', across: 'is-fading-in' }[way] || '');
+      return;
+    }
+    const root = document.documentElement;
+    root.dataset.way = way;
+    const turn = latest;
+    const sliding = document.startViewTransition(() => turn === latest && change('')); // or the learner has gone on by now
+    sliding.ready.catch(() => {}); // it was cut short by the next one
+    sliding.finished.finally(() => turn === latest && delete root.dataset.way);
+    await sliding.updateCallbackDone;
+  }
+
   /** Show the page that the address names. */
   async function show() {
-    const target = parseRoute(location.hash);
+    const target = parseRoute(location.hash, guild.has);
     const turn = ++latest;
     if (entry) scrollPositions.set(entry.phoneId, window.scrollY);
+    const steps = { isUp: isGoingUp, lastAt: entry?.at ?? 0 };
+    isGoingUp = false;
     const cameBack = noteStep();
-    const isSamePage = drawn && 'lab' in target && ['screen', 'category', 'topic', 'number', 'filePath'].every((part) => route?.[part] === target[part]);
+    if (target.screen === 'today' && guild.needsWelcome()) {
+      swapTo('#/welcome');
+      return;
+    }
+    const hasRooms = 'number' in target || 'filePath' in target || guild.hasRooms(target.screen);
+    const isSamePage = drawn && hasRooms && ['screen', 'category', 'topic', 'number', 'filePath'].every((part) => route?.[part] === target[part]);
     dropSheets();
     if (isSamePage) {
       route = target;
       visit(main, target.lab);
+      guild.drawBar();
       return;
     }
 
     await app.flushPendingRecall();
     await app.refreshWorkspace();
-    // Coming back to a finished quiz starts a new round.
-    if (target.bank && !cameBack && quiz.index === target.bank.questions.length) quiz.bank = null;
+    if (target.screen === 'today') await guild.openHome();
+    if (guild.has(target.screen)) guild.open(target.screen);
     let screen;
     try {
       screen = await load(target);
@@ -273,15 +262,21 @@ export function createPhoneUi(app) {
       return;
     }
     if (turn !== latest) return; // The learner has already gone somewhere else.
+    if (screen.redirect) {
+      swapTo(screen.redirect);
+      return;
+    }
 
-    const isTab = TABS.some((tab) => tab.id === target.screen);
     const isFirst = !route;
-    route = target;
-    if (target.screen !== 'review' && target.screen !== 'cards') shownCard = null;
-    draw(screen, cameBack || isFirst ? '' : isTab ? 'is-fading-in' : 'is-pushed-in');
-    placeScroll(cameBack);
-    if (target.screen === 'search' && !cameBack) main.querySelector('#ph-search').focus();
-    else if (!isFirst) main.querySelector('h1')?.focus({ preventScroll: true });
+    const way = wayTo(target.screen, steps);
+    wasSwiped = false;
+    await slide(way, (motion) => {
+      route = target;
+      draw(screen, motion);
+      placeScroll(cameBack);
+      const start = !cameBack && screen.startAt;
+      if (start || !isFirst) main.querySelector(start || 'h1')?.focus({ preventScroll: true });
+    });
   }
 
   function placeScroll(cameBack) {
@@ -306,9 +301,8 @@ export function createPhoneUi(app) {
     const turn = latest;
     await app.refreshWorkspace();
     const screen = await load(route).catch(() => null);
-    if (!screen || turn !== latest) return;
-    // Saving a review changes what is due. The learner is still reading how it went.
-    if (screen.signature === drawn.signature || main.querySelector('.ph-recall .quiz.is-done')) {
+    if (!screen || screen.redirect || turn !== latest) return;
+    if (screen.signature === drawn.signature) {
       drawTabs();
       return;
     }
@@ -343,7 +337,12 @@ export function createPhoneUi(app) {
 
   /** Draw this page again after the learner did something on it, and move the focus to `selector`. */
   async function redraw(selector, motion = '') {
-    draw(await load(route), motion);
+    const screen = await load(route);
+    if (screen.redirect) {
+      swapTo(screen.redirect);
+      return;
+    }
+    draw(screen, motion);
     main.querySelector(selector)?.focus({ preventScroll: true });
   }
 
@@ -361,7 +360,7 @@ export function createPhoneUi(app) {
     update();
   }
 
-  function keepAnswer({ value, save }) {
+  function keepAnswer({ key, value, save }) {
     const input = document.getElementById('ph-answer');
     if (!input) return;
     const fit = () => {
@@ -371,7 +370,7 @@ export function createPhoneUi(app) {
     input.value = value;
     if (value) fit();
     input.addEventListener('input', fit);
-    app.bindNoteAutosave({ input, status: document.getElementById('ph-answer-status'), save, retryHint: 'Not saved yet. It tries again as you type.' });
+    app.bindNoteAutosave({ input, status: document.getElementById('ph-answer-status'), key, save, retryHint: 'Not saved yet. It tries again as you type.' });
   }
 
   function setUpLesson({ detail, lesson }) {
@@ -391,6 +390,7 @@ export function createPhoneUi(app) {
     visit(main, route.lab);
     if (lesson.quiz) return;
     keepAnswer({
+      key: lessonKey(detail.category, detail.slug, lesson.number),
       value: detail.notes?.lessons?.[lesson.number]?.answer || '',
       save: (answer) => api.saveNote(detail.category, detail.slug, { lessonNumber: lesson.number, answer }),
     });
@@ -405,6 +405,7 @@ export function createPhoneUi(app) {
     openForVisitors(main, { hrefOf: (index) => `${href}/lab/${index + 1}`, leave: () => goUp(href) });
     mountQuestions(prose, () => app.quizFor(detail, { number: filePath }));
     keepAnswer({
+      key: lessonKey(detail.category, detail.slug, 'self-test'),
       value: detail.notes?.selfTest || '',
       save: (selfTestNote) => api.saveNote(detail.category, detail.slug, { selfTestNote }),
     });
@@ -442,48 +443,16 @@ export function createPhoneUi(app) {
 
   /* ---------- What each button does ---------- */
 
-  function showSearchResults() {
-    document.getElementById('ph-search-results').innerHTML = searchResults(state.workspace, searchQuery);
-  }
-
-  function openAddCourse({ title = 'Add a course', category = '', idea = null } = {}) {
-    const isPublished = api.isStaticMode();
-    const value = idea ? JSON.stringify({ category, idea }) : '';
-    const rows = [
-      idea ? '' : row({ action: 'add-paste', title: 'Paste from an AI chat', detail: isPublished ? 'Keep it as a page in one of your courses' : 'Turn lessons you already have into a course' }),
-      row({
-        action: 'add-generate',
-        value,
-        title: 'Generate with AI',
-        detail: isPublished ? 'Only when you run the app on your computer' : 'Name a topic and get a course outline',
-      }),
-      row({ action: 'add-empty', value, title: 'Start empty', detail: 'Write it yourself, one lesson at a time' }),
-    ];
-    const about = idea ? `<p class="ph-muted">${escapeHtml(idea.scope)}</p>` : '';
-    openSheet({ title, html: `${about}<div class="ph-sheet-rows">${rows.join('')}</div>`, onAct: act });
-  }
-
-  /** Writing with AI goes through the app's own server, which the published site doesn't have. */
-  function explainAi() {
-    openSheet({
-      title: 'AI key and course tools',
-      html: `
-        <div class="ph-stack ph-sheet-text">
-          <p>Writing a course with AI only works when you run this app on your computer, with your own Gemini key.</p>
-          <p>On this site you can still add pages of your own. Paste a page from any AI chat, and it is saved in this browser.</p>
-        </div>
-        <button type="button" class="ph-button" data-act="add-paste">Paste from an AI chat</button>`,
-      onAct: act,
-    });
-  }
+  /** A sheet with something that a shared page wants to say or ask. */
+  const openPanel = ({ title, html }) => openSheet({ title, html: `<div class="ph-stack ph-sheet-text">${html}</div>`, onAct: act });
 
   async function finishLesson(button) {
     button.disabled = true;
     const { detail, lesson } = drawn;
     try {
-      const review = await app.saveLessonDone(detail, lesson.number, true);
+      const { review, result } = await app.saveLessonDone(detail, lesson.number, true);
       await redrawLesson();
-      const sheet = finishedSheet(drawn.detail, drawn.lesson, review);
+      const sheet = finishedSheet(drawn.detail, drawn.lesson, review, result, { isPlanned: guild.isPlaying() });
       openSheet({ ...sheet, showTitle: false, onAct: act });
     } catch (err) {
       button.disabled = false;
@@ -503,21 +472,11 @@ export function createPhoneUi(app) {
 
   async function rate(button) {
     const rating = button.dataset.recallRating;
-    if (route.screen === 'lesson') {
-      const { detail, lesson } = drawn;
-      if (!(await app.saveRating(detail.category, detail.slug, lesson, rating))) return;
-      await redrawLesson();
-      document.getElementById('ph-compare').innerHTML = comparePart(drawn.lesson, true);
-      main.querySelector(`[data-recall-rating="${rating}"]`).focus({ preventScroll: true });
-      return;
-    }
-    const { topic, lesson } = findCard(state.workspace, button.closest('[data-card]').dataset.card);
-    if (!(await app.saveRating(topic.category, topic.slug, lesson, rating))) return;
-    shownCard = null;
-    // A rated card leaves today's reviews by itself. The full deck has to move on.
-    if (route.screen === 'cards') deck.index += 1;
-    await redraw('[data-act="show-answer"], h1', 'is-fading-in');
-    window.scrollTo(0, 0);
+    const { detail, lesson } = drawn;
+    if (!(await app.saveRating(detail.category, detail.slug, lesson, rating))) return;
+    await redrawLesson();
+    document.getElementById('ph-compare').innerHTML = comparePart(drawn.lesson, true);
+    main.querySelector(`[data-recall-rating="${rating}"]`).focus({ preventScroll: true });
   }
 
   const actions = {
@@ -547,7 +506,7 @@ export function createPhoneUi(app) {
     },
     'write-lesson': async (button) => {
       if (api.isStaticMode()) {
-        explainAi();
+        guild.explainAi();
         return;
       }
       button.disabled = true;
@@ -557,94 +516,22 @@ export function createPhoneUi(app) {
       else await redraw('[data-act="write-lesson"]');
     },
 
-    'show-answer': async (el) => {
-      app.playSfx('scroll');
-      shownCard = el.closest('[data-card]').dataset.card;
-      await redraw('.ph-answer');
-    },
-    'skip-card': async () => {
-      deck.index += 1;
-      shownCard = null;
-      await redraw('[data-act="show-answer"], .quiz h2', 'is-fading-in');
-      window.scrollTo(0, 0);
-    },
-    'pick-option': async (el) => {
-      quiz.picked = Number(el.dataset.value);
-      const answer = { workspace: state.workspace, bank: quiz.bank, index: quiz.index, picked: quiz.picked };
-      if (scoreQuizAnswer({ ...answer, handlers: app })) quiz.score += 1;
-      await redraw('[data-act="next-question"]');
-      const calmly = { behavior: calm.matches ? 'auto' : 'smooth', block: 'end' };
-      main.querySelector('[data-act="next-question"]').scrollIntoView(calmly);
-    },
-    'next-question': async () => {
-      Object.assign(quiz, { index: quiz.index + 1, picked: null });
-      await redraw('h1, .ph-notice-title', 'is-fading-in');
-      window.scrollTo(0, 0);
-    },
-    'restart-quiz': async () => {
-      Object.assign(quiz, { index: 0, picked: null, score: 0 });
-      await redraw('h1', 'is-fading-in');
-      window.scrollTo(0, 0);
-    },
-
-    'add-course': () => openAddCourse(),
-    idea: (el) => {
-      const idea = findIdea(state.workspace, el.dataset.value);
-      openAddCourse({ title: idea.title, category: el.dataset.value.split('/')[0], idea });
-    },
-    'add-paste': () => {
-      dropSheets();
-      app.openIngest();
-    },
-    'add-generate': (el) => {
-      dropSheets();
-      if (api.isStaticMode()) {
-        explainAi();
-        return;
-      }
-      const { category, idea } = el.dataset.value ? JSON.parse(el.dataset.value) : {};
-      app.openGenerate(plainSubject(category || 'databases'), idea ? { title: idea.title, scopeHint: idea.scope } : {});
-    },
-    'add-empty': (el) => {
-      dropSheets();
-      const { category, idea } = el.dataset.value ? JSON.parse(el.dataset.value) : {};
-      app.openNewCourse(plainSubject(category || 'system-design'), idea ? { title: idea.title, scopeNote: idea.scope, familiarity: idea.familiarity } : {});
-    },
     'paste-into-course': () => app.openIngest(drawn.detail.category, drawn.detail.slug),
-
-    look: async (el) => {
-      chooseScheme(el.dataset.value);
-      paintBrowserBar();
-      await redraw(`[data-act="look"][data-value="${el.dataset.value}"]`);
-    },
-    sound: async () => {
-      app.setSound(!state.sfxEnabled);
-      await redraw('[data-act="sound"]');
-    },
-    offline: () =>
-      openSheet({
-        title: 'Offline copy',
-        html: `
-          <div class="ph-stack ph-sheet-text">
-            <p>${escapeHtml(state.offline.text)}</p>
-            <p>Finished lessons, notes, and XP are saved in this browser, on this phone only.</p>
-            ${state.offline.isHomeScreenApp ? '' : '<p>To open it like an app, choose Add to Home Screen in your browser’s share or menu button.</p>'}
-          </div>`,
-      }),
-    tools: () => (api.isStaticMode() ? explainAi() : app.openSettings()),
   };
 
   /** Run what a pressed element asks for. `dialog` is the sheet it is in, if any. */
   function act(el, dialog) {
-    const action = actions[el.dataset.act];
-    if (!action) return;
-    if (!el.disabled) action(el, dialog);
+    const name = el.dataset.act;
+    if (el.disabled) return;
+    if (guild.hasAction(name)) guild.act(name, el, host);
+    else actions[name]?.(el, dialog);
   }
 
   function onClick(event) {
     const rating = event.target.closest('[data-recall-rating]');
     const pressed = event.target.closest('[data-act]');
-    if (rating) rate(rating);
+    if (rating && guild.has(route.screen)) guild.act('rate-card', rating, host);
+    else if (rating) rate(rating);
     else if (pressed) {
       if (pressed.matches('a')) {
         if (event.metaKey || event.ctrlKey) return;
@@ -663,31 +550,9 @@ export function createPhoneUi(app) {
     window.scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
   }
 
-  function onInput(event) {
-    if (event.target.id !== 'ph-search') return;
-    searchQuery = event.target.value;
-    showSearchResults();
-  }
-
   /** The bar around the page is timber too, also when the learner overrides the device's setting. */
   function paintBrowserBar() {
     for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.content = BROWSER_BAR[getRenderedScheme()];
-  }
-
-  /** The dialogs are shared with the desktop version. On a phone they say things more plainly. */
-  function swapWording(isPhone) {
-    for (const el of document.querySelectorAll('[data-phone-text]')) {
-      if (isPhone) el.dataset.desktopText = el.textContent;
-      el.textContent = isPhone ? el.dataset.phoneText : el.dataset.desktopText;
-    }
-    for (const el of document.querySelectorAll('[data-phone-placeholder]')) {
-      if (isPhone) el.dataset.desktopPlaceholder = el.placeholder;
-      el.placeholder = isPhone ? el.dataset.phonePlaceholder : el.dataset.desktopPlaceholder;
-    }
-    for (const el of document.querySelectorAll('#category-suggestions option, input[list="category-suggestions"][value]')) {
-      if (isPhone) el.dataset.desktopValue = el.getAttribute('value');
-      el.setAttribute('value', isPhone ? plainSubject(el.dataset.desktopValue) : el.dataset.desktopValue);
-    }
   }
 
   let whileOpen = null;
@@ -703,14 +568,12 @@ export function createPhoneUi(app) {
     tabs.addEventListener('click', onTabClick);
     // A message is about the last tap, so the next one clears it.
     document.addEventListener('click', () => document.querySelectorAll('.toast').forEach((toast) => toast.remove()), { capture: true, signal });
+    window.addEventListener('popstate', (event) => (wasSwiped = event.hasUAVisualTransition === true), { signal });
     main.addEventListener('click', onClick, { signal });
-    main.addEventListener('input', onInput, { signal });
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintBrowserBar, { signal });
     for (const dialog of document.querySelectorAll('dialog.atelier-dialog')) {
       makeDraggable(dialog, { handle: dialog.querySelector('.dialog-header'), signal });
     }
-    history.scrollRestoration = 'manual';
-    swapWording(true);
     paintBrowserBar();
     return show();
   }
@@ -726,9 +589,15 @@ export function createPhoneUi(app) {
     latest += 1;
     main.replaceChildren();
     document.documentElement.classList.remove('is-reading');
-    history.scrollRestoration = 'auto';
-    swapWording(false);
   }
 
-  return { start, stop, show, refresh, isRunning: () => Boolean(tabs?.isConnected) };
+  /** The name of the lesson or page that is open, or nothing. With `outsideLabs`, only while its text is showing. */
+  function reading({ outsideLabs = false } = {}) {
+    if (!route || (outsideLabs && route.lab !== null)) return '';
+    if (guild.hasRooms(route.screen)) return route.lab === null ? '' : guild.lessonOfLab(route.lab);
+    if (route.screen !== 'lesson' && route.screen !== 'file') return '';
+    return lessonKey(route.category, route.topic, route.screen === 'lesson' ? route.number : route.filePath);
+  }
+
+  return { start, stop, show, refresh, reading, openPanel, closePanel: dropSheets, paintBrowserBar, isRunning: () => Boolean(tabs?.isConnected) };
 }

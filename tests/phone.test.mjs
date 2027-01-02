@@ -80,7 +80,7 @@ describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROM
   test('every screen fits a small phone, and everything to press is big enough', async () => {
     await open('#/', SMALL_PHONE);
     const screens = [
-      '#/courses', '#/search', '#/ideas', '#/review', '#/quiz', '#/quiz-databases', '#/cards', '#/you', '#/notes', '#/history',
+      '#/courses', '#/search', '#/ideas', '#/practice', '#/reviews', '#/mistakes', '#/session', '#/mixed', '#/quiz', '#/quiz-databases', '#/cards', '#/labs', '#/words', '#/you', '#/notes', '#/progress', '#/profile', '#/trophies', '#/settings', '#/share',
       COURSE, `${COURSE}/lesson/6`, OPEN_LESSON, `${COURSE}/file/capstone%2Fcheatsheet.md`, `${COURSE}/file/capstone%2Fself-test.md`, '#/',
     ];
     for (const hash of screens) {
@@ -88,10 +88,11 @@ describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROM
       const seen = await page.evaluate(() => {
         const controls = document.querySelectorAll('.ph-screen :is(a, button, input, textarea, select), .ph-tabs a');
         const isInText = (el) => el.matches('.prose a, .ph-link');
+        const least = (el) => (el.matches('.gh-cells button') ? 24 : 37); // the days of the calendar lie side by side
         return {
           width: document.documentElement.scrollWidth,
           small: [...controls]
-            .filter((el) => el.getClientRects().length && !isInText(el) && el.getBoundingClientRect().height < 37)
+            .filter((el) => el.getClientRects().length && !isInText(el) && el.getBoundingClientRect().height < least(el))
             .map((el) => el.outerHTML.slice(0, 90)),
         };
       });
@@ -125,7 +126,7 @@ describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROM
 
   test('Back goes to the page before, at the place it was left', async () => {
     await open('#/courses');
-    await page.tap('.ph-row', 'How Databases Work');
+    await page.tap('.gh-line', 'How Databases Work');
     await waitForHeading('How Databases Work');
     await page.tap('.drawer', 'Query Plans');
     await waitForHeading('Query Plans');
@@ -149,34 +150,25 @@ describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROM
     await fs.writeFile(path.join(course, 'notes.json'), JSON.stringify({ lessons: {}, reviews }));
     const syllabus = path.join(course, 'syllabus.md');
     await fs.writeFile(syllabus, (await fs.readFile(syllabus, 'utf8')).replaceAll('⬜', '✅'));
-    await open('#/review');
-    const ready = () => document.querySelector('.ph-head').textContent.match(/\d+ ready today|$/)[0];
-    const before = Number.parseInt(await page.evaluate(ready), 10);
+    await open('#/practice');
+    const before = Number.parseInt(await page.evaluate(() => document.querySelector('.gh-first h2').textContent), 10);
     assert.ok(before >= 2);
-    assert.equal(await page.evaluate(() => Boolean(document.querySelector('.ph-answer'))), false);
-    await page.tap('[data-act="show-answer"]');
-    await page.waitFor(() => Boolean(document.querySelector('.ph-answer')));
+    await page.tap('.gh-first .gh-button');
+    await waitForHeading(`Review 1 of ${before}`);
+    assert.equal(await page.evaluate(() => Boolean(document.querySelector('.gh-answer'))), false);
+    await page.tap('[data-act="turn-card"]');
+    await page.waitFor(() => Boolean(document.querySelector('.gh-answer')));
     await page.tap('[data-recall-rating="solid"]');
-    await page.waitFor((left) => document.querySelector('.ph-head').textContent.includes(`${left} ready today`), before - 1);
-    assert.equal(await page.evaluate(() => Boolean(document.querySelector('.ph-answer'))), false, 'the next answer starts hidden');
-  });
-
-  test('a quiz can be taken to its score', async () => {
-    await open('#/quiz-shipping');
-    const total = await page.evaluate(() => Number(document.querySelector('.ph-top-title').textContent.match(/of (\d+)/)[1]));
-    for (let n = 1; n <= total; n += 1) {
-      await page.waitFor((number) => document.querySelector('.ph-top-title').textContent.startsWith(`Question ${number} `), n);
-      await page.tap('.ph-option');
-      await page.waitFor(() => Boolean(document.querySelector('.ph-option.is-right')));
-      await page.tap('[data-act="next-question"]');
-    }
-    await page.waitFor((count) => document.querySelector('.ph-notice-title')?.textContent.endsWith(`of ${count} right`), total);
+    await waitForHeading(`Review 2 of ${before}`);
+    assert.equal(await page.evaluate(() => Boolean(document.querySelector('.gh-answer'))), false, 'the next answer starts hidden');
+    await page.tap('[aria-label="Back"]');
+    await page.waitFor((left) => document.querySelector('.gh-first h2')?.textContent.startsWith(`${left} lesson`), before - 1);
   });
 
   test('adding an empty course opens it', async () => {
     await open('#/courses');
     await page.tap('[data-act="add-course"]');
-    await page.tap('dialog.ph-sheet .ph-row', 'Start empty');
+    await page.tap('dialog.ph-sheet .gh-line', 'Start empty');
     await page.waitFor(() => document.querySelector('#modal-new-topic').open);
     assert.equal(await page.evaluate(() => document.querySelector('#new-topic-category').value), 'System design');
     await page.evaluate(() => {
@@ -197,7 +189,6 @@ describe('On a phone', { skip: chromePath ? false : 'Chrome not found (set CHROM
     await page.setSize({ width: 1180, height: 820 });
     await page.waitFor(() => document.querySelector('#recall-answer-input')?.value === 'Typed just before turning');
     assert.equal(await page.evaluate(() => document.querySelectorAll('.ph-tabs, .ph-screen').length), 0);
-    assert.equal(await page.evaluate(() => document.querySelector('#new-topic-title').textContent), 'Bind New Topic Tome');
     await page.setSize({ width: 820, height: 1180 });
     await page.setSize(PHONE);
     await page.waitFor(() => document.querySelector('#ph-answer')?.value === 'Typed just before turning');

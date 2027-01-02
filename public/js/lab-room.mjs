@@ -7,7 +7,7 @@
  *   goals        what to do in here, one at a time
  *   build(room)  draws the picture and its controls, and calls room.reach(n) when goal n is met
  */
-import { escapeHtml, finishExperiment, getCompletedLabs } from './lab-log.mjs?v=2';
+import { escapeHtml, finishExperiment, getCompletedLabs } from './lab-log.mjs?v=3';
 import { group, isCalm, shape } from './lab-scene.mjs?v=2';
 
 const OPENING = 420;
@@ -57,7 +57,7 @@ export function hangDoor(card, lab, hooks) {
   door.dataset.door = type;
   door.innerHTML = `
     <span class="door-words">
-      <span class="door-sign">Interactive lab</span>
+      <span class="door-sign">${escapeHtml(card.dataset.sign || 'Interactive lab')}</span>
       <span class="door-title" id="door-${type}">${escapeHtml(lab.title)}</span>
       <span class="door-invite">${escapeHtml(lab.invite)}</span>
       <span class="door-go"></span>
@@ -72,7 +72,7 @@ export function hangDoor(card, lab, hooks) {
   room.setAttribute('aria-label', lab.title);
   room.innerHTML = `
     <header class="room-bar">
-      <button type="button" class="room-exit"><span aria-hidden="true"></span>Lesson</button>
+      <button type="button" class="room-exit"><span aria-hidden="true"></span><span class="room-exit-name"></span></button>
       <p class="room-title">${escapeHtml(lab.title)}</p>
       <ol class="room-seals" aria-hidden="true">${lab.goals.map(() => '<li></li>').join('')}</ol>
     </header>
@@ -97,19 +97,23 @@ function signDoor(door) {
   door.querySelector('.door-go').textContent = isDone ? 'Go in again' : 'Step inside';
 }
 
-/** Give every door in `root` its address, and say what the way out of a room should do. */
-export function openForVisitors(root, { hrefOf, leave }) {
+/**
+ * Give every door in `root` its address, and say what the way out of a room should do.
+ * `exit` and `back` are what the page outside is called, on the way out and after the last task.
+ */
+export function openForVisitors(root, { hrefOf, leave, exit = 'Lesson', back = 'Back to the lesson' }) {
   const cards = [...root.querySelectorAll('[data-sandbox-type]')];
   for (const room of root.querySelectorAll('dialog.room')) {
     const number = cards.indexOf(room.door.parentElement);
     room.dataset.lab = number;
     room.door.href = hrefOf(number);
+    room.querySelector('.room-exit-name').textContent = exit;
     room.querySelector('.room-exit').addEventListener('click', leave);
     room.addEventListener('cancel', (event) => {
       event.preventDefault();
       leave();
     });
-    room.leave = leave;
+    Object.assign(room, { leave, back });
     signDoor(room.door);
   }
 }
@@ -240,7 +244,7 @@ function furnish(room) {
     const isAllMet = met.every(Boolean);
     foot.hidden = !met[shown];
     foot.querySelector('p').textContent = isAllMet ? `All ${met.length} done. Stay as long as you like.` : 'That’s it.';
-    next.textContent = isAllMet ? 'Back to the lesson' : 'Next task';
+    next.textContent = isAllMet ? room.back : 'Next task';
   };
 
   /** Bring what the lab says into view, but never pull the picture away from under a finger that is still dragging. */
@@ -353,6 +357,10 @@ export async function leaveRoom(room) {
   room.door.classList.remove('is-open');
   signDoor(room.door);
   room.door.focus({ preventScroll: true });
+  // A door in view stays where it was. After coming in by the lab's address, it may be far down the page, or along a row.
+  const { top, bottom, left, right } = room.door.getBoundingClientRect();
+  const isAway = bottom < 0 || top > window.innerHeight;
+  if (isAway || left < 0 || right > window.innerWidth) room.door.scrollIntoView({ block: isAway ? 'center' : 'nearest', inline: 'center', behavior: 'instant' });
 }
 
 /** Be in room number `index`, or in none of them when it is null. */
