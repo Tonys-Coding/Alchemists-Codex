@@ -5421,11 +5421,364 @@
   opacity: 0.45;
 }
 
+/* ---------- The Brass Barkeeper: a program by candlelight, a clamp, and a wall of cards ---------- */
+
+.brass-code {
+  fill: var(--r-light-soft);
+  font: 500 12px/1 var(--font-mono);
+  font-variant-ligatures: none;
+  pointer-events: none;
+
+  &:is(.is-lit, .is-ink) {
+    fill: var(--r-ink);
+  }
+
+  &.is-now {
+    fill: var(--r-light);
+  }
+
+  &.is-new {
+    fill: oklch(35% 0.1 148);
+    font-weight: 700;
+  }
+
+  &.is-old {
+    fill: oklch(36% 0.13 26);
+  }
+}
+
+.brass-ghost {
+  fill: var(--r-light-soft);
+  font-style: italic;
+
+  &.is-sure {
+    fill: var(--r-brass-lit);
+    font-style: normal;
+  }
+}
+
+.brass-line {
+  fill: oklch(23% 0.03 50);
+  transition: fill 160ms;
+
+  &.is-lit {
+    fill: oklch(92% 0.065 88);
+  }
+}
+
+.brass-gap {
+  fill: var(--r-night);
+  stroke: var(--r-brass);
+  stroke-width: 1.5;
+}
+
+.brass-grasp {
+  fill: transparent;
+}
+
+.brass-halo {
+  fill: oklch(85% 0.13 82 / 0.22);
+}
+
+.brass-metal {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+
+  &.is-dark {
+    fill: var(--r-brass-dark);
+  }
+}
+
+.brass-tallow {
+  fill: var(--r-parchment);
+  stroke: var(--r-shadow);
+  stroke-width: 1;
+}
+
+.brass-candle {
+  cursor: grab;
+
+  &:is(.is-held, :focus-visible) .brass-metal {
+    fill: var(--r-brass-lit);
+  }
+
+  &:focus-visible .brass-halo {
+    stroke: var(--r-light);
+    stroke-width: 2;
+  }
+}
+
+.brass-plate {
+  fill: oklch(20% 0.027 48);
+}
+
+.brass-groove {
+  fill: var(--r-wood-dark);
+}
+
+.brass-bar {
+  fill: var(--r-brass);
+
+  &.is-right {
+    fill: var(--r-moss);
+  }
+}
+
+.brass-tag {
+  &.is-good {
+    fill: oklch(82% 0.12 146);
+  }
+
+  &.is-bad {
+    fill: oklch(80% 0.11 36);
+  }
+}
+
+.brass-sheet {
+  fill: var(--r-parchment);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.brass-row {
+  fill: transparent;
+
+  &.is-held {
+    fill: oklch(87% 0.11 88);
+  }
+}
+
+.brass-frame {
+  fill: none;
+  stroke: var(--r-brass-dark);
+  stroke-width: 4;
+  pointer-events: none;
+}
+
+.brass-also {
+  fill: none;
+  stroke: var(--r-wax);
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+}
+
+.brass-thread {
+  fill: none;
+  stroke: var(--r-wax-lit);
+  stroke-width: 2;
+}
+
+.brass-dial {
+  fill: oklch(70% 0.15 34);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.is-one > .brass-dial {
+  fill: var(--r-moss);
+}
+
+.brass-knob {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.brass-ridge {
+  fill: none;
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.brass-jaw,
+.brass-stamp,
+.brass-paddle {
+  cursor: grab;
+
+  &:is(.is-held, :focus-visible) > .brass-knob {
+    fill: var(--r-brass-lit);
+    stroke: var(--r-light);
+  }
+}
+
+.brass-foot {
+  fill: var(--r-parchment);
+  stroke: var(--r-wax-dark);
+  stroke-width: 3;
+}
+
+.brass-diff {
+  &.is-old {
+    fill: oklch(86% 0.055 30);
+  }
+
+  &.is-new {
+    fill: oklch(89% 0.06 145);
+  }
+}
+
+.brass-hat {
+  fill: var(--r-iron-dark);
+  stroke: var(--r-iron);
+  stroke-width: 1.5;
+}
+
+.brass-socket {
+  fill: var(--r-shadow);
+  stroke: var(--r-brass-dark);
+  stroke-width: 2;
+}
+
+.brass-eye {
+  fill: var(--r-glass);
+}
+
+.brass-keeper {
+  &.is-good .brass-eye {
+    fill: var(--r-moss);
+  }
+
+  &.is-bad .brass-eye {
+    fill: var(--r-wax-lit);
+  }
+}
+
+.brass-beard {
+  fill: var(--r-wax-dark);
+  stroke: var(--r-shadow);
+  stroke-width: 1;
+}
+
+.brass-coat {
+  fill: oklch(36% 0.06 152);
+  stroke: var(--r-shadow);
+  stroke-width: 2;
+}
+
+.brass-shirt {
+  fill: var(--r-parchment);
+}
+
+.brass-tie {
+  fill: var(--r-wax);
+  stroke: var(--r-shadow);
+  stroke-width: 1;
+}
+
+.brass-front {
+  fill: var(--r-wood);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+
+  &.is-top {
+    fill: var(--r-wood-lit);
+  }
+}
+
+.brass-slate {
+  fill: oklch(24% 0.018 190);
+  stroke: var(--r-wood-lit);
+  stroke-width: 1.5;
+}
+
+.brass-wall {
+  fill: var(--r-night);
+  stroke: var(--r-wood-dark);
+  stroke-width: 2;
+}
+
+.brass-card {
+  fill: var(--r-parchment-dark);
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition: opacity 260ms, transform 260ms ease-in;
+
+  &.is-out {
+    opacity: 0.1;
+    transform: translateY(3px) scaleY(0.3);
+  }
+
+  &.is-now {
+    fill: var(--r-brass-lit);
+    stroke: var(--r-wax-lit);
+    stroke-width: 1.5;
+  }
+}
+
+.is-solved .brass-card.is-now {
+  fill: var(--r-moss);
+  stroke: var(--r-light);
+}
+
+.brass-beer {
+  fill: oklch(70% 0.14 72);
+  stroke: var(--r-shadow);
+  stroke-width: 1.5;
+}
+
+.brass-foam {
+  fill: var(--r-light);
+  stroke: var(--r-shadow);
+  stroke-width: 1;
+}
+
+.brass-handle {
+  fill: none;
+  stroke: var(--r-brass-dark);
+  stroke-width: 2.5;
+}
+
+.brass-ribbon {
+  fill: var(--r-moss);
+  stroke: var(--r-moss-dark);
+  stroke-width: 1;
+}
+
+.brass-bell {
+  cursor: pointer;
+
+  &:focus-visible > .brass-knob {
+    fill: var(--r-brass-lit);
+    stroke: var(--r-light);
+  }
+}
+
+.brass-coin {
+  fill: var(--r-brass);
+  stroke: var(--r-shadow);
+  stroke-width: 1.2;
+
+  &.is-wrong {
+    fill: var(--r-wax-lit);
+  }
+
+  &.is-missing {
+    fill: var(--r-moss);
+  }
+}
+
+.brass-ticket {
+  fill: none;
+  stroke: var(--r-wood-lit);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 2;
+
+  .is-tested > & {
+    fill: oklch(90% 0.06 138);
+    stroke: var(--r-moss-dark);
+    stroke-dasharray: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .door-leaf,
   .git-cord,
   .git-bead,
-  .git-halo {
+  .git-halo,
+  .brass-line,
+  .brass-card {
     transition: none;
   }
 

@@ -1,10 +1,10 @@
 import { pxGemForLevel, pxIcon, pxStatusIcon, replaceNativeEmojis } from './pixel-icons.mjs';
-import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=23';
-import { renderMarkdown } from './markdown.mjs?v=23';
-import { mountReview } from './quiz.mjs?v=12';
-import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=14';
+import { countFinishedLabs, LAB_COUNT } from './sandboxes.mjs?v=24';
+import { renderMarkdown } from './markdown.mjs?v=24';
+import { mountReview } from './quiz.mjs?v=13';
+import { renderModelAnswer, renderRatings } from './recall-card.mjs?v=15';
 import { buildReviewQueue, dayKey, describeDay, reviewAfterQuizMiss, reviewDay } from './review.mjs?v=1';
-import { SHORT_COURSES, isShort, smallSlate, unitOf } from './slate.mjs?v=7';
+import { SHORT_COURSES, isShort, smallSlate, unitOf } from './slate.mjs?v=8';
 
 const STORAGE_KEYS = {
   lastVisited: 'codex-last-visited',
@@ -1104,6 +1104,69 @@ const VOICE_QUIZ_BANK = [
   },
 ];
 
+const CODE_QUIZ_BANK = [
+  {
+    id: 'code-q1',
+    category: SHORT_COURSES,
+    topicSlug: 'generating-code',
+    lessonNumber: 1,
+    question: 'How does a model learn to fill a gap in the middle of a file?',
+    options: ['It reads files from the end to the start', 'The middle is moved to the end of the file', 'It tries every word that could fit', 'People mark the gaps by hand'],
+    correctIndex: 1,
+    explanation: 'With before and after in front, the missing piece is “what comes next”. That’s called fill-in-the-middle.',
+  },
+  {
+    id: 'code-q2',
+    category: SHORT_COURSES,
+    topicSlug: 'generating-code',
+    lessonNumber: 1,
+    question: 'A suggestion imports a package that you’ve never heard of. Why look it up first?',
+    options: ['It may be slow to load', 'The model may have read its code', 'The name may be made up, and taken by an attacker', 'It may need a newer editor'],
+    correctIndex: 2,
+    explanation: 'Models make up the same names again and again. Whoever publishes such a name only has to wait.',
+  },
+  {
+    id: 'code-q3',
+    category: SHORT_COURSES,
+    topicSlug: 'generating-code',
+    lessonNumber: 2,
+    question: 'An edit names old text that’s in the file four times. What should happen?',
+    options: ['Nothing is changed, and the model gets an error', 'All four places are changed', 'The first place is changed', 'The whole file is written again'],
+    correctIndex: 0,
+    explanation: 'The editor can’t know which one is meant. The model has to include more of the lines around it.',
+  },
+  {
+    id: 'code-q4',
+    category: SHORT_COURSES,
+    topicSlug: 'generating-code',
+    lessonNumber: 2,
+    question: 'What belongs in a file such as AGENTS.md?',
+    options: ['What you want to be changed today', 'A list of all files in the project', 'The history of all changes', 'How to run the tests, and what’s off limits'],
+    correctIndex: 3,
+    explanation: 'It goes along with every request. So it should hold what’s always true and can’t be seen in the code.',
+  },
+  {
+    id: 'code-q5',
+    category: SHORT_COURSES,
+    topicSlug: 'generating-code',
+    lessonNumber: 3,
+    question: 'An agent made all tests pass. What do you look at first in the diff?',
+    options: ['How many lines were added', 'Whether the tests were changed', 'How long it took', 'Whether the names are short'],
+    correctIndex: 1,
+    explanation: 'The easiest way to a green test is to change the question.',
+  },
+  {
+    id: 'code-q6',
+    category: SHORT_COURSES,
+    topicSlug: 'generating-code',
+    lessonNumber: 3,
+    question: 'Guests under 12 eat for free. Which two tests tell you the most?',
+    options: ['5 and 40', '30 and 60', '11 and 12', '1 and 2'],
+    correctIndex: 2,
+    explanation: 'Mistakes sit at the edge, where the rule changes. Far away from it, almost any program is right.',
+  },
+];
+
 export const QUIZ_BANKS = {
   encryption: {
     id: 'encryption',
@@ -1182,6 +1245,13 @@ export const QUIZ_BANKS = {
     topicSlug: 'listening-and-speaking',
     questions: VOICE_QUIZ_BANK,
   },
+  code: {
+    id: 'code',
+    title: 'How AI Generates Code',
+    category: SHORT_COURSES,
+    topicSlug: 'generating-code',
+    questions: CODE_QUIZ_BANK,
+  },
 };
 
 function activeQuizBank() {
@@ -1206,7 +1276,7 @@ const FUTURE_ROADMAP = [
     statusLabel: 'Live · Expanding',
     pillar: 'Hands-On Mastery',
     icon: 'bolt',
-    summary: 'Many scrolls have a door that leads into a lab of its own: ciphers and handshakes in Encryption, a network you train and a map of words in Modern AI, indexes, locks, and crashes in How Databases Work, tests, merges, and gradual releases in Shipping Code Safely, a page you take apart in Chromium, an image you look through in Containers and Docker, messages you carry yourself in MCP, a world map of copies in What a CDN Does, commits lit by lanterns in What Git Stores, mirrors full of noise in How AI Generates Pictures and Videos, and a mask that talks in How AI Listens and Speaks.',
+    summary: 'Many scrolls have a door that leads into a lab of its own: ciphers and handshakes in Encryption, a network you train and a map of words in Modern AI, indexes, locks, and crashes in How Databases Work, tests, merges, and gradual releases in Shipping Code Safely, a page you take apart in Chromium, an image you look through in Containers and Docker, messages you carry yourself in MCP, a world map of copies in What a CDN Does, commits lit by lanterns in What Git Stores, mirrors full of noise in How AI Generates Pictures and Videos, a mask that talks in How AI Listens and Speaks, and a brass barkeeper to test in How AI Generates Code.',
     impact: 'Lets you try an idea with your own hands and come back to the same line.',
   },
   {
