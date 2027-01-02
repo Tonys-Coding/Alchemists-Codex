@@ -105,6 +105,9 @@ const SIGNS = {
   bands: () => [line([[-20, 18], [-20, -19]]), line([[-20, 18], [21, 18]]), line([[-13, 9], [-3, 5], [8, 9], [18, 8]], 'is-yellow'), line([[-13, -4], [-3, -9], [8, -14], [18, -13]], 'is-yellow'), ...[-12, -4, 4, 12].map((x) => line([[x, 1], [x + 4, 0]], 'is-blue'))],
   spoken: () => [line([[-21, 12], [-14, -12], [-7, 12]]), line([[-18, 3], [-10, 3]]), ...[[2, 5], [8, 13], [14, 8], [20, 4]].map(([x, tall], i) => line([[x, -tall], [x, tall]], i % 2 ? 'is-blue' : 'is-yellow'))],
   talk: () => [line([[-21, -18], [6, -18], [6, -3], [-9, -3], [-15, 4], [-15, -3], [-21, -3], [-21, -18]], 'is-blue'), line([[21, 0], [-3, 0], [-3, 14], [10, 14], [16, 21], [16, 14], [21, 14], [21, 0]], 'is-yellow'), line([[-15, -11], [0, -11]]), line([[3, 7], [15, 7]])],
+  gap: () => [line([[-19, -14], [6, -14]]), line([[-19, -5], [-9, -5]]), box(-5, -10, 24, 10, 'is-yellow'), line([[-19, 5], [14, 5]]), line([[-19, 14], [-2, 14]])],
+  patch: () => [line([[-16, -20], [9, -20], [16, -13], [16, 20], [-16, 20], [-16, -20]]), line([[-10, -9], [9, -9]]), line([[-11, 2], [-6, 2]], 'is-pink'), line([[-2, 2], [10, 2]], 'is-pink'), line([[-11, 12], [-6, 12]], 'is-green'), line([[-8.5, 9], [-8.5, 15]], 'is-green'), line([[-2, 12], [10, 12]], 'is-green')],
+  trial: () => [line([[-6, -20], [-6, -7], [-17, 15], [-13, 20], [13, 20], [17, 15], [6, -7], [6, -20]], 'is-blue'), line([[-10, -20], [10, -20]], 'is-blue'), line([[-12, 7], [12, 7]], 'is-yellow'), tick(0, 13, 4)],
   board: () => [box(-19, -15, 38, 28), line([[-11, -5], [9, -5]], 'is-yellow'), line([[-11, 3], [2, 3]])],
 };
 const signParts = (name) => (SIGNS[name] || SIGNS.board)().join('');
@@ -733,6 +736,95 @@ function chainOrOne() {
   ]);
 }
 
+/** Lines of code without any words: [indent, length] for each. */
+const codeLines = (x, y, lines, look = '', step = 11) => lines.map(([indent, length], i) => line([[x + indent, y + i * step], [x + indent + length, y + i * step]], look));
+
+function gapAndJudge() {
+  return board(330, 136, 'Three steps. On the left, a page of code with a gap. In the middle, a page on which one line is changed. On the right, a test that says yes or no. From no, an arrow goes back to the change.', [
+    box(8, 14, 84, 74),
+    ...codeLines(18, 27, [[0, 46], [8, 40]]),
+    box(26, 42, 50, 15, 'is-yellow'),
+    ...codeLines(18, 67, [[8, 52], [0, 10]]),
+    words(50, 110, 'a gap', 'is-yellow'),
+    arrow([98, 50], [118, 50]),
+    box(124, 14, 84, 74),
+    ...codeLines(134, 27, [[0, 46], [8, 40]]),
+    line([[142, 49], [196, 49]], 'is-pink'),
+    line([[142, 60], [188, 60]], 'is-green'),
+    ...codeLines(134, 72, [[8, 42]]),
+    words(166, 110, 'a change', 'is-green'),
+    arrow([214, 50], [234, 50]),
+    ring(282, 50, 37, 'is-blue'),
+    tick(270, 40, 9),
+    line([[286, 54], [300, 70]], 'is-pink'),
+    line([[300, 54], [286, 70]], 'is-pink'),
+    words(282, 110, 'a test', 'is-blue'),
+    line([[282, 116], [282, 128], [166, 128]], 'is-pink'),
+    arrow([166, 128], [166, 117], 'is-pink'),
+  ]);
+}
+
+function middleToTheEnd() {
+  const part = (x, name, look, lines) => [box(x, 0, 92, 54, look), words(x + 46, 24, name, look || 'is-soft'), ...codeLines(x + 12, 36, lines, look, 9)];
+  const before = ['before', '', [[0, 58], [8, 44]]];
+  const middle = ['the middle', 'is-yellow', [[0, 62], [0, 30]]];
+  const after = ['after', '', [[8, 50], [0, 24]]];
+  const row = (top, parts) => `<g transform="translate(0 ${top})">${parts.flatMap((each, i) => part([14, 119, 224][i], ...each)).join('')}</g>`;
+  return board(330, 210, 'A file in three parts: before, the middle, and after. Below, the same parts in another order: before, after, and the middle at the end. The model learns to write the last part.', [
+    words(14, 20, 'the file', 'is-start is-soft'),
+    row(30, [before, middle, after]),
+    line([[165, 86], [165, 102], [270, 102]], 'is-yellow'),
+    arrow([270, 102], [270, 120], 'is-yellow'),
+    words(14, 112, 'the exercise', 'is-start is-soft'),
+    row(124, [before, after, middle]),
+    words(270, 200, 'to be written', 'is-yellow'),
+  ]);
+}
+
+function fromManyToOne() {
+  const files = Array.from({ length: 48 }, (_, i) => [14 + (i % 8) * 12, 24 + Math.floor(i / 8) * 17]);
+  const found = [10, 21, 27, 38, 44];
+  return board(330, 176, 'Many small files on the left. A few of them are found by the search, and two are read. On the right, in one file, one line is changed.', [
+    ...files.map(([x, y], i) => box(x, y, 7, 11, found.includes(i) ? 'is-blue' : 'is-soft')),
+    words(58, 148, 'search', 'is-blue'),
+    words(58, 166, 'the whole project', 'is-soft'),
+    arrow([118, 72], [142, 72]),
+    ...[[150, 26], [164, 54]].flatMap(([x, y]) => [box(x, y, 42, 54, 'is-blue'), ...codeLines(x + 7, y + 12, [[0, 22], [5, 22], [5, 14]], '', 10)]),
+    words(178, 148, 'read', 'is-blue'),
+    words(178, 166, 'a few files', 'is-soft'),
+    arrow([214, 72], [238, 72]),
+    box(246, 20, 74, 100),
+    ...codeLines(256, 34, [[0, 40], [7, 44]]),
+    line([[263, 58], [306, 58]], 'is-pink'),
+    line([[263, 71], [312, 71]], 'is-green'),
+    ...codeLines(256, 85, [[7, 36], [0, 12]]),
+    words(283, 148, 'edit', 'is-green'),
+    words(283, 166, 'one line', 'is-soft'),
+  ]);
+}
+
+function roundAndRound() {
+  return board(330, 212, 'A loop. The model writes, the tests run, and if one fails, the error goes back to the model. If all tests are green, the diff goes to you.', [
+    box(14, 30, 92, 46, 'is-yellow'),
+    words(60, 59, 'write', 'is-yellow is-bold'),
+    arrow([114, 53], [144, 53]),
+    box(152, 30, 92, 46, 'is-blue'),
+    words(198, 59, 'run tests', 'is-blue is-bold'),
+    line([[198, 84], [198, 130]], 'is-pink'),
+    line([[198, 130], [60, 130]], 'is-pink'),
+    arrow([60, 130], [60, 84], 'is-pink'),
+    words(129, 122, 'expected 24,', 'is-pink'),
+    words(129, 150, 'got 27', 'is-pink'),
+    arrow([252, 53], [276, 53], 'is-green'),
+    tick(298, 53, 12),
+    arrow([298, 76], [298, 158], 'is-green'),
+    box(252, 166, 72, 36),
+    words(288, 190, 'you', 'is-bold'),
+    words(290, 24, 'green', 'is-green'),
+    words(240, 190, 'the diff', 'is-end is-soft'),
+  ]);
+}
+
 const DRAWINGS = {
   'chromium-everywhere': everywhere,
   'chromium-layers': layers,
@@ -764,6 +856,10 @@ const DRAWINGS = {
   'voice-picture': soundPicture,
   'voice-tokens': soundTokens,
   'voice-turns': chainOrOne,
+  'code-world': gapAndJudge,
+  'code-gap': middleToTheEnd,
+  'code-search': fromManyToOne,
+  'code-loop': roundAndRound,
 };
 export const DRAWING_NAMES = Object.keys(DRAWINGS);
 

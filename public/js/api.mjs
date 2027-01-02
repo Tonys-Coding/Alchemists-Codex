@@ -1,5 +1,5 @@
 import { isReview } from './review.mjs?v=1';
-import { formOf, minutesOf } from './slate.mjs?v=7';
+import { formOf, minutesOf } from './slate.mjs?v=8';
 
 const STATIC_OVERLAY_KEY = 'codex-static-overlay-v1';
 // Found from this file, not from the page, because the prototype gallery sits in a folder of its own.

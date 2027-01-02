@@ -10,6 +10,7 @@ import { DRAWING_NAMES, drawing } from '../public/js/chalk.mjs';
 import * as engine from '../public/js/chromium-engine.mjs';
 import * as docker from '../public/js/container-engine.mjs';
 import * as cdn from '../public/js/cdn-engine.mjs';
+import * as code from '../public/js/code-engine.mjs';
 import * as git from '../public/js/git-engine.mjs';
 import { ashore, isLand, projection } from '../public/js/lab-world.mjs';
 import * as mcp from '../public/js/mcp-engine.mjs';
@@ -34,7 +35,7 @@ describe('Short courses', async () => {
     return Promise.all(names.map((name) => fs.readFile(new URL(name, folder), 'utf8')));
   };
 
-  test('Chromium, Containers and Docker, MCP, CDNs, Git, generated pictures, and voices are seven of them', () => assert.ok(['chromium', 'containers-and-docker', 'mcp', 'cdn', 'git', 'pictures-and-videos', 'listening-and-speaking'].every((name) => slugs.includes(name))));
+  test('Chromium, Containers and Docker, MCP, CDNs, Git, generated pictures, voices, and generated code are eight of them', () => assert.ok(['chromium', 'containers-and-docker', 'mcp', 'cdn', 'git', 'pictures-and-videos', 'listening-and-speaking', 'generating-code'].every((name) => slugs.includes(name))));
 
   for (const { slug, form } of courses) {
     test(`${slug}: one to three short lessons, and one lab at most in the whole course`, async () => {
@@ -625,5 +626,78 @@ describe('The voice and the ear behind the lab on speech', () => {
     const after = (count, options) => voice.waitFor(words.slice(0, count), options);
     assert.deepEqual([after(5, { wait: 0.4 }), after(10, { wait: 0.4 })], [0.4, 0.4]);
     assert.deepEqual([4, 5, 6, 7, 9, 10].map((count) => after(count, { wait: 0.4, isReading: true })), [0.3, 3, 3, 0.3, 3, 0.3]);
+  });
+});
+
+describe('The models behind the lab on generated code', () => {
+  const { NAME_PAGE, NEARLY, PRICE_LIST, PROGRAMS, RIGHT, RULE_PAGE, SURE } = code;
+  /** What a model writes when it sees the lines that hold these words. */
+  const from = (page, guess) => {
+    const lines = code.linesOf(page);
+    const gap = lines.findIndex(({ text }) => text === null);
+    return (...parts) => guess(parts.map((part) => {
+      const at = lines.findIndex(({ text }) => text?.includes(part));
+      assert.ok(at >= 0, part);
+      return { text: lines[at].text, side: at < gap ? 'above' : 'below' };
+    }));
+  };
+
+  test('the gap needs a line from above and one from below, and no other pair will do', () => {
+    const fill = from(RULE_PAGE, code.guessRule);
+    const texts = code.linesOf(RULE_PAGE).map(({ text }) => text).filter(Boolean);
+    const sure = texts.flatMap((a, i) => texts.slice(i).filter((b) => {
+      const [best] = fill(...new Set([a, b]));
+      return best.text === RULE_PAGE.right && best.share >= SURE;
+    }).map((b) => [a, b]));
+    assert.deepEqual(sure, [['// Every fifth mug is free.', '  return (mugs - free) * MUG;']]);
+  });
+
+  test('with the rule alone, a count and a yes or no are equally likely, and without the rule, the number is a guess', () => {
+    const fill = from(RULE_PAGE, code.guessRule);
+    const [first, second] = fill('Every fifth');
+    assert.deepEqual([first.text, second.text], ['Math.floor(mugs / 5)', 'mugs % 5 === 0']);
+    assert.ok(Math.abs(first.share - second.share) < 0.01);
+    assert.equal(fill('mugs - free')[0].text, 'Math.floor(mugs / 10)');
+    for (const guesses of [fill('SOUP'), fill('Every fifth', 'mugs - free')]) assert.ok(Math.abs(guesses.reduce((sum, { share }) => sum + share, 0) - 1) < 1e-9);
+  });
+
+  test('it makes up a package unless it sees the line with the real one', () => {
+    const name = from(NAME_PAGE, code.guessName);
+    const real = ['mug-counter', 'bill-parts', 'lantern-log'];
+    for (const line of ['mug-counter', 'lantern-log', 'Split the bill', 'const share', 'print']) assert.ok(!real.includes(name(line)[0].text), line);
+    assert.equal(name('Split the bill')[0].text, 'bill-split');
+    const [best] = name('bill-parts');
+    assert.ok(best.text === NAME_PAGE.right && best.share >= SURE);
+  });
+
+  test('an edit fits once only if its lines are there once, letter by letter', () => {
+    const places = (from, to) => code.placesOf(PRICE_LIST, from, to);
+    assert.deepEqual(places(5, 5), [1, 5, 9]);
+    assert.deepEqual(places(5, 7), [1, 5, 9], 'the lines below are the same everywhere');
+    assert.deepEqual(places(4, 5), [4]);
+    assert.deepEqual(places(0, 11), [0]);
+  });
+
+  test('every program does what its code says', () => {
+    assert.equal(PROGRAMS.length, 420);
+    for (const { run, code: lines } of PROGRAMS) {
+      assert.ok(lines.every((text) => text.length <= 31), lines.join('\n'));
+      const price = new Function(`${lines.join('\n')}\nreturn price;`)();
+      for (let mugs = 1; mugs <= code.MOST_MUGS; mugs += 1) assert.equal(run(mugs), price(mugs), `${lines.join('\n')} for ${mugs}`);
+    }
+  });
+
+  test('the program with green tests is wrong from the second free mug on', () => {
+    assert.deepEqual([1, 4, 5, 7, 9].map((mugs) => PROGRAMS[NEARLY].run(mugs)), [1, 4, 5, 7, 9].map(code.rightPrice));
+    assert.equal(code.wrongFor(NEARLY), 10);
+    assert.equal(code.wrongFor(RIGHT), undefined);
+  });
+
+  test('tests at the edges leave one program of 420, and tests in the middle leave a cheat', () => {
+    assert.deepEqual(code.passing([4, 5, 10]), [RIGHT]);
+    assert.equal(code.passing([]).length, 420);
+    assert.equal(PROGRAMS[code.passing([1, 4, 5])[0]].onlyFor, 5);
+    assert.ok(code.passing([1, 2, 3]).length > 40);
+    assert.ok(code.passing([1, 2, 3, 4, 5, 6, 7, 8, 9]).includes(NEARLY));
   });
 });

@@ -1,0 +1,44 @@
+{
+  "title": "How AI Generates Code",
+  "category": "short-courses",
+  "categoryLabel": "Short Courses",
+  "familiarity": "new",
+  "scopeNote": "3 short lessons for beginners (🟢 New): how a model fills a gap in your code, how it finds and changes the right lines in a whole project, and why tests decide what it delivers.",
+  "createdAt": "2027-01-01T18:00:00.000Z",
+  "updatedAt": "2027-01-01T18:00:00.000Z",
+  "form": {
+    "kind": "slate",
+    "intro": "Copilot, Cursor, and Claude Code write in seconds what used to take an hour. See how they fill a gap, find the right file, and check their own work, and you’ll know what’s left for you to check.",
+    "sketch": "code-world",
+    "lessons": [
+      {
+        "art": "gap",
+        "minutes": 6,
+        "teaches": "How gray text appears at your cursor, what the model gets to see, and why it makes up packages.",
+        "takeaway": "A model fills the gap between the code before and after your cursor. What it can’t see, it makes up."
+      },
+      {
+        "art": "patch",
+        "minutes": 6,
+        "teaches": "How an agent finds the right file, and how it changes three lines without touching the rest.",
+        "takeaway": "An edit names the old text, and that must fit in exactly one place. You read the diff."
+      },
+      {
+        "art": "trial",
+        "minutes": 12,
+        "hasLab": true,
+        "teaches": "Why running code beats looking at it, and how a program can pass every test and still be wrong.",
+        "takeaway": "An agent works until the tests are green. So it’s as good as the questions you ask."
+      }
+    ],
+    "ending": {
+      "file": "capstone/cheatsheet.md",
+      "name": "Cheat Sheet",
+      "line": "The whole course on one page.",
+      "ready": "All three lessons on one page, for when you need them."
+    },
+    "pages": {
+      "capstone/cheatsheet.md": "Cheat Sheet"
+    }
+  }
+}

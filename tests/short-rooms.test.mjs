@@ -397,6 +397,71 @@ const WALKS = {
     await v.carry([306, 104], [268, 104]);
     await v.done(6);
   }],
+  'How AI Generates Code, a barkeeper made of brass': ['generating-code/lesson/3', async (v) => {
+    const shows = async (words) => {
+      for (let i = 0; i < 60; i += 1) {
+        if (await v.says(words)) return;
+        await wait(100);
+      }
+      assert.fail(`never said “${words}”`);
+    };
+    const edge = (line) => 8 + line * 17;
+    await v.carry([20, 22], [20, 73]);
+    await shows('It has the number now');
+    await notYet(v, 0, 'a count, or a yes or no');
+    await v.carry([340, 192], [340, 124]);
+    await v.done(1);
+
+    await v.carry([20, 118], [20, 26]);
+    await shows('nothing to do with splitting');
+    await notYet(v, 1, 'the candle only passed the right line');
+    await v.carry([20, 31], [20, 54]);
+    await v.done(2);
+
+    const stamp = () => v.carry([312, 284], [150, 110]);
+    await stamp();
+    await shows('Error: found 3 matches');
+    await v.carry([20, edge(5)], [20, edge(3)]);
+    await stamp();
+    await shows('had to write 3 lines');
+    await notYet(v, 2, 'two lines are enough');
+    await v.carry([20, edge(3)], [20, edge(4)]);
+    await stamp();
+    await v.done(3);
+
+    let mugs = 3;
+    const paddle = (count) => 14 + count * 21;
+    const ask = async (count, words) => {
+      await v.carry([paddle(mugs), 205], [paddle(count), 205]);
+      mugs = count;
+      await v.touch(326, 218);
+      if (words) await shows(words);
+    };
+    await ask(9, 'one of them free: 24 coins');
+    await notYet(v, 3, 'nine is still right');
+    await ask(10);
+    await v.done(4);
+
+    await ask(1, '62 of 420');
+    await ask(4, '45 of 420');
+    await ask(5, 'an exception for just 5 mugs');
+    await ask(6, '2 of 420');
+    await ask(7, 'no wiser');
+    await notYet(v, 4, 'two programs are left');
+    await ask(10);
+    await v.done(5);
+
+    await ask(1, '62 of 420');
+    await ask(2, '51 of 420');
+    await ask(3, 'Three tests, and 46 of 420');
+    await ask(8, 'used your three tests');
+    await v.press('Throw the tests away');
+    await ask(4, '59 of 420');
+    await ask(5, '4 of 420');
+    await notYet(v, 5, 'four programs are left');
+    await ask(10);
+    await v.done(6);
+  }],
   'How AI Listens and Speaks, a mask that talks': ['listening-and-speaking/lesson/3', async (v) => {
     const shows = async (words) => {
       for (let i = 0; i < 60; i += 1) {
